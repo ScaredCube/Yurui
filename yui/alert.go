@@ -1,0 +1,100 @@
+package yui
+
+import (
+	"github.com/egoist/mygo/ui"
+
+	"yurui/theme"
+)
+
+// AlertEl is a 100% opaque inline feedback banner with a semantic accent bar.
+type AlertEl struct {
+	c         *ui.Context
+	el        ui.Element
+	bar       ui.Element
+	titleEl   ui.Element
+	descEl    ui.Element
+	actionBox ui.Element
+	tok       theme.Tokens
+	tone      Tone
+}
+
+// Alert creates an opaque inline alert banner with title and optional description.
+func Alert(c *ui.Context, title, description string) *AlertEl {
+	tok := theme.Current(c)
+	el := ui.Row(c).
+		Padding(12, 14).
+		Gap(12).
+		Radius(8).
+		AlignItems(ui.Center)
+
+	a := &AlertEl{
+		c:    c,
+		el:   el,
+		tok:  tok,
+		tone: ToneAccent,
+	}
+
+	el.Children(func() {
+		a.bar = ui.Box(c).Width(3).AlignSelf(ui.Stretch).Radius(1.5).Shrink(0)
+		ui.Column(c).Grow(1).Gap(2).Children(func() {
+			if title != "" {
+				a.titleEl = ui.Text(c, title).FontSize(tok.Type.Body).FontWeight(600)
+			}
+			if description != "" {
+				a.descEl = ui.Text(c, description).FontSize(tok.Type.Caption)
+			}
+		})
+	})
+
+	a.sync()
+	return a
+}
+
+func (a *AlertEl) sync() {
+	tok := a.tok
+	accent, tintBg, border, _ := toneColors(tok, a.tone)
+
+	a.el.Background(tintBg).Border(1, border)
+	a.bar.Background(accent)
+
+	if a.titleEl != (ui.Element{}) {
+		a.titleEl.TextColor(tok.TextPrimary)
+	}
+	if a.descEl != (ui.Element{}) {
+		a.descEl.TextColor(tok.TextSecondary)
+	}
+}
+
+// Tone sets the semantic tone of the alert banner.
+func (a *AlertEl) Tone(t Tone) *AlertEl {
+	a.tone = t
+	a.sync()
+	return a
+}
+
+// FillWidth stretches the alert banner across its parent's width.
+func (a *AlertEl) FillWidth() *AlertEl {
+	a.el.FillWidth()
+	return a
+}
+
+// Action appends trailing action content (such as a compact Button) to the alert.
+func (a *AlertEl) Action(fn func()) *AlertEl {
+	if fn == nil {
+		return a
+	}
+	if a.actionBox == (ui.Element{}) {
+		a.el.Children(func() {
+			a.actionBox = ui.Row(a.c).Shrink(0).AlignItems(ui.Center).Gap(a.tok.Space.SM)
+			a.actionBox.Children(fn)
+		})
+	} else {
+		a.actionBox.Children(fn)
+	}
+	return a
+}
+
+// Element returns the underlying ui.Element.
+func (a *AlertEl) Element() ui.Element {
+	return a.el
+}

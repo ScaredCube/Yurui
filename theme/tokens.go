@@ -1,0 +1,206 @@
+// Package theme defines the Warm & Quiet opaque design tokens and bridges
+// them to github.com/egoist/mygo/ui.Theme.
+package theme
+
+import "github.com/egoist/mygo/ui"
+
+// Preset selects one of the built-in color palettes.
+type Preset int
+
+const (
+	// PresetLavender is a muted lavender-gray palette (default).
+	PresetLavender Preset = iota
+	// PresetSakura is a warm plum-and-sakura palette.
+	PresetSakura
+	// PresetInk is a minimal monochrome ink palette on warm neutral surfaces.
+	PresetInk
+)
+
+// AllPresets returns every built-in color preset in display order.
+func AllPresets() []Preset {
+	return []Preset{
+		PresetLavender,
+		PresetSakura,
+		PresetInk,
+	}
+}
+
+// String returns the human-readable name of the preset.
+func (p Preset) String() string {
+	switch p {
+	case PresetLavender:
+		return "Lavender"
+	case PresetSakura:
+		return "Sakura"
+	case PresetInk:
+		return "Monochrome Ink"
+	default:
+		return "Lavender"
+	}
+}
+
+// ContrastLevel selects one of the three contrast tiers.
+type ContrastLevel uint8
+
+const (
+	ContrastStandard ContrastLevel = iota
+	ContrastMedium
+	ContrastHigh
+)
+
+// String returns the human-readable label for a ContrastLevel.
+func (c ContrastLevel) String() string {
+	switch c {
+	case ContrastMedium:
+		return "Medium"
+	case ContrastHigh:
+		return "High"
+	default:
+		return "Standard"
+	}
+}
+
+// SpacingScale locks all layout spacing to a strict 4px grid.
+type SpacingScale struct {
+	XS  float32 // 4
+	SM  float32 // 8
+	MD  float32 // 12
+	LG  float32 // 16
+	XL  float32 // 24
+	XXL float32 // 32
+}
+
+// RadiusScale defines the desktop geometry corner radii.
+type RadiusScale struct {
+	Control   float32 // 6  - buttons, inputs, checkboxes, dropdown items
+	Container float32 // 10 - cards, panels, dropdown menus, dialogs
+	Pill      float32 // 9999 - switches, badges
+}
+
+// ControlHeights defines baseline heights so inline controls align cleanly.
+type ControlHeights struct {
+	SM float32 // 28
+	MD float32 // 32
+	LG float32 // 38
+}
+
+// TypographyScale defines the four locked type sizes for desktop UI.
+type TypographyScale struct {
+	Caption float32 // 12
+	Body    float32 // 13
+	Title   float32 // 16
+	Heading float32 // 20
+}
+
+// Tokens holds all semantic colors and metrics for a single theme appearance.
+type Tokens struct {
+	Name   string
+	IsDark bool
+	Preset Preset
+
+	// 100% Opaque surface elevation hierarchy
+	BgCanvas   ui.Color
+	BgSurface  ui.Color
+	BgElevated ui.Color
+	BgMuted    ui.Color
+	BgHover    ui.Color
+	BgPressed  ui.Color
+
+	// Crisp 1px borders
+	BorderSubtle ui.Color
+	BorderStrong ui.Color
+
+	// Text hierarchy
+	TextPrimary   ui.Color
+	TextSecondary ui.Color
+	TextDisabled  ui.Color
+
+	// Accent & status colors
+	Accent         ui.Color
+	AccentHover    ui.Color
+	AccentPressed  ui.Color
+	AccentText     ui.Color
+	InactiveAccent ui.Color
+	Danger         ui.Color
+	DangerText     ui.Color
+	Warning        ui.Color
+	Success        ui.Color
+	FocusRing      ui.Color
+	Selection      ui.Color
+
+	// Elevation shadows (reserved for floating overlays and elevated containers)
+	ShadowOverlay ui.Color
+	ShadowSubtle  ui.Color
+
+	// Geometry & typography metrics
+	Space  SpacingScale
+	Radius RadiusScale
+	Height ControlHeights
+	Type   TypographyScale
+}
+
+var (
+	defaultSpacing = SpacingScale{XS: 4, SM: 8, MD: 12, LG: 16, XL: 24, XXL: 32}
+	defaultRadius  = RadiusScale{Control: 6, Container: 10, Pill: 9999}
+	defaultHeights = ControlHeights{SM: 28, MD: 32, LG: 38}
+	defaultType    = TypographyScale{Caption: 12, Body: 13, Title: 16, Heading: 20}
+)
+
+// Dark returns the standard-contrast dark Tokens for preset p.
+func Dark(p Preset) Tokens {
+	return Build(p, true, ContrastStandard)
+}
+
+// Light returns the standard-contrast light Tokens for preset p.
+func Light(p Preset) Tokens {
+	return Build(p, false, ContrastStandard)
+}
+
+// Build constructs opaque Tokens for the given preset, appearance, and contrast tier.
+func Build(p Preset, dark bool, contrast ContrastLevel) Tokens {
+	switch p {
+	case PresetSakura:
+		return buildFromScheme(p, sakuraSchemes, dark, contrast)
+	case PresetInk:
+		return buildInk(dark, contrast)
+	default:
+		return buildFromScheme(PresetLavender, lavenderSchemes, dark, contrast)
+	}
+}
+
+// ToMyGoTheme converts these design tokens into a native *ui.Theme so built-in
+// widgets (e.g. text carets, selections, scrollbars, focus rings) align cleanly.
+func (t Tokens) ToMyGoTheme() *ui.Theme {
+	scrollbar := ui.RGBA(28, 25, 23, 0.28)
+	if t.IsDark {
+		scrollbar = ui.RGBA(255, 255, 255, 0.28)
+	}
+	return &ui.Theme{
+		Dark:            t.IsDark,
+		Background:      t.BgCanvas,
+		Surface:         t.BgSurface,
+		SurfaceHover:    t.BgHover,
+		SurfacePressed:  t.BgPressed,
+		Border:          t.BorderSubtle,
+		Text:            t.TextPrimary,
+		TextMuted:       t.TextSecondary,
+		Accent:          t.Accent,
+		AccentHover:     t.AccentHover,
+		AccentPressed:   t.AccentPressed,
+		AccentText:      t.AccentText,
+		InactiveAccent:  t.InactiveAccent,
+		Danger:          t.Danger,
+		Warning:         t.Warning,
+		Success:         t.Success,
+		Selection:       t.Selection,
+		Focus:           t.FocusRing,
+		FocusRingWidth:  2,
+		FocusRingOffset: 1,
+		Inverse:         t.TextPrimary,
+		InverseText:     t.BgCanvas,
+		Scrollbar:       scrollbar,
+		Radius:          t.Radius.Control,
+		Spacing:         t.Space.XS,
+		FontSize:        t.Type.Body,
+	}
+}
