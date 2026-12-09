@@ -87,7 +87,6 @@ func (s *SwitchEl) sync() {
 		}
 	}
 
-	trackBg := s.track.AnimateColor("bg", targetTrackBg, motion.ColorFade)
 	pos := s.track.AnimateTo("pos", targetOn, motion.SwitchThumb)
 	vel := s.track.Velocity("pos")
 	extra := s.track.AnimateTo(
@@ -97,6 +96,7 @@ func (s *SwitchEl) sync() {
 	)
 
 	focusVisible := s.el.FocusVisible()
+	trackBg := targetTrackBg
 
 	s.track.Size(w, h).Radius(h / 2).Draw(func(p *ui.Painter, r ui.Rect) {
 		p.Fill(r, trackBg, r.H/2)

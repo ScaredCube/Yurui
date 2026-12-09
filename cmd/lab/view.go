@@ -20,7 +20,7 @@ func (a *labApp) view(c *ui.Context) {
 		if a.win != nil {
 			winCtrl = a.win
 		}
-		tb := yui.TitleBar(c, "Yurui", fmt.Sprintf("%s 路 %s", tok.Name, a.currentContrast().String()), winCtrl)
+		tb := yui.TitleBar(c, "Yurui", fmt.Sprintf("%s · %s", tok.Name, a.currentContrast().String()), winCtrl)
 		tb.Trailing(func() {
 			compactBtn := yui.IconButton(c, "Compact header", yui.IconPanelTop).
 				Size(yui.SizeSM).

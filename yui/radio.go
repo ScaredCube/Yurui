@@ -112,7 +112,6 @@ func (r *RadioEl) sync() {
 		}
 	}
 
-	bg := r.ring.AnimateColor("bg", targetBg, motion.ColorFade)
 	targetDot := float32(0)
 	if r.isOn {
 		targetDot = 1
@@ -128,6 +127,7 @@ func (r *RadioEl) sync() {
 
 	focusVisible := r.el.FocusVisible()
 	dotColor := tok.AccentText
+	bg := targetBg
 
 	r.ring.Size(d, d).Radius(d / 2).Draw(func(p *ui.Painter, rect ui.Rect) {
 		p.Fill(rect, bg, rect.H/2)

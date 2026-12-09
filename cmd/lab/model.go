@@ -190,7 +190,7 @@ func newLabApp() *labApp {
 			{
 				ID:       "ev-1",
 				Title:    "Morning Standup",
-				Location: "Room A 路 15m",
+				Location: "Room A · 15m",
 				Start:    today.Add(9*time.Hour + 30*time.Minute),
 				End:      today.Add(10*time.Hour + 15*time.Minute),
 				Tone:     yui.ToneAccent,

@@ -14,12 +14,10 @@ func Tooltip(c *ui.Context, anchor ui.Element, text string) ui.Element {
 	}
 	tok := theme.Current(c)
 	return ui.TooltipBase(c, anchor, func(tip ui.Element) {
-		bg := ui.Hex("#1C1B20")
-		fg := ui.Hex("#F7F6F3")
-		border := ui.RGBA(255, 255, 255, 0.08)
+		bg := tok.BgElevated
+		fg := tok.TextPrimary
+		border := tok.BorderStrong
 		if tok.IsDark {
-			bg = tok.BgElevated
-			fg = tok.TextPrimary
 			border = ui.RGBA(255, 255, 255, 0.12)
 		}
 
@@ -28,7 +26,7 @@ func Tooltip(c *ui.Context, anchor ui.Element, text string) ui.Element {
 			Background(bg).
 			Border(1, border).
 			MarginBottom(6).
-			Shadow(0, 4, 12, 0, tok.ShadowSubtle).
+			Shadow(0, 4, 12, 0, tok.ShadowOverlay).
 			Transition(motion.TooltipTransition()).
 			Children(func() {
 				ui.Text(c, text).

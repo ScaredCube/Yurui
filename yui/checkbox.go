@@ -121,7 +121,6 @@ func (cb *CheckboxEl) sync() {
 		}
 	}
 
-	bg := cb.box.AnimateColor("bg", targetBg, motion.ColorFade)
 	targetMark := float32(0)
 	if active {
 		targetMark = 1
@@ -137,6 +136,7 @@ func (cb *CheckboxEl) sync() {
 
 	focusVisible := cb.el.FocusVisible()
 	markColor := tok.AccentText
+	bg := targetBg
 
 	cb.box.Size(d, d).Radius(5).Draw(func(p *ui.Painter, r ui.Rect) {
 		p.Fill(r, bg, 5)
