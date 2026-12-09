@@ -164,6 +164,24 @@ func (a *postmanApp) renderResponseHeaders(c *ui.Context, tok theme.Tokens) {
 		case 1:
 			ui.Text(c, h.Value).SingleLine().Font("monospace").FontSize(tok.Type.Caption).TextColor(tok.TextSecondary)
 		}
+	}).RowMenu(func(m *yui.MenuScope, row int) {
+		if row < 0 || row >= len(a.resp.Headers) {
+			return
+		}
+		h := a.resp.Headers[row]
+		m.Item("Copy Header Name", func() {
+			c.WriteClipboard(h.Key)
+			yui.ShowToast(c, "Copied", h.Key, yui.ToneSuccess)
+		})
+		m.Item("Copy Header Value", func() {
+			c.WriteClipboard(h.Value)
+			yui.ShowToast(c, "Copied Value", h.Key, yui.ToneSuccess)
+		})
+		m.Separator()
+		m.Item("Copy Name: Value", func() {
+			c.WriteClipboard(fmt.Sprintf("%s: %s", h.Key, h.Value))
+			yui.ShowToast(c, "Copied Header", h.Key, yui.ToneSuccess)
+		})
 	}).Fill()
 }
 

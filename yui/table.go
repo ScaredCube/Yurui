@@ -3,6 +3,7 @@ package yui
 import (
 	"github.com/egoist/mygo/ui"
 
+	"yurui/motion"
 	"yurui/theme"
 )
 
@@ -169,9 +170,20 @@ type tableStateKey struct{}
 
 type tableInternalState struct {
 	list        ui.ListState
+	selIdx      int
+	selInit     bool
 	lastAutoSel ui.Color
+	wasFocused  bool
 	fracs       []float32
 	colCount    int
+	rowMenu     func(m *MenuScope, row int)
+	cfgPulse    float32
+}
+
+type tableRowMenuKey struct{}
+
+type tableRowMenuState struct {
+	open bool
 }
 
 // TableEl is a themed fluent-builder table where columns fill 100% of the
@@ -181,6 +193,7 @@ type TableEl struct {
 	root     ui.Element
 	list     ui.Element
 	state    *ui.ListState
+	internal *tableInternalState
 	tok      theme.Tokens
 	bordered bool
 }
@@ -197,20 +210,32 @@ func Table(c *ui.Context, state *ui.ListState, cols []ui.TableColumn, n int, cel
 		Clip()
 
 	ist := ui.Local(root, tableStateKey{}, func() tableInternalState {
-		return tableInternalState{}
+		return tableInternalState{
+			selIdx:  -1,
+			selInit: true,
+		}
 	})
+	if ist != nil && !ist.selInit {
+		ist.selIdx = -1
+		ist.selInit = true
+	}
 	if state == nil && ist != nil {
 		state = &ist.list
 	}
 	if state != nil {
-		// Use subtle neutral pressed fill instead of opaque Accent so focused
-		// row selection keeps all cell text colors legible (matches unfocused style).
+		if state.Selected == nil && state.Selection == nil && ist != nil {
+			state.Selected = &ist.selIdx
+		}
+		// Use a subtle theme-aware accent tint with KeepAccent so row selection
+		// adapts cleanly to both dark and light modes and keeps text legible.
+		autoSel := tok.Accent.MixOklab(tok.BgSurface, 0.85)
 		if state.SelectionColor == (ui.Color{}) || (ist != nil && state.SelectionColor == ist.lastAutoSel) {
-			state.SelectionColor = tok.BgPressed
+			state.SelectionColor = autoSel
 			if ist != nil {
-				ist.lastAutoSel = tok.BgPressed
+				ist.lastAutoSel = autoSel
 			}
 		}
+		state.KeepAccent = true
 	}
 
 	specs := make([]colSpec, len(cols))
@@ -311,6 +336,7 @@ func Table(c *ui.Context, state *ui.ListState, cols []ui.TableColumn, n int, cel
 			}
 		})
 
+		anyRowMenuOpen := false
 		listEl = ContainScroll(ui.List(c, state, n, func(row int) {
 			rowIdx := row
 			rowEl := ui.Row(c).
@@ -346,13 +372,39 @@ func Table(c *ui.Context, state *ui.ListState, cols []ui.TableColumn, n int, cel
 					}
 				}
 			})
+
+			if ist != nil && ist.rowMenu != nil {
+				rm := ui.Local(rowEl, tableRowMenuKey{}, func() tableRowMenuState {
+					return tableRowMenuState{}
+				})
+				if rm != nil {
+					if rm.open {
+						anyRowMenuOpen = true
+						if state != nil && state.Selected != nil {
+							*state.Selected = rowIdx
+						}
+					}
+					ContextMenu(c, rowEl, &rm.open, func(m *MenuScope) {
+						ist.rowMenu(m, rowIdx)
+					})
+				}
+			}
 		}).Fill())
+
+		if state != nil && ist != nil {
+			focused := state.FocusWithin(c)
+			if ist.wasFocused && !focused && !anyRowMenuOpen && state.Selected != nil && *state.Selected >= 0 {
+				*state.Selected = -1
+			}
+			ist.wasFocused = focused
+		}
 	})
 
 	t := &TableEl{
 		root:     root,
 		list:     listEl,
 		state:    state,
+		internal: ist,
 		tok:      tok,
 		bordered: true,
 	}
@@ -421,6 +473,19 @@ func (t *TableEl) Changed() bool {
 // Submitted reports whether a row was double-clicked or activated with Enter.
 func (t *TableEl) Submitted() bool {
 	return t.list.Submitted()
+}
+
+// RowMenu attaches a right-click context menu to every table row.
+func (t *TableEl) RowMenu(fn func(m *MenuScope, row int)) *TableEl {
+	if t.internal != nil {
+		needRefresh := t.internal.rowMenu == nil && fn != nil
+		t.internal.rowMenu = fn
+		if needRefresh {
+			t.internal.cfgPulse = 1 - t.internal.cfgPulse
+			t.root.AnimateTo("cfg", t.internal.cfgPulse, motion.ColorFade)
+		}
+	}
+	return t
 }
 
 // Element returns the underlying table container ui.Element.

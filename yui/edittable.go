@@ -248,9 +248,16 @@ func EditTable(
 					})
 				}
 
-				colsWrap := ui.Row(c).Grow(1).Shrink(1).AlignItems(ui.Center).Clip()
-				if !rowEnabled {
-					colsWrap.Opacity(0.50)
+				colsWrap := ui.Row(c).
+					Grow(1).
+					Shrink(1).
+					AlignItems(ui.Center).
+					Clip().
+					Transition(motion.ColorTransition())
+				if rowEnabled {
+					colsWrap.Opacity(1)
+				} else {
+					colsWrap.Opacity(0.48)
 				}
 				colsWrap.Children(func() {
 					for colIdx := range cols {
