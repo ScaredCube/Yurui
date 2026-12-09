@@ -57,7 +57,7 @@ func (ta *TextAreaEl) sync() {
 	}
 
 	if ta.readOnly && !ta.disabled {
-		bg = tok.BgMuted.MixOklab(tok.BgSurface, 0.55)
+		bg = cachedMixOklab(tok.BgMuted, tok.BgSurface, 0.55)
 	}
 
 	ta.el.Background(bg).

@@ -478,7 +478,7 @@ func timeSlotItem(c *ui.Context, tok theme.Tokens, label string, selected bool) 
 	fg := tok.TextPrimary
 	fw := 400
 	if selected {
-		bg = tok.Accent.MixOklab(tok.BgElevated, 0.80)
+		bg = cachedMixOklab(tok.Accent, tok.BgElevated, 0.80)
 		fg = tok.Accent
 		fw = 600
 	} else if btn.Pressed() {

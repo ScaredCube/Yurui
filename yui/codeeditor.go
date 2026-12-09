@@ -137,7 +137,7 @@ func newCodeEditor(c *ui.Context, value *string, lang CodeLang, readOnly bool) *
 	lineCount := 1 + strings.Count(*value, "\n")
 
 	root.Children(func() {
-		headerBg := tok.BgMuted.MixOklab(tok.BgSurface, 0.45)
+		headerBg := cachedMixOklab(tok.BgMuted, tok.BgSurface, 0.45)
 		headerRow = ui.Row(c).
 			FillWidth().
 			Height(32).
@@ -523,7 +523,7 @@ func (ce *CodeEditorEl) sync() {
 	}
 
 	if ce.readOnly && !ce.disabled {
-		bg = tok.BgMuted.MixOklab(tok.BgSurface, 0.35)
+		bg = cachedMixOklab(tok.BgMuted, tok.BgSurface, 0.35)
 	}
 
 	ce.root.Background(bg).Border(1, border)

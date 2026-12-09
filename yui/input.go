@@ -70,7 +70,7 @@ func (in *InputEl) sync() {
 	}
 
 	if in.readOnly && !in.disabled {
-		bg = tok.BgMuted.MixOklab(tok.BgSurface, 0.55)
+		bg = cachedMixOklab(tok.BgMuted, tok.BgSurface, 0.55)
 	}
 
 	in.el.Height(h).

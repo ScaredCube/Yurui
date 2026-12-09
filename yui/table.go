@@ -228,7 +228,7 @@ func Table(c *ui.Context, state *ui.ListState, cols []ui.TableColumn, n int, cel
 		}
 		// Use a subtle theme-aware accent tint with KeepAccent so row selection
 		// adapts cleanly to both dark and light modes and keeps text legible.
-		autoSel := tok.Accent.MixOklab(tok.BgSurface, 0.85)
+		autoSel := cachedMixOklab(tok.Accent, tok.BgSurface, 0.85)
 		if state.SelectionColor == (ui.Color{}) || (ist != nil && state.SelectionColor == ist.lastAutoSel) {
 			state.SelectionColor = autoSel
 			if ist != nil {
@@ -270,7 +270,7 @@ func Table(c *ui.Context, state *ui.ListState, cols []ui.TableColumn, n int, cel
 			Height(32).
 			PaddingX(4).
 			Shrink(0).
-			Background(tok.BgMuted.MixOklab(tok.BgSurface, 0.45)).
+			Background(cachedMixOklab(tok.BgMuted, tok.BgSurface, 0.45)).
 			BorderWidth(0, 0, 1, 0).
 			BorderColor(tok.BorderSubtle).
 			AlignItems(ui.Center).

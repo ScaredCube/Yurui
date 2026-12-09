@@ -120,15 +120,15 @@ func (ib *IconButtonEl) sync() {
 		}
 		if fg == ui.Hex("#FFFFFF") {
 			if pressed {
-				bg = tok.Danger.MixOklab(ui.Hex("#000000"), 0.22)
+				bg = cachedMixOklab(tok.Danger, ui.Hex("#000000"), 0.22)
 			} else if hovered {
-				bg = tok.Danger.MixOklab(ui.Hex("#000000"), 0.12)
+				bg = cachedMixOklab(tok.Danger, ui.Hex("#000000"), 0.12)
 			}
 		} else {
 			if pressed {
-				bg = tok.Danger.MixOklab(fg, 0.14)
+				bg = cachedMixOklab(tok.Danger, fg, 0.14)
 			} else if hovered {
-				bg = tok.Danger.MixOklab(ui.Hex("#FFFFFF"), 0.12)
+				bg = cachedMixOklab(tok.Danger, ui.Hex("#FFFFFF"), 0.12)
 			}
 		}
 	case VariantSecondary:

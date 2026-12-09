@@ -78,6 +78,12 @@ type labApp struct {
 	themeSynced bool
 	lastDark    bool
 	lastBgHex   string
+	tokValid    bool
+	tokPalIdx   int
+	tokModeTab  int
+	tokContrast int
+	tokHighCon  bool
+	cachedTok   theme.Tokens
 
 	// Workbench showcase state
 	codeJSON        string
@@ -249,6 +255,14 @@ func (a *labApp) currentContrast() theme.ContrastLevel {
 }
 
 func (a *labApp) currentTokens() theme.Tokens {
+	if a.tokValid &&
+		a.tokPalIdx == a.paletteIndex &&
+		a.tokModeTab == a.modeTab &&
+		a.tokContrast == a.contrastTab &&
+		a.tokHighCon == a.highContrast {
+		return a.cachedTok
+	}
+
 	dark := a.modeTab == 0
 	contrast := a.currentContrast()
 	presets := theme.AllPresets()
@@ -266,6 +280,12 @@ func (a *labApp) currentTokens() theme.Tokens {
 			tok.BorderStrong = ui.RGBA(28, 25, 23, 0.30)
 		}
 	}
+	a.cachedTok = tok
+	a.tokPalIdx = a.paletteIndex
+	a.tokModeTab = a.modeTab
+	a.tokContrast = a.contrastTab
+	a.tokHighCon = a.highContrast
+	a.tokValid = true
 	return tok
 }
 

@@ -97,7 +97,7 @@ func (m *MenuScope) DangerItem(label string, onClick func()) ui.Element {
 		Cursor(ui.CursorPointer)
 
 	if item.Highlighted() {
-		item.Background(tok.Danger.MixOklab(tok.BgElevated, 0.86))
+		item.Background(cachedMixOklab(tok.Danger, tok.BgElevated, 0.86))
 	}
 
 	item.Children(func() {

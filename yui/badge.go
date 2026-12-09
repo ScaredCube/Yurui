@@ -114,7 +114,7 @@ func (b *BadgeEl) sync() {
 			if tok.IsDark {
 				mixRatio = 0.82
 			}
-			bg = accent.MixOklab(tok.BgSurface, mixRatio)
+			bg = cachedMixOklab(accent, tok.BgSurface, mixRatio)
 			textCol = fg
 		}
 	}

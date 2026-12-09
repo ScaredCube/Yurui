@@ -3,10 +3,44 @@
 package yui
 
 import (
+	"math"
+
 	"github.com/egoist/mygo/ui"
 
 	"yurui/theme"
 )
+
+type mixOklabKey struct {
+	a, b  ui.Color
+	tBits uint32
+}
+
+type mixOklabEntry struct {
+	key mixOklabKey
+	val ui.Color
+	set bool
+}
+
+var mixOklabCache [256]mixOklabEntry
+
+// cachedMixOklab memoizes expensive Oklab color mixing (which uses transcendental
+// math.Pow/Cbrt) across repeated per-frame widget builds.
+func cachedMixOklab(a, b ui.Color, t float32) ui.Color {
+	tBits := math.Float32bits(t)
+	k := mixOklabKey{a: a, b: b, tBits: tBits}
+	h := (uint32(a.R)*31 ^ uint32(a.G)*17 ^ uint32(a.B)*13 ^ uint32(a.A)*7) ^
+		(uint32(b.R)*37 ^ uint32(b.G)*23 ^ uint32(b.B)*19 ^ uint32(b.A)*11) ^
+		(tBits >> 16) ^ tBits
+	slot := &mixOklabCache[h&255]
+	if slot.set && slot.key == k {
+		return slot.val
+	}
+	v := a.MixOklab(b, t)
+	slot.key = k
+	slot.val = v
+	slot.set = true
+	return v
+}
 
 // ControlSize selects one of the three aligned desktop control height presets.
 type ControlSize uint8
@@ -84,11 +118,11 @@ func toneColors(tok theme.Tokens, tone Tone) (accent, tintBg, border, fg ui.Colo
 		mixRatio = 0.86
 		borderAlpha = 0.18
 	}
-	tintBg = accent.MixOklab(tok.BgSurface, mixRatio)
+	tintBg = cachedMixOklab(accent, tok.BgSurface, mixRatio)
 	border = accent.Alpha(borderAlpha)
 	fg = accent
 	if !tok.IsDark && (tone == ToneWarning || tone == ToneSuccess) {
-		fg = accent.MixOklab(tok.TextPrimary, 0.25)
+		fg = cachedMixOklab(accent, tok.TextPrimary, 0.25)
 	}
 	return accent, tintBg, border, fg
 }

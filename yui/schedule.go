@@ -49,13 +49,13 @@ type scheduleState struct {
 
 // ScheduleEl is a Warm & Quiet week-timeline and day-agenda schedule component.
 type ScheduleEl struct {
-	root        ui.Element
-	state       *scheduleState
-	tok         theme.Tokens
-	changed     bool
-	clickedEv   ScheduleEvent
-	hasClicked  bool
-	bordered    bool
+	root       ui.Element
+	state      *scheduleState
+	tok        theme.Tokens
+	changed    bool
+	clickedEv  ScheduleEvent
+	hasClicked bool
+	bordered   bool
 }
 
 // Schedule creates an interactive schedule widget bound to *selectedDate
@@ -258,7 +258,7 @@ func (sc *ScheduleEl) renderWeekGrid(c *ui.Context, tok theme.Tokens, selectedDa
 		FillWidth().
 		Height(40).
 		Shrink(0).
-		Background(tok.BgMuted.MixOklab(tok.BgSurface, 0.55)).
+		Background(cachedMixOklab(tok.BgMuted, tok.BgSurface, 0.55)).
 		BorderWidth(0, 0, 1, 0).
 		BorderColor(tok.BorderSubtle).
 		Children(func() {
@@ -418,15 +418,15 @@ func (sc *ScheduleEl) renderWeekGrid(c *ui.Context, tok theme.Tokens, selectedDa
 						if tok.IsDark {
 							mixRatio = 0.76
 						}
-						evBg := accent.MixOklab(tok.BgSurface, mixRatio)
+						evBg := cachedMixOklab(accent, tok.BgSurface, mixRatio)
 						isSelected := st.selectedID != "" && st.selectedID == pe.ev.ID
 
 						evBtn := ui.ButtonBase(c).
 							Absolute().
 							Left(leftX).
-							Top(topY + 1).
+							Top(topY+1).
 							Width(laneW).
-							Height(evH - 2).
+							Height(evH-2).
 							Row().
 							AlignItems(ui.Start).
 							Padding(3, 5, 3, 4).
@@ -438,9 +438,9 @@ func (sc *ScheduleEl) renderWeekGrid(c *ui.Context, tok theme.Tokens, selectedDa
 							Transition(motion.ColorTransition())
 
 						if evBtn.Pressed() {
-							evBg = accent.MixOklab(tok.BgSurface, mixRatio-0.12)
+							evBg = cachedMixOklab(accent, tok.BgSurface, mixRatio-0.12)
 						} else if evBtn.Hovered() || isSelected {
-							evBg = accent.MixOklab(tok.BgSurface, mixRatio-0.06)
+							evBg = cachedMixOklab(accent, tok.BgSurface, mixRatio-0.06)
 						}
 						evBtn.Background(evBg)
 						if isSelected {
@@ -496,7 +496,7 @@ func (sc *ScheduleEl) renderWeekGrid(c *ui.Context, tok theme.Tokens, selectedDa
 							ui.Box(c).
 								Absolute().
 								Left(-3).
-								Top(nowY - 2.25).
+								Top(nowY-2.25).
 								Size(6, 6).
 								Radius(3).
 								Background(tok.Danger)
@@ -559,7 +559,7 @@ func (sc *ScheduleEl) renderAgenda(c *ui.Context, tok theme.Tokens, cur time.Tim
 				border := tok.BorderSubtle
 				if isSel {
 					border = accent
-					bg = accent.MixOklab(tok.BgSurface, 0.86)
+					bg = cachedMixOklab(accent, tok.BgSurface, 0.86)
 				} else if card.Pressed() {
 					bg = tok.BgPressed
 				} else if card.Hovered() {

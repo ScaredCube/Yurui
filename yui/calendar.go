@@ -247,105 +247,105 @@ func buildCalendar(
 				Transition(motion.TabPageTransition(dir, 18)).
 				Children(func() {
 					for week := 0; week < 6; week++ {
-				ui.Row(c).FillWidth().Gap(2).Children(func() {
-					for col := 0; col < 7; col++ {
-						day := gridStart.AddDate(0, 0, week*7+col)
-						inMonth := day.Month() == st.viewMonth
-						isToday := sameCalendarDay(day, now)
-						isSel := date != nil && !date.IsZero() && sameCalendarDay(day, *date)
-						dis := dateDisabled(day, st)
-						dots := markerMap[dateIntKey(day)]
+						ui.Row(c).FillWidth().Gap(2).Children(func() {
+							for col := 0; col < 7; col++ {
+								day := gridStart.AddDate(0, 0, week*7+col)
+								inMonth := day.Month() == st.viewMonth
+								isToday := sameCalendarDay(day, now)
+								isSel := date != nil && !date.IsZero() && sameCalendarDay(day, *date)
+								dis := dateDisabled(day, st)
+								dots := markerMap[dateIntKey(day)]
 
-						cellBtn := ui.ButtonBase(c).
-							Grow(1).
-							Height(34).
-							Column().
-							Center().
-							Gap(2).
-							Radius(6).
-							Disabled(dis).
-							Label(day.Format("2006-01-02")).
-							FocusRing(true).
-							FocusRingColor(tok.FocusRing).
-							FocusRingOffset(1).
-							Transition(motion.ColorTransition())
+								cellBtn := ui.ButtonBase(c).
+									Grow(1).
+									Height(34).
+									Column().
+									Center().
+									Gap(2).
+									Radius(6).
+									Disabled(dis).
+									Label(day.Format("2006-01-02")).
+									FocusRing(true).
+									FocusRingColor(tok.FocusRing).
+									FocusRingOffset(1).
+									Transition(motion.ColorTransition())
 
-						bg := ui.Transparent
-						fg := tok.TextPrimary
-						fw := 400
+								bg := ui.Transparent
+								fg := tok.TextPrimary
+								fw := 400
 
-						if !inMonth {
-							fg = tok.TextDisabled
-						}
-						if isToday && !isSel {
-							fg = tok.Accent
-							fw = 600
-						}
-						if dis {
-							fg = tok.TextDisabled
-							cellBtn.Cursor(ui.CursorDefault)
-						} else {
-							cellBtn.Cursor(ui.CursorPointer)
-							if isSel {
-								bg = tok.Accent
-								fg = tok.AccentText
-								fw = 600
-								if cellBtn.Pressed() {
-									bg = tok.AccentPressed
-								} else if cellBtn.Hovered() {
-									bg = tok.AccentHover
+								if !inMonth {
+									fg = tok.TextDisabled
 								}
-							} else if cellBtn.Pressed() {
-								bg = tok.BgPressed
-							} else if cellBtn.Hovered() {
-								bg = tok.BgHover
-							}
-						}
-
-						cellBtn.Background(bg)
-						if isToday && !isSel {
-							cellBtn.Border(1, tok.Accent.Alpha(0.55))
-						} else {
-							cellBtn.Border(0, ui.Transparent)
-						}
-
-						cellBtn.Children(func() {
-							ui.Text(c, fmt.Sprintf("%d", day.Day())).
-								SingleLine().
-								FontSize(12).
-								FontWeight(fw).
-								TextColor(fg)
-
-							if len(dots) > 0 {
-								ui.Row(c).Gap(2).Height(4).Center().Children(func() {
-									for _, tone := range dots {
-										dotCol, _, _, _ := toneColors(tok, tone)
-										if tone == ToneNeutral {
-											dotCol = tok.TextSecondary
+								if isToday && !isSel {
+									fg = tok.Accent
+									fw = 600
+								}
+								if dis {
+									fg = tok.TextDisabled
+									cellBtn.Cursor(ui.CursorDefault)
+								} else {
+									cellBtn.Cursor(ui.CursorPointer)
+									if isSel {
+										bg = tok.Accent
+										fg = tok.AccentText
+										fw = 600
+										if cellBtn.Pressed() {
+											bg = tok.AccentPressed
+										} else if cellBtn.Hovered() {
+											bg = tok.AccentHover
 										}
-										if isSel {
-											dotCol = tok.AccentText.Alpha(0.88)
-										} else if !inMonth || dis {
-											dotCol = dotCol.Alpha(0.45)
-										}
-										ui.Box(c).Size(4, 4).Radius(2).Background(dotCol)
+									} else if cellBtn.Pressed() {
+										bg = tok.BgPressed
+									} else if cellBtn.Hovered() {
+										bg = tok.BgHover
+									}
+								}
+
+								cellBtn.Background(bg)
+								if isToday && !isSel {
+									cellBtn.Border(1, tok.Accent.Alpha(0.55))
+								} else {
+									cellBtn.Border(0, ui.Transparent)
+								}
+
+								cellBtn.Children(func() {
+									ui.Text(c, fmt.Sprintf("%d", day.Day())).
+										SingleLine().
+										FontSize(12).
+										FontWeight(fw).
+										TextColor(fg)
+
+									if len(dots) > 0 {
+										ui.Row(c).Gap(2).Height(4).Center().Children(func() {
+											for _, tone := range dots {
+												dotCol, _, _, _ := toneColors(tok, tone)
+												if tone == ToneNeutral {
+													dotCol = tok.TextSecondary
+												}
+												if isSel {
+													dotCol = tok.AccentText.Alpha(0.88)
+												} else if !inMonth || dis {
+													dotCol = dotCol.Alpha(0.45)
+												}
+												ui.Box(c).Size(4, 4).Radius(2).Background(dotCol)
+											}
+										})
+									} else {
+										ui.Box(c).Height(4)
 									}
 								})
-							} else {
-								ui.Box(c).Height(4)
+
+								if !dis && cellBtn.Clicked() && date != nil {
+									if applyPickedDate(date, day) {
+										st.lastSel = *date
+										st.viewYear, st.viewMonth = day.Year(), day.Month()
+										cal.changed = true
+									}
+								}
 							}
 						})
-
-						if !dis && cellBtn.Clicked() && date != nil {
-							if applyPickedDate(date, day) {
-								st.lastSel = *date
-								st.viewYear, st.viewMonth = day.Year(), day.Month()
-								cal.changed = true
-							}
-						}
 					}
-				})
-			}
 				})
 		})
 	})
