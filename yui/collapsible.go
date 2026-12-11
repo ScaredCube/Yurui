@@ -1,41 +1,27 @@
 package yui
 
 import (
-	"math"
-
 	"github.com/egoist/mygo/ui"
 
 	"yurui/theme"
 )
 
-func paintChevron(p *ui.Painter, r ui.Rect, deg float32, color ui.Color) {
-	cx := r.X + r.W/2
-	cy := r.Y + r.H/2
-	d := r.W * 0.16
-	rad := float64(deg) * math.Pi / 180.0
-	sin, cos := float32(math.Sin(rad)), float32(math.Cos(rad))
-	rot := func(x, y float32) (float32, float32) {
-		return cx + x*cos - y*sin, cy + x*sin + y*cos
-	}
-	var path ui.Path
-	x0, y0 := rot(-d*0.7, -d*1.4)
-	x1, y1 := rot(d*0.9, 0)
-	x2, y2 := rot(-d*0.7, d*1.4)
-	path.MoveTo(x0, y0).LineTo(x1, y1).LineTo(x2, y2)
-	p.StrokePath(&path, 1.6, color)
-}
-
 // CollapsibleEl is a single disclosure trigger + smooth expanding content panel.
 type CollapsibleEl struct {
-	root    ui.Element
-	trigger ui.Element
+	c        *ui.Context
+	root     ui.Element
+	trigger  ui.Element
+	iconSlot ui.Element
+	iconEl   ui.Element
+	tok      theme.Tokens
+	icon     *ui.SVG
 }
 
 // Collapsible creates an expandable disclosure block bound to *open.
 func Collapsible(c *ui.Context, title string, open *bool, content func()) *CollapsibleEl {
 	tok := theme.Current(c)
 	root := ui.Column(c).FillWidth().Shrink(0)
-	var tr ui.Element
+	var tr, iconSlot ui.Element
 
 	root.Children(func() {
 		parts := ui.CollapsibleBase(c, open)
@@ -47,6 +33,7 @@ func Collapsible(c *ui.Context, title string, open *bool, content func()) *Colla
 			bg = tok.BgHover
 		}
 
+		// Note: parts.Progress() is a mygo v0.11 API; update when migrating to 1.0.
 		deg := 90 * parts.Progress()
 		tr.FillWidth().
 			Height(36).
@@ -60,14 +47,19 @@ func Collapsible(c *ui.Context, title string, open *bool, content func()) *Colla
 			FocusRingColor(tok.FocusRing).
 			FocusRingOffset(1).
 			Children(func() {
-				ui.Text(c, title).
-					SingleLine().
-					FontSize(tok.Type.Body).
-					FontWeight(500).
-					TextColor(tok.TextPrimary)
-				ui.Box(c).Size(16, 16).Shrink(0).Draw(func(p *ui.Painter, r ui.Rect) {
-					paintChevron(p, r, deg, tok.TextSecondary)
+				ui.Row(c).AlignItems(ui.Center).MinWidth(0).Children(func() {
+					iconSlot = ui.Row(c).AlignItems(ui.Center).Shrink(0)
+					ui.Text(c, title).
+						SingleLine().
+						FontSize(tok.Type.Body).
+						FontWeight(500).
+						TextColor(tok.TextPrimary)
 				})
+				ui.Icon(c, IconChevronRight()).
+					Size(16, 16).
+					Shrink(0).
+					TextColor(tok.TextSecondary).
+					Rotate(deg)
 			})
 
 		if panel := parts.Panel(content); panel != (ui.Element{}) {
@@ -79,9 +71,26 @@ func Collapsible(c *ui.Context, title string, open *bool, content func()) *Colla
 	})
 
 	return &CollapsibleEl{
-		root:    root,
-		trigger: tr,
+		c:        c,
+		root:     root,
+		trigger:  tr,
+		iconSlot: iconSlot,
+		tok:      tok,
 	}
+}
+
+// Icon mounts a leading SVG icon before the collapsible header title.
+func (col *CollapsibleEl) Icon(icon *ui.SVG) *CollapsibleEl {
+	col.icon = icon
+	col.iconEl = ui.Element{}
+	if icon != nil && col.iconSlot != (ui.Element{}) {
+		col.iconSlot.Size(15, 15).MarginRight(8).Children(func() {
+			col.iconEl = ui.Icon(col.c, icon).Size(15, 15).Shrink(0).TextColor(col.tok.TextSecondary)
+		})
+	} else if col.iconSlot != (ui.Element{}) {
+		col.iconSlot.Size(0, 0).MarginRight(0)
+	}
+	return col
 }
 
 // Changed reports whether the collapsible toggled on the current frame.
@@ -159,6 +168,7 @@ func (a *AccordionScope) Item(title string, open *bool, content func()) ui.Eleme
 			bg = tok.BgHover
 		}
 
+		// Note: item.Progress() is a mygo v0.11 API; update when migrating to 1.0.
 		deg := 90 * item.Progress()
 		tr.FillWidth().
 			Height(40).
@@ -176,9 +186,11 @@ func (a *AccordionScope) Item(title string, open *bool, content func()) ui.Eleme
 					FontSize(tok.Type.Body).
 					FontWeight(500).
 					TextColor(tok.TextPrimary)
-				ui.Box(c).Size(16, 16).Shrink(0).Draw(func(p *ui.Painter, r ui.Rect) {
-					paintChevron(p, r, deg, tok.TextSecondary)
-				})
+				ui.Icon(c, IconChevronRight()).
+					Size(16, 16).
+					Shrink(0).
+					TextColor(tok.TextSecondary).
+					Rotate(deg)
 			})
 
 		if panel := item.Panel(content); panel != (ui.Element{}) {

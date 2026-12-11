@@ -42,16 +42,16 @@ func (a *postmanApp) renderRequestBar(c *ui.Context, tok theme.Tokens) {
 					a.cancelCurrentRequest()
 				}
 			} else {
-				if yui.PrimaryButton(c, "Send").Clicked() {
+				if yui.PrimaryButton(c, "Send").Icon(yui.IconSend()).Clicked() {
 					a.sendRequest(c)
 				}
 			}
 
-			if yui.Button(c, "Save").Clicked() {
+			if yui.Button(c, "Save").Icon(yui.IconSave()).Clicked() {
 				a.openSaveDialog()
 			}
 
-			curlBtn := yui.IconButton(c, "Copy as cURL", yui.IconCopy).
+			curlBtn := yui.IconButton(c, "Copy as cURL", yui.IconCopy()).
 				Variant(yui.VariantSecondary)
 			yui.Tooltip(c, curlBtn.Element(), "Copy as cURL")
 			if curlBtn.Clicked() {

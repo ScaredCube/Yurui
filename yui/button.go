@@ -23,17 +23,25 @@ const (
 	VariantDanger
 )
 
-// ButtonEl is a custom fluent-builder button with spring press scaling.
+// ButtonEl is a custom fluent-builder button with spring press scaling and
+// optional leading/trailing SVG icons.
 type ButtonEl struct {
-	el       ui.Element
-	face     ui.Element
-	spinEl   ui.Element
-	textEl   ui.Element
-	tok      theme.Tokens
-	variant  ButtonVariant
-	size     ControlSize
-	disabled bool
-	loading  bool
+	c            *ui.Context
+	el           ui.Element
+	face         ui.Element
+	spinEl       ui.Element
+	leadingSlot  ui.Element
+	leadIconEl   ui.Element
+	textEl       ui.Element
+	trailingSlot ui.Element
+	trailIconEl  ui.Element
+	tok          theme.Tokens
+	variant      ButtonVariant
+	size         ControlSize
+	disabled     bool
+	loading      bool
+	leadIcon     *ui.SVG
+	trailIcon    *ui.SVG
 }
 
 // Button creates a secondary button with tactile 0.97 press scaling.
@@ -64,7 +72,7 @@ func newButton(c *ui.Context, label string, variant ButtonVariant) *ButtonEl {
 		FocusRingColor(tok.FocusRing).
 		FocusRingOffset(1)
 
-	var face, spinEl, textEl ui.Element
+	var face, spinEl, leadingSlot, textEl, trailingSlot ui.Element
 	el.Children(func() {
 		face = ui.Row(c).
 			Grow(1).
@@ -73,21 +81,37 @@ func newButton(c *ui.Context, label string, variant ButtonVariant) *ButtonEl {
 			Transition(motion.ColorTransition())
 		face.Children(func() {
 			spinEl = ui.Box(c).Shrink(0)
+			leadingSlot = ui.Row(c).AlignItems(ui.Center).Shrink(0)
 			textEl = ui.Text(c, label).SingleLine().FontWeight(500)
+			trailingSlot = ui.Row(c).AlignItems(ui.Center).Shrink(0)
 		})
 	})
 
 	b := &ButtonEl{
-		el:      el,
-		face:    face,
-		spinEl:  spinEl,
-		textEl:  textEl,
-		tok:     tok,
-		variant: variant,
-		size:    SizeMD,
+		c:            c,
+		el:           el,
+		face:         face,
+		spinEl:       spinEl,
+		leadingSlot:  leadingSlot,
+		textEl:       textEl,
+		trailingSlot: trailingSlot,
+		tok:          tok,
+		variant:      variant,
+		size:         SizeMD,
 	}
 	b.sync()
 	return b
+}
+
+func buttonIconDim(size ControlSize) (iconDim, gap float32) {
+	switch size {
+	case SizeSM:
+		return 14, 6
+	case SizeLG:
+		return 17, 8
+	default:
+		return 15, 7
+	}
 }
 
 func (b *ButtonEl) sync() {
@@ -95,6 +119,7 @@ func (b *ButtonEl) sync() {
 	h := controlHeight(tok, b.size)
 	px := controlPaddingX(b.size)
 	fs := controlFontSize(tok, b.size)
+	iconDim, iconGap := buttonIconDim(b.size)
 
 	b.el.Height(h).Radius(tok.Radius.Control)
 	b.face.Height(h).PaddingX(px).Radius(tok.Radius.Control)
@@ -190,8 +215,8 @@ func (b *ButtonEl) sync() {
 		b.textEl.TextColor(fg)
 	}
 
-	if b.loading && !b.disabled && b.spinEl != (ui.Element{}) {
-		b.face.Gap(8)
+	showSpin := b.loading && !b.disabled && b.spinEl != (ui.Element{})
+	if showSpin {
 		spinD := float32(14)
 		if b.size == SizeSM {
 			spinD = 12
@@ -199,18 +224,65 @@ func (b *ButtonEl) sync() {
 		t := b.spinEl.Loop("spin", 1400*time.Millisecond, ui.Linear)
 		startDeg, spanDeg := motion.SpinnerArc(t)
 		spinColor := fg
-		b.spinEl.Size(spinD, spinD).Opacity(1).Draw(func(p *ui.Painter, r ui.Rect) {
+		b.spinEl.Size(spinD, spinD).MarginRight(8).Opacity(1).Draw(func(p *ui.Painter, r ui.Rect) {
 			paintSpinnerArc(p, r, startDeg, spanDeg, 1.8, spinColor)
 		})
+	} else if b.spinEl != (ui.Element{}) {
+		b.spinEl.Size(0, 0).MarginRight(0).Opacity(0).Draw(nil)
+	}
+
+	if b.leadIcon != nil && !showSpin && b.leadIconEl != (ui.Element{}) {
+		b.leadIconEl.Size(iconDim, iconDim).Opacity(1).TextColor(fg)
+		if b.leadingSlot != (ui.Element{}) {
+			b.leadingSlot.Size(iconDim, iconDim).MarginRight(iconGap)
+		}
 	} else {
-		b.face.Gap(0)
-		if b.spinEl != (ui.Element{}) {
-			b.spinEl.Size(0, 0).Opacity(0).Draw(nil)
+		if b.leadIconEl != (ui.Element{}) {
+			b.leadIconEl.Size(0, 0).Opacity(0)
+		}
+		if b.leadingSlot != (ui.Element{}) {
+			b.leadingSlot.Size(0, 0).MarginRight(0)
 		}
 	}
 
+	if b.trailIcon != nil && b.trailIconEl != (ui.Element{}) {
+		b.trailIconEl.Size(iconDim, iconDim).TextColor(fg)
+		if b.trailingSlot != (ui.Element{}) {
+			b.trailingSlot.Size(iconDim, iconDim).MarginLeft(iconGap)
+		}
+	} else if b.trailingSlot != (ui.Element{}) {
+		b.trailingSlot.Size(0, 0).MarginLeft(0)
+	}
+
 	scale := b.el.AnimateTo("press", motion.PressScale(b.el.Pressed(), inactive), motion.Press)
-	b.face.TransformOrigin(0.5, 0.5).Scale(scale, scale)
+	b.face.TransformOrigin(0.5, 0.5).Transform(ui.Scaling(scale, scale))
+}
+
+// Icon mounts a leading SVG icon before the button label. Passing nil clears it.
+// While Loading(true) is active, the spinner temporarily replaces the leading icon.
+func (b *ButtonEl) Icon(icon *ui.SVG) *ButtonEl {
+	b.leadIcon = icon
+	b.leadIconEl = ui.Element{}
+	if icon != nil && b.leadingSlot != (ui.Element{}) {
+		b.leadingSlot.Children(func() {
+			b.leadIconEl = ui.Icon(b.c, icon).Shrink(0)
+		})
+	}
+	b.sync()
+	return b
+}
+
+// TrailingIcon mounts a trailing SVG icon after the button label. Passing nil clears it.
+func (b *ButtonEl) TrailingIcon(icon *ui.SVG) *ButtonEl {
+	b.trailIcon = icon
+	b.trailIconEl = ui.Element{}
+	if icon != nil && b.trailingSlot != (ui.Element{}) {
+		b.trailingSlot.Children(func() {
+			b.trailIconEl = ui.Icon(b.c, icon).Shrink(0)
+		})
+	}
+	b.sync()
+	return b
 }
 
 // Variant changes the button visual variant.

@@ -127,7 +127,7 @@ func (a *labApp) renderOverlays(c *ui.Context, tok theme.Tokens) {
 			yui.Alert(c, "Direct3D 11 Hardware Acceleration", "All transitions run off cached GPU layers at display refresh rate.").
 				Tone(yui.ToneAccent).
 				FillWidth()
-		})
+		}).Icon(yui.IconInfo())
 
 		yui.Accordion(c, func(acc *yui.AccordionScope) {
 			acc.Item("Rendering Pipeline", &a.accSec1, func() {

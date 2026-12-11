@@ -157,10 +157,8 @@ func ToastViewport(c *ui.Context) ui.Element {
 					Background(clsBg).
 					Cursor(ui.CursorPointer).
 					Children(func() {
-						ui.Text(c, "×").
-							SingleLine().
-							FontSize(14).
-							FontWeight(600).
+						ui.Icon(c, IconClose()).
+							Size(14, 14).
 							TextColor(clsFg)
 					})
 			})

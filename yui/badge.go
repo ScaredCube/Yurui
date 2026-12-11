@@ -20,7 +20,10 @@ const (
 
 // BadgeEl is a compact status, method, or metric tag aligned with Warm & Quiet tokens.
 type BadgeEl struct {
+	c           *ui.Context
 	el          ui.Element
+	iconSlot    ui.Element
+	iconEl      ui.Element
 	textEl      ui.Element
 	tok         theme.Tokens
 	tone        Tone
@@ -30,24 +33,28 @@ type BadgeEl struct {
 	pill        bool
 	customFg    ui.Color
 	hasCustomFg bool
+	icon        *ui.SVG
 }
 
 // Badge creates a compact rounded-rectangle status or metric tag.
 func Badge(c *ui.Context, text string) *BadgeEl {
 	tok := theme.Current(c)
 	el := ui.Row(c).Shrink(0).Center()
-	var textEl ui.Element
+	var iconSlot, textEl ui.Element
 	el.Children(func() {
+		iconSlot = ui.Row(c).AlignItems(ui.Center).Shrink(0)
 		textEl = ui.Text(c, text).SingleLine().FontWeight(600)
 	})
 
 	b := &BadgeEl{
-		el:      el,
-		textEl:  textEl,
-		tok:     tok,
-		tone:    ToneNeutral,
-		variant: BadgeSoft,
-		size:    SizeMD,
+		c:        c,
+		el:       el,
+		iconSlot: iconSlot,
+		textEl:   textEl,
+		tok:      tok,
+		tone:     ToneNeutral,
+		variant:  BadgeSoft,
+		size:     SizeMD,
 	}
 	b.sync()
 	return b
@@ -55,14 +62,14 @@ func Badge(c *ui.Context, text string) *BadgeEl {
 
 func (b *BadgeEl) sync() {
 	tok := b.tok
-	var h, px, fs float32
+	var h, px, fs, iconDim, iconGap float32
 	switch b.size {
 	case SizeSM:
-		h, px, fs = 20, 6, 10.5
+		h, px, fs, iconDim, iconGap = 20, 6, 10.5, 11, 3.5
 	case SizeLG:
-		h, px, fs = 26, 9, 12.5
+		h, px, fs, iconDim, iconGap = 26, 9, 12.5, 13, 5
 	default:
-		h, px, fs = 22, 7, 11.5
+		h, px, fs, iconDim, iconGap = 22, 7, 11.5, 12, 4
 	}
 
 	rad := float32(5)
@@ -126,12 +133,34 @@ func (b *BadgeEl) sync() {
 		b.el.Border(0, ui.Transparent)
 	}
 
+	if b.icon != nil && b.iconEl != (ui.Element{}) {
+		b.iconEl.Size(iconDim, iconDim).TextColor(textCol)
+		if b.iconSlot != (ui.Element{}) {
+			b.iconSlot.Size(iconDim, iconDim).MarginRight(iconGap)
+		}
+	} else if b.iconSlot != (ui.Element{}) {
+		b.iconSlot.Size(0, 0).MarginRight(0)
+	}
+
 	if b.textEl != (ui.Element{}) {
 		b.textEl.FontSize(fs).TextColor(textCol)
 		if b.mono {
 			b.textEl.Font("monospace")
 		}
 	}
+}
+
+// Icon mounts a leading SVG icon before the badge text. Passing nil clears it.
+func (b *BadgeEl) Icon(icon *ui.SVG) *BadgeEl {
+	b.icon = icon
+	b.iconEl = ui.Element{}
+	if icon != nil && b.iconSlot != (ui.Element{}) {
+		b.iconSlot.Children(func() {
+			b.iconEl = ui.Icon(b.c, icon).Shrink(0)
+		})
+	}
+	b.sync()
+	return b
 }
 
 // Tone sets the semantic color tone of the badge.

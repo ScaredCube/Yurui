@@ -81,7 +81,7 @@ func (d *DialogScope) Header(title, description string) {
 			}
 		})
 
-		if IconButton(c, "Close dialog", IconClose).Size(SizeSM).Clicked() {
+		if IconButton(c, "Close dialog", IconClose()).Size(SizeSM).Clicked() {
 			d.Close()
 		}
 	})

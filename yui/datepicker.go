@@ -30,7 +30,7 @@ type DatePickerEl struct {
 	host      ui.Element
 	trigger   ui.Element
 	labelEl   ui.Element
-	iconBox   ui.Element
+	iconEl    ui.Element
 	state     *datePickerState
 	date      *time.Time
 	tok       theme.Tokens
@@ -114,9 +114,7 @@ func DatePicker(c *ui.Context, date *time.Time) *DatePickerEl {
 						cFg = tok.TextPrimary
 					}
 					clr.Background(cBg).Children(func() {
-						ui.Box(c).Size(10, 10).Draw(func(p *ui.Painter, r ui.Rect) {
-							IconClose(p, r, cFg)
-						})
+						ui.Icon(c, IconClose()).Size(12, 12).TextColor(cFg)
 					})
 					if clr.Clicked() && date != nil {
 						*date = time.Time{}
@@ -124,7 +122,7 @@ func DatePicker(c *ui.Context, date *time.Time) *DatePickerEl {
 						dp.changed = true
 					}
 				}
-				dp.iconBox = ui.Box(c).Size(14, 14).Shrink(0)
+				dp.iconEl = ui.Icon(c, IconCalendar()).Size(14, 14).Shrink(0)
 			})
 		})
 
@@ -201,15 +199,12 @@ func (dp *DatePickerEl) sync(hasDate bool) {
 	if dp.labelEl != (ui.Element{}) {
 		dp.labelEl.FontSize(fs).TextColor(fg)
 	}
-	if dp.iconBox != (ui.Element{}) {
-		col := iconFg
-		dp.iconBox.Draw(func(p *ui.Painter, r ui.Rect) {
-			IconCalendar(p, r, col)
-		})
+	if dp.iconEl != (ui.Element{}) {
+		dp.iconEl.TextColor(iconFg)
 	}
 
 	scale := dp.trigger.AnimateTo("press", motion.SubtlePressScale(dp.trigger.Pressed(), dp.disabled), motion.Press)
-	dp.trigger.TransformOrigin(0.5, 0.5).Scale(scale, scale)
+	dp.trigger.TransformOrigin(0.5, 0.5).Transform(ui.Scaling(scale, scale))
 }
 
 func (dp *DatePickerEl) hasDate() bool {
@@ -332,7 +327,7 @@ type TimePickerEl struct {
 	host      ui.Element
 	trigger   ui.Element
 	labelEl   ui.Element
-	iconBox   ui.Element
+	iconEl    ui.Element
 	state     *timePickerState
 	value     *time.Time
 	tok       theme.Tokens
@@ -386,7 +381,7 @@ func TimePicker(c *ui.Context, value *time.Time) *TimePickerEl {
 
 		tp.trigger.Children(func() {
 			tp.labelEl = ui.Text(c, display).SingleLine().Font("monospace")
-			tp.iconBox = ui.Box(c).Size(14, 14).Shrink(0)
+			tp.iconEl = ui.Icon(c, IconClock()).Size(14, 14).Shrink(0)
 		})
 
 		if tp.trigger.Clicked() && !tp.disabled {
@@ -561,15 +556,12 @@ func (tp *TimePickerEl) sync() {
 	if tp.labelEl != (ui.Element{}) {
 		tp.labelEl.FontSize(fs).TextColor(fg)
 	}
-	if tp.iconBox != (ui.Element{}) {
-		col := iconFg
-		tp.iconBox.Draw(func(p *ui.Painter, r ui.Rect) {
-			IconClock(p, r, col)
-		})
+	if tp.iconEl != (ui.Element{}) {
+		tp.iconEl.TextColor(iconFg)
 	}
 
 	scale := tp.trigger.AnimateTo("press", motion.SubtlePressScale(tp.trigger.Pressed(), tp.disabled), motion.Press)
-	tp.trigger.TransformOrigin(0.5, 0.5).Scale(scale, scale)
+	tp.trigger.TransformOrigin(0.5, 0.5).Transform(ui.Scaling(scale, scale))
 }
 
 // StepMinutes sets the minute step interval in the popup list (e.g. 1, 5, 10, 15, 30).

@@ -18,10 +18,17 @@ type tabsState struct {
 	spans       []tabSpan
 }
 
+// TabItem defines a segmented tab entry with a label and optional leading SVG icon.
+type TabItem struct {
+	Label string
+	Icon  *ui.SVG
+}
+
 // TabsEl is a segmented control with a spring-animated sliding active pill.
 type TabsEl struct {
 	track    ui.Element
 	segments []ui.Element
+	icons    []ui.Element
 	labels   []ui.Element
 	active   *int
 	tok      theme.Tokens
@@ -31,6 +38,15 @@ type TabsEl struct {
 
 // Tabs creates a segmented control bound to *active with spring sliding indicator.
 func Tabs(c *ui.Context, active *int, items ...string) *TabsEl {
+	tabItems := make([]TabItem, len(items))
+	for i, s := range items {
+		tabItems[i] = TabItem{Label: s}
+	}
+	return TabsWithIcons(c, active, tabItems...)
+}
+
+// TabsWithIcons creates a segmented control supporting optional per-tab SVG icons.
+func TabsWithIcons(c *ui.Context, active *int, items ...TabItem) *TabsEl {
 	tok := theme.Current(c)
 	parts := ui.SegmentedBase(c, active, len(items))
 	track := parts.Track
@@ -67,10 +83,11 @@ func Tabs(c *ui.Context, active *int, items ...string) *TabsEl {
 		Gap(2)
 
 	t.segments = make([]ui.Element, len(items))
+	t.icons = make([]ui.Element, len(items))
 	t.labels = make([]ui.Element, len(items))
 
 	track.Children(func() {
-		for i, label := range items {
+		for i, item := range items {
 			seg := parts.Segment(i)
 			isSel := i == selectedIdx
 			fg := tok.TextSecondary
@@ -82,8 +99,9 @@ func Tabs(c *ui.Context, active *int, items ...string) *TabsEl {
 				fg = tok.TextPrimary
 			}
 
-			var lbl ui.Element
+			var ic, lbl ui.Element
 			seg.Center().
+				Gap(6).
 				PaddingX(12).
 				Radius(tok.Radius.Control).
 				Cursor(ui.CursorPointer).
@@ -91,13 +109,17 @@ func Tabs(c *ui.Context, active *int, items ...string) *TabsEl {
 				FocusRingColor(tok.FocusRing).
 				FocusRingOffset(0).
 				Children(func() {
-					lbl = ui.Text(c, label).
+					if item.Icon != nil {
+						ic = ui.Icon(c, item.Icon).Shrink(0).TextColor(fg)
+					}
+					lbl = ui.Text(c, item.Label).
 						SingleLine().
 						FontWeight(fw).
 						TextColor(fg)
 				})
 
 			t.segments[i] = seg
+			t.icons[i] = ic
 			t.labels[i] = lbl
 		}
 	})
@@ -162,7 +184,18 @@ func Tabs(c *ui.Context, active *int, items ...string) *TabsEl {
 func (t *TabsEl) sync() {
 	h := controlHeight(t.tok, t.size)
 	fs := controlFontSize(t.tok, t.size)
+	iconDim := float32(14)
+	if t.size == SizeSM {
+		iconDim = 13
+	} else if t.size == SizeLG {
+		iconDim = 15
+	}
 	t.track.Height(h)
+	for _, ic := range t.icons {
+		if ic != (ui.Element{}) {
+			ic.Size(iconDim, iconDim)
+		}
+	}
 	for _, lbl := range t.labels {
 		if lbl != (ui.Element{}) {
 			lbl.FontSize(fs)

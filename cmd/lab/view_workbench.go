@@ -62,18 +62,22 @@ func (a *labApp) renderWorkbench(c *ui.Context, tok theme.Tokens) {
 
 		ui.Row(c).FillWidth().Justify(ui.SpaceBetween).AlignItems(ui.Center).Wrap().Gap(tok.Space.MD).Children(func() {
 			ui.Row(c).Gap(tok.Space.SM).AlignItems(ui.Center).Children(func() {
-				if yui.IconButton(c, "Add row", yui.IconPlus).Variant(yui.VariantSecondary).Clicked() {
+				if yui.IconButton(c, "Add row", yui.IconPlus()).Variant(yui.VariantSecondary).Clicked() {
 					yui.ShowToast(c, "IconButton", "Clicked Add vector button.", yui.ToneAccent)
 				}
-				pin := yui.IconButton(c, "Pin panel", yui.IconStar).Active(a.pinActive)
+				pinIcon := yui.IconStar()
+				if a.pinActive {
+					pinIcon = yui.IconStarFilled()
+				}
+				pin := yui.IconButton(c, "Pin panel", pinIcon).Active(a.pinActive)
 				if pin.Clicked() {
 					a.pinActive = !a.pinActive
 				}
 				yui.Tooltip(c, pin.Element(), "Toggle pinned state")
-				yui.IconButton(c, "Run request", yui.IconPlay).Variant(yui.VariantPrimary)
-				yui.IconButton(c, "Copy payload", yui.IconCopy)
-				yui.IconButton(c, "Delete item", yui.IconTrash)
-				yui.IconButton(c, "Warning action", yui.IconAlert).Variant(yui.VariantDanger)
+				yui.IconButton(c, "Run request", yui.IconPlay()).Variant(yui.VariantPrimary)
+				yui.IconButton(c, "Copy payload", yui.IconCopy())
+				yui.IconButton(c, "Delete item", yui.IconTrash())
+				yui.IconButton(c, "Warning action", yui.IconAlert()).Variant(yui.VariantDanger)
 			})
 
 			ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
@@ -113,7 +117,7 @@ func (a *labApp) renderWorkbench(c *ui.Context, tok theme.Tokens) {
 				Monospace().
 				Grow(1)
 			send := urlField.Submitted()
-			if yui.PrimaryButton(c, "Send").Clicked() {
+			if yui.PrimaryButton(c, "Send").Icon(yui.IconSend()).Clicked() {
 				send = true
 			}
 			if send {
@@ -140,7 +144,7 @@ func (a *labApp) renderWorkbench(c *ui.Context, tok theme.Tokens) {
 					ui.Column(c).Fill().Background(tok.BgSurface).Padding(8).Gap(6).Children(func() {
 						ui.Row(c).FillWidth().Justify(ui.SpaceBetween).AlignItems(ui.Center).PaddingX(4).Shrink(0).Children(func() {
 							ui.Text(c, "ENDPOINTS").FontSize(11).FontWeight(600).TextColor(tok.TextSecondary)
-							if yui.IconButton(c, "Add endpoint", yui.IconPlus).Size(yui.SizeSM).Clicked() {
+							if yui.IconButton(c, "Add endpoint", yui.IconPlus()).Size(yui.SizeSM).Clicked() {
 								a.endpoints = append(a.endpoints, labEndpoint{
 									id:     a.nextEpID,
 									method: "GET",
@@ -224,13 +228,15 @@ func (a *labApp) renderWorkbench(c *ui.Context, tok theme.Tokens) {
 											a.selectedEp = idx
 										}
 										yui.ContextMenu(c, row, &ep.menuOpen, func(m *yui.MenuScope) {
-											m.ItemShortcut("Duplicate", "Ctrl+D", func() { dupIdx = idx })
-											m.ItemShortcut("Copy Path", "Ctrl+C", func() {
+											m.Section("Endpoint Actions")
+											m.ItemIconShortcut(yui.IconCopy(), "Duplicate", "Ctrl+D", func() { dupIdx = idx })
+											m.ItemIconShortcut(yui.IconCopy(), "Copy Path", "Ctrl+C", func() {
 												c.WriteClipboard(ep.path)
 												yui.ShowToast(c, "Path Copied", ep.path, yui.ToneNeutral)
 											})
+											m.DisabledItemIcon(yui.IconEdit(), "Edit Schema (Read-only)")
 											m.Separator()
-											m.DangerItem("Delete", func() { delIdx = idx })
+											m.DangerItemIcon(yui.IconTrash(), "Delete", func() { delIdx = idx })
 										})
 									}
 								})

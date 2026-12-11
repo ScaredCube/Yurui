@@ -123,7 +123,7 @@ func (r *RadioEl) sync() {
 		pressTarget = 0.92
 	}
 	pressScale := r.ring.AnimateTo("press", pressTarget, motion.Press)
-	r.ring.TransformOrigin(0.5, 0.5).Scale(pressScale, pressScale)
+	r.ring.TransformOrigin(0.5, 0.5).Transform(ui.Scaling(pressScale, pressScale))
 
 	focusVisible := r.el.FocusVisible()
 	dotColor := tok.AccentText

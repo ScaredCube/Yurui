@@ -24,13 +24,14 @@ func (a *postmanApp) renderSidebar(c *ui.Context, tok theme.Tokens) {
 
 			ui.Row(c).FillWidth().Gap(tok.Space.XS).AlignItems(ui.Center).Children(func() {
 				yui.Input(c, &a.searchQuery).
+					Icon(yui.IconSearch()).
 					Size(yui.SizeSM).
 					Placeholder("Filter requests...").
 					Label("Filter requests").
 					Grow(1)
 
 				if a.sidebarTab == 0 {
-					newBtn := yui.IconButton(c, "New Request", yui.IconPlus).
+					newBtn := yui.IconButton(c, "New Request", yui.IconPlus()).
 						Size(yui.SizeSM).
 						Variant(yui.VariantSecondary)
 					yui.Tooltip(c, newBtn.Element(), "New blank request")
@@ -38,7 +39,7 @@ func (a *postmanApp) renderSidebar(c *ui.Context, tok theme.Tokens) {
 						a.createNewRequest()
 					}
 				} else {
-					clrBtn := yui.IconButton(c, "Clear History", yui.IconTrash).
+					clrBtn := yui.IconButton(c, "Clear History", yui.IconTrash()).
 						Size(yui.SizeSM).
 						Variant(yui.VariantGhost).
 						Disabled(len(a.history) == 0)
@@ -158,28 +159,28 @@ func (a *postmanApp) renderCollectionRow(c *ui.Context, tok theme.Tokens, idx in
 
 	menuOpen := ui.Local(row, sidebarRowMenuKey{}, func() bool { return false })
 	yui.ContextMenu(c, row, menuOpen, func(m *yui.MenuScope) {
-		m.Item("Open Request", func() {
+		m.ItemIcon(yui.IconPlay(), "Open Request", func() {
 			a.loadRequest(doc, true)
 		})
-		m.Item("Duplicate", func() {
+		m.ItemIcon(yui.IconCopy(), "Duplicate", func() {
 			cp := doc.Clone()
 			cp.ID = a.nextDocID("req")
 			cp.Name = doc.Name + " Copy"
 			a.collections = append(a.collections, cp)
 			yui.ShowToast(c, "Duplicated", fmt.Sprintf("Created %q.", cp.Name), yui.ToneNeutral)
 		})
-		m.Item("Rename", func() {
+		m.ItemIcon(yui.IconEdit(), "Rename", func() {
 			a.renameTarget = idx
 			a.renameValue = doc.Name
 			a.renameOpen = true
 		})
-		m.Item("Copy as cURL", func() {
+		m.ItemIcon(yui.IconCopy(), "Copy as cURL", func() {
 			curl := BuildCURLCommand(doc, a.envVars)
 			c.Services().WriteClipboard(curl)
 			yui.ShowToast(c, "Copied cURL", "Request copied as cURL command.", yui.ToneSuccess)
 		})
 		m.Separator()
-		m.DangerItem("Delete", func() {
+		m.DangerItemIcon(yui.IconTrash(), "Delete", func() {
 			if idx >= 0 && idx < len(a.collections) {
 				removed := a.collections[idx]
 				a.collections = append(a.collections[:idx], a.collections[idx+1:]...)

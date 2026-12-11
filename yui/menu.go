@@ -43,11 +43,21 @@ func ContextMenu(c *ui.Context, target ui.Element, open *bool, fn func(m *MenuSc
 
 // Item adds a standard clickable menu item.
 func (m *MenuScope) Item(label string, onClick func()) ui.Element {
-	return m.ItemShortcut(label, "", onClick)
+	return m.ItemIconShortcut(nil, label, "", onClick)
+}
+
+// ItemIcon adds a clickable menu item with a leading SVG icon.
+func (m *MenuScope) ItemIcon(icon *ui.SVG, label string, onClick func()) ui.Element {
+	return m.ItemIconShortcut(icon, label, "", onClick)
 }
 
 // ItemShortcut adds a menu item with an optional right-aligned shortcut hint.
 func (m *MenuScope) ItemShortcut(label, shortcut string, onClick func()) ui.Element {
+	return m.ItemIconShortcut(nil, label, shortcut, onClick)
+}
+
+// ItemIconShortcut adds a menu item with a leading SVG icon and optional shortcut hint.
+func (m *MenuScope) ItemIconShortcut(icon *ui.SVG, label, shortcut string, onClick func()) ui.Element {
 	tok := m.tok
 	c := m.c
 	item := m.parts.Item()
@@ -59,15 +69,22 @@ func (m *MenuScope) ItemShortcut(label, shortcut string, onClick func()) ui.Elem
 		Gap(16).
 		Cursor(ui.CursorPointer)
 
+	iconFg := tok.TextSecondary
 	if item.Highlighted() {
 		item.Background(tok.BgHover)
+		iconFg = tok.TextPrimary
 	}
 
 	item.Children(func() {
-		ui.Text(c, label).
-			SingleLine().
-			FontSize(tok.Type.Body).
-			TextColor(tok.TextPrimary)
+		ui.Row(c).AlignItems(ui.Center).Gap(8).Children(func() {
+			if icon != nil {
+				ui.Icon(c, icon).Size(14, 14).Shrink(0).TextColor(iconFg)
+			}
+			ui.Text(c, label).
+				SingleLine().
+				FontSize(tok.Type.Body).
+				TextColor(tok.TextPrimary)
+		})
 		if shortcut != "" {
 			ui.Text(c, shortcut).
 				SingleLine().
@@ -85,6 +102,11 @@ func (m *MenuScope) ItemShortcut(label, shortcut string, onClick func()) ui.Elem
 
 // DangerItem adds a destructive menu action highlighted with semantic danger color.
 func (m *MenuScope) DangerItem(label string, onClick func()) ui.Element {
+	return m.DangerItemIcon(nil, label, onClick)
+}
+
+// DangerItemIcon adds a destructive menu action with a leading SVG icon.
+func (m *MenuScope) DangerItemIcon(icon *ui.SVG, label string, onClick func()) ui.Element {
 	tok := m.tok
 	c := m.c
 	item := m.parts.Item()
@@ -101,10 +123,15 @@ func (m *MenuScope) DangerItem(label string, onClick func()) ui.Element {
 	}
 
 	item.Children(func() {
-		ui.Text(c, label).
-			SingleLine().
-			FontSize(tok.Type.Body).
-			TextColor(tok.Danger)
+		ui.Row(c).AlignItems(ui.Center).Gap(8).Children(func() {
+			if icon != nil {
+				ui.Icon(c, icon).Size(14, 14).Shrink(0).TextColor(tok.Danger)
+			}
+			ui.Text(c, label).
+				SingleLine().
+				FontSize(tok.Type.Body).
+				TextColor(tok.Danger)
+		})
 	})
 
 	if item.Clicked() && onClick != nil {
@@ -115,6 +142,11 @@ func (m *MenuScope) DangerItem(label string, onClick func()) ui.Element {
 
 // DisabledItem adds a non-interactive dimmed menu item.
 func (m *MenuScope) DisabledItem(label string) ui.Element {
+	return m.DisabledItemIcon(nil, label)
+}
+
+// DisabledItemIcon adds a non-interactive dimmed menu item with a leading SVG icon.
+func (m *MenuScope) DisabledItemIcon(icon *ui.SVG, label string) ui.Element {
 	tok := m.tok
 	c := m.c
 	item := m.parts.Item()
@@ -126,12 +158,27 @@ func (m *MenuScope) DisabledItem(label string) ui.Element {
 		AlignItems(ui.Center).
 		Cursor(ui.CursorDefault).
 		Children(func() {
-			ui.Text(c, label).
-				SingleLine().
-				FontSize(tok.Type.Body).
-				TextColor(tok.TextDisabled)
+			ui.Row(c).AlignItems(ui.Center).Gap(8).Children(func() {
+				if icon != nil {
+					ui.Icon(c, icon).Size(14, 14).Shrink(0).TextColor(tok.TextDisabled)
+				}
+				ui.Text(c, label).
+					SingleLine().
+					FontSize(tok.Type.Body).
+					TextColor(tok.TextDisabled)
+			})
 		})
 	return item
+}
+
+// Section inserts a quiet section heading inside a menu group.
+func (m *MenuScope) Section(title string) {
+	ui.Text(m.c, title).
+		SingleLine().
+		Padding(4, 8, 2, 8).
+		FontSize(11).
+		FontWeight(600).
+		TextColor(m.tok.TextSecondary)
 }
 
 // Separator inserts a 1px horizontal divider between menu groups.

@@ -283,7 +283,7 @@ func EditTable(
 				if hasDelete {
 					ui.Row(c).Width(26).Shrink(0).Center().Children(func() {
 						if meta.OnDelete != nil {
-							if IconButton(c, "Delete row", IconClose).Size(SizeSM).Clicked() {
+							if IconButton(c, "Delete row", IconClose()).Size(SizeSM).Clicked() {
 								pendingDelete = meta.OnDelete
 							}
 						}

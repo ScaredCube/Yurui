@@ -16,9 +16,12 @@ type dropdownState struct {
 
 // DropdownEl is a fluent-builder select dropdown built on ui.MenuBase + ui.Overlay.
 type DropdownEl struct {
+	c             *ui.Context
 	host          ui.Element
 	trigger       ui.Element
 	panel         ui.Element
+	iconSlot      ui.Element
+	iconEl        ui.Element
 	labelEl       ui.Element
 	chevronEl     ui.Element
 	optionTextEls []ui.Element
@@ -35,6 +38,7 @@ type DropdownEl struct {
 	textColor     ui.Color
 	hasTextColor  bool
 	optionColor   func(int) ui.Color
+	icon          *ui.SVG
 }
 
 // Dropdown creates a select dropdown bound to *selected over options.
@@ -49,6 +53,7 @@ func Dropdown(c *ui.Context, selected *int, options []string) *DropdownEl {
 	}
 
 	d := &DropdownEl{
+		c:        c,
 		host:     host,
 		state:    st,
 		selected: selected,
@@ -83,8 +88,11 @@ func Dropdown(c *ui.Context, selected *int, options []string) *DropdownEl {
 			Transition(motion.ColorTransition())
 
 		d.trigger.Children(func() {
-			d.labelEl = ui.Text(c, display).SingleLine()
-			d.chevronEl = ui.Text(c, "▾").SingleLine()
+			ui.Row(c).Grow(1).AlignItems(ui.Center).MinWidth(0).Children(func() {
+				d.iconSlot = ui.Row(c).AlignItems(ui.Center).Shrink(0)
+				d.labelEl = ui.Text(c, display).SingleLine()
+			})
+			d.chevronEl = ui.Icon(c, IconChevronDown()).Size(14, 14).Shrink(0)
 		})
 
 		d.panel = menu.Popup(func(panel ui.Element) {
@@ -130,10 +138,9 @@ func Dropdown(c *ui.Context, selected *int, options []string) *DropdownEl {
 						TextColor(fg)
 					d.optionTextEls = append(d.optionTextEls, optText)
 					if isChosen {
-						ui.Text(c, "✓").
-							SingleLine().
-							FontSize(tok.Type.Caption).
-							FontWeight(700).
+						ui.Icon(c, IconCheck()).
+							Size(14, 14).
+							Shrink(0).
 							TextColor(tok.Accent)
 					}
 				})
@@ -234,16 +241,43 @@ func (d *DropdownEl) sync(hasSel bool) {
 			}
 		}
 	}
+	if d.icon != nil && d.iconEl != (ui.Element{}) {
+		iconDim := float32(14)
+		if d.size == SizeSM {
+			iconDim = 13
+		} else if d.size == SizeLG {
+			iconDim = 16
+		}
+		d.iconEl.Size(iconDim, iconDim).TextColor(chevFg)
+		if d.iconSlot != (ui.Element{}) {
+			d.iconSlot.Size(iconDim, iconDim).MarginRight(6)
+		}
+	} else if d.iconSlot != (ui.Element{}) {
+		d.iconSlot.Size(0, 0).MarginRight(0)
+	}
 	if d.chevronEl != (ui.Element{}) {
-		d.chevronEl.FontSize(tok.Type.Caption).TextColor(chevFg)
+		d.chevronEl.TextColor(chevFg)
 	}
 
 	scale := d.trigger.AnimateTo("press", motion.SubtlePressScale(d.trigger.Pressed(), d.disabled), motion.Press)
-	d.trigger.TransformOrigin(0.5, 0.5).Scale(scale, scale)
+	d.trigger.TransformOrigin(0.5, 0.5).Transform(ui.Scaling(scale, scale))
 }
 
 func (d *DropdownEl) hasSelection() bool {
 	return d.selected != nil && *d.selected >= 0 && *d.selected < len(d.options)
+}
+
+// Icon mounts a leading SVG icon on the dropdown trigger before the label.
+func (d *DropdownEl) Icon(icon *ui.SVG) *DropdownEl {
+	d.icon = icon
+	d.iconEl = ui.Element{}
+	if icon != nil && d.iconSlot != (ui.Element{}) {
+		d.iconSlot.Children(func() {
+			d.iconEl = ui.Icon(d.c, icon).Shrink(0)
+		})
+	}
+	d.sync(d.hasSelection())
+	return d
 }
 
 // Size sets the dropdown trigger height and font size.

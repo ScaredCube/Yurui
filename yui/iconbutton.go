@@ -12,28 +12,17 @@ import (
 type IconButtonEl struct {
 	el       ui.Element
 	face     ui.Element
-	iconBox  ui.Element
-	glyphEl  ui.Element
+	iconEl   ui.Element
 	tok      theme.Tokens
 	variant  ButtonVariant
 	size     ControlSize
 	disabled bool
 	active   bool
-	paint    func(p *ui.Painter, r ui.Rect, fg ui.Color)
 }
 
-// IconButton creates a square vector-drawn icon button (defaults to VariantGhost).
-func IconButton(c *ui.Context, label string, paint func(p *ui.Painter, r ui.Rect, fg ui.Color)) *IconButtonEl {
-	return newIconButton(c, label, "", paint)
-}
-
-// IconButtonGlyph creates a square icon button displaying a crisp single glyph
-// such as "×", "+", "↻", or "⚙".
-func IconButtonGlyph(c *ui.Context, label, glyph string) *IconButtonEl {
-	return newIconButton(c, label, glyph, nil)
-}
-
-func newIconButton(c *ui.Context, label, glyph string, paint func(p *ui.Painter, r ui.Rect, fg ui.Color)) *IconButtonEl {
+// IconButton creates a square SVG icon button (defaults to VariantGhost).
+// Passing icon == nil renders an empty button safely without panicking.
+func IconButton(c *ui.Context, label string, icon *ui.SVG) *IconButtonEl {
 	tok := theme.Current(c)
 	el := ui.ButtonBase(c).
 		Shrink(0).
@@ -43,7 +32,7 @@ func newIconButton(c *ui.Context, label, glyph string, paint func(p *ui.Painter,
 		FocusRingColor(tok.FocusRing).
 		FocusRingOffset(1)
 
-	var face, iconBox, glyphEl ui.Element
+	var face, iconEl ui.Element
 	el.Children(func() {
 		face = ui.Row(c).
 			Grow(1).
@@ -51,10 +40,8 @@ func newIconButton(c *ui.Context, label, glyph string, paint func(p *ui.Painter,
 			Radius(tok.Radius.Control).
 			Transition(motion.ColorTransition())
 		face.Children(func() {
-			if paint != nil {
-				iconBox = ui.Box(c).Shrink(0)
-			} else {
-				glyphEl = ui.Text(c, glyph).SingleLine().FontWeight(600)
+			if icon != nil {
+				iconEl = ui.Icon(c, icon).Shrink(0)
 			}
 		})
 	})
@@ -62,31 +49,29 @@ func newIconButton(c *ui.Context, label, glyph string, paint func(p *ui.Painter,
 	ib := &IconButtonEl{
 		el:      el,
 		face:    face,
-		iconBox: iconBox,
-		glyphEl: glyphEl,
+		iconEl:  iconEl,
 		tok:     tok,
 		variant: VariantGhost,
 		size:    SizeMD,
-		paint:   paint,
 	}
 	ib.sync()
 	return ib
 }
 
-func iconButtonDim(size ControlSize) (dim, iconDim, glyphSize float32) {
+func iconButtonDim(size ControlSize) (dim, iconDim float32) {
 	switch size {
 	case SizeSM:
-		return 26, 14, 14
+		return 26, 14
 	case SizeLG:
-		return 38, 18, 17
+		return 38, 18
 	default:
-		return 32, 16, 15
+		return 32, 16
 	}
 }
 
 func (ib *IconButtonEl) sync() {
 	tok := ib.tok
-	dim, iconDim, glyphSize := iconButtonDim(ib.size)
+	dim, iconDim := iconButtonDim(ib.size)
 
 	ib.el.Size(dim, dim).Radius(tok.Radius.Control)
 	ib.face.Size(dim, dim).Radius(tok.Radius.Control)
@@ -186,19 +171,12 @@ func (ib *IconButtonEl) sync() {
 		ib.face.Border(0, ui.Transparent)
 	}
 
-	if ib.iconBox != (ui.Element{}) && ib.paint != nil {
-		paintFn := ib.paint
-		iconFg := fg
-		ib.iconBox.Size(iconDim, iconDim).Draw(func(p *ui.Painter, r ui.Rect) {
-			paintFn(p, r, iconFg)
-		})
-	}
-	if ib.glyphEl != (ui.Element{}) {
-		ib.glyphEl.FontSize(glyphSize).TextColor(fg)
+	if ib.iconEl != (ui.Element{}) {
+		ib.iconEl.Size(iconDim, iconDim).TextColor(fg)
 	}
 
 	scale := ib.el.AnimateTo("press", motion.PressScale(ib.el.Pressed(), ib.disabled), motion.Press)
-	ib.face.TransformOrigin(0.5, 0.5).Scale(scale, scale)
+	ib.face.TransformOrigin(0.5, 0.5).Transform(ui.Scaling(scale, scale))
 }
 
 // Variant changes the icon button visual hierarchy.

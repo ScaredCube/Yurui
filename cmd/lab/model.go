@@ -37,12 +37,15 @@ type labApp struct {
 	pressCount   int
 	galleryTab   int
 	fullWidthTab int
+	iconTab      int
 	swSmall      bool
 	swMedium     bool
 	swLarge      bool
 	textVal      string
 	passVal      string
 	errVal       string
+	amountVal    string
+	verifiedVal  string
 	inlineQuery  string
 	inlineScope  int
 	runtimeIdx   int
@@ -136,6 +139,8 @@ func newLabApp() *labApp {
 		paletteIndex:       0, // Default to Lavender
 		swMedium:           true,
 		errVal:             "invalid-token",
+		amountVal:          "0.00",
+		verifiedVal:        "scc.moe",
 		runtimeIdx:         0,
 		densityIdx:         1,
 		cbCore:             true,

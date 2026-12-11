@@ -8,83 +8,233 @@ import (
 )
 
 // InputEl is a fluent-builder single-line text input aligned with button and
-// dropdown heights.
+// dropdown heights, with optional leading/trailing icons and text affixes.
 type InputEl struct {
-	el       ui.Element
-	tok      theme.Tokens
-	size     ControlSize
-	invalid  bool
-	disabled bool
-	readOnly bool
-	mono     bool
+	c             *ui.Context
+	box           ui.Element
+	leadIconSlot  ui.Element
+	leadIconEl    ui.Element
+	prefixSlot    ui.Element
+	prefixEl      ui.Element
+	inputEl       ui.Element
+	suffixSlot    ui.Element
+	suffixEl      ui.Element
+	trailIconSlot ui.Element
+	trailIconEl   ui.Element
+	tok           theme.Tokens
+	size          ControlSize
+	invalid       bool
+	disabled      bool
+	readOnly      bool
+	mono          bool
+	leadIcon      *ui.SVG
+	trailIcon     *ui.SVG
+	prefix        string
+	suffix        string
+	hasPrefix     bool
+	hasSuffix     bool
 }
 
 // Input creates a single-line text input bound to *value.
 func Input(c *ui.Context, value *string) *InputEl {
 	tok := theme.Current(c)
-	el := ui.TextInputBase(c, value).
+
+	box := ui.Row(c).
+		AlignItems(ui.Center).
 		Radius(tok.Radius.Control).
-		FocusRing(true).
-		FocusRingOffset(1).
+		Cursor(ui.CursorText).
 		Transition(motion.ColorTransition())
 
+	var leadIconSlot, prefixSlot, inputEl, suffixSlot, trailIconSlot ui.Element
+	box.Children(func() {
+		leadIconSlot = ui.Row(c).AlignItems(ui.Center).Shrink(0)
+		prefixSlot = ui.Row(c).AlignItems(ui.Center).Shrink(0)
+		inputEl = ui.TextInputBase(c, value).
+			Grow(1).
+			MinWidth(0).
+			FocusRing(false)
+		suffixSlot = ui.Row(c).AlignItems(ui.Center).Shrink(0)
+		trailIconSlot = ui.Row(c).AlignItems(ui.Center).Shrink(0)
+	})
+
 	in := &InputEl{
-		el:   el,
-		tok:  tok,
-		size: SizeMD,
+		c:             c,
+		box:           box,
+		leadIconSlot:  leadIconSlot,
+		prefixSlot:    prefixSlot,
+		inputEl:       inputEl,
+		suffixSlot:    suffixSlot,
+		trailIconSlot: trailIconSlot,
+		tok:           tok,
+		size:          SizeMD,
 	}
+
+	if box.Clicked() && !in.disabled {
+		inputEl.Focus()
+	}
+
 	in.sync()
 	return in
+}
+
+func inputAffixMetrics(size ControlSize) (px, iconDim, gap float32) {
+	switch size {
+	case SizeSM:
+		return 8, 13, 6
+	case SizeLG:
+		return 12, 16, 8
+	default:
+		return 10, 14, 6
+	}
 }
 
 func (in *InputEl) sync() {
 	tok := in.tok
 	h := controlHeight(tok, in.size)
 	fs := controlFontSize(tok, in.size)
-
-	var py, px float32
-	switch in.size {
-	case SizeSM:
-		py, px = 4, 8
-	case SizeLG:
-		py, px = 8, 12
-	default:
-		py, px = 6, 10
-	}
+	px, iconDim, gap := inputAffixMetrics(in.size)
 
 	bg := tok.BgSurface
 	fg := tok.TextPrimary
+	affixFg := tok.TextSecondary
 	border := tok.BorderSubtle
 	ring := tok.FocusRing
+
+	focused := in.inputEl.Focused()
+	hovered := in.box.Hovered() || in.inputEl.Hovered()
 
 	if in.disabled {
 		bg = tok.BgMuted
 		fg = tok.TextDisabled
-	} else if in.invalid {
-		border = tok.Danger
-		ring = tok.Danger.Alpha(0.40)
-	} else if in.el.Focused() {
-		border = tok.Accent
-	} else if in.el.Hovered() {
-		border = tok.BorderStrong
+		affixFg = tok.TextDisabled
+		in.box.Cursor(ui.CursorDefault)
+	} else {
+		in.box.Cursor(ui.CursorText)
+		if in.invalid {
+			border = tok.Danger
+			ring = tok.Danger.Alpha(0.40)
+		} else if focused {
+			border = tok.Accent
+		} else if hovered {
+			border = tok.BorderStrong
+		}
 	}
 
 	if in.readOnly && !in.disabled {
 		bg = cachedMixOklab(tok.BgMuted, tok.BgSurface, 0.55)
 	}
 
-	in.el.Height(h).
-		Padding(py, px).
-		FontSize(fs).
+	in.box.Height(h).
+		Padding(0, px).
 		Radius(tok.Radius.Control).
 		Background(bg).
-		TextColor(fg).
-		PlaceholderColor(tok.TextDisabled).
-		Border(1, border).
-		FocusRingColor(ring)
-	if in.mono {
-		in.el.Font("monospace")
+		Border(1, border)
+
+	focusVisible := in.inputEl.FocusVisible() && !in.disabled
+	ringRad := tok.Radius.Control + 2
+	if focusVisible {
+		in.box.Draw(func(p *ui.Painter, r ui.Rect) {
+			p.Stroke(ui.Rect{X: r.X - 2, Y: r.Y - 2, W: r.W + 4, H: r.H + 4}, ring, ringRad, 2)
+		})
+	} else {
+		in.box.Draw(nil)
 	}
+
+	in.inputEl.
+		FontSize(fs).
+		TextColor(fg).
+		PlaceholderColor(tok.TextDisabled)
+	if in.mono {
+		in.inputEl.Font("monospace")
+	}
+
+	if in.leadIcon != nil && in.leadIconEl != (ui.Element{}) {
+		in.leadIconEl.Size(iconDim, iconDim).TextColor(affixFg)
+		in.leadIconSlot.Size(iconDim, iconDim).MarginRight(gap)
+	} else if in.leadIconSlot != (ui.Element{}) {
+		in.leadIconSlot.Size(0, 0).MarginRight(0)
+	}
+
+	if in.hasPrefix && in.prefixEl != (ui.Element{}) {
+		in.prefixEl.FontSize(fs).TextColor(affixFg)
+		if in.mono {
+			in.prefixEl.Font("monospace")
+		}
+		in.prefixSlot.MarginRight(gap)
+	} else if in.prefixSlot != (ui.Element{}) {
+		in.prefixSlot.MarginRight(0)
+	}
+
+	if in.hasSuffix && in.suffixEl != (ui.Element{}) {
+		in.suffixEl.FontSize(fs).TextColor(affixFg)
+		if in.mono {
+			in.suffixEl.Font("monospace")
+		}
+		in.suffixSlot.MarginLeft(gap)
+	} else if in.suffixSlot != (ui.Element{}) {
+		in.suffixSlot.MarginLeft(0)
+	}
+
+	if in.trailIcon != nil && in.trailIconEl != (ui.Element{}) {
+		in.trailIconEl.Size(iconDim, iconDim).TextColor(affixFg)
+		in.trailIconSlot.Size(iconDim, iconDim).MarginLeft(gap)
+	} else if in.trailIconSlot != (ui.Element{}) {
+		in.trailIconSlot.Size(0, 0).MarginLeft(0)
+	}
+}
+
+// Icon mounts a leading SVG icon inside the input before any prefix and text.
+func (in *InputEl) Icon(icon *ui.SVG) *InputEl {
+	in.leadIcon = icon
+	in.leadIconEl = ui.Element{}
+	if icon != nil && in.leadIconSlot != (ui.Element{}) {
+		in.leadIconSlot.Children(func() {
+			in.leadIconEl = ui.Icon(in.c, icon).Shrink(0)
+		})
+	}
+	in.sync()
+	return in
+}
+
+// TrailingIcon mounts a trailing SVG icon inside the input after the text and any suffix.
+func (in *InputEl) TrailingIcon(icon *ui.SVG) *InputEl {
+	in.trailIcon = icon
+	in.trailIconEl = ui.Element{}
+	if icon != nil && in.trailIconSlot != (ui.Element{}) {
+		in.trailIconSlot.Children(func() {
+			in.trailIconEl = ui.Icon(in.c, icon).Shrink(0)
+		})
+	}
+	in.sync()
+	return in
+}
+
+// Prefix displays a muted leading text affix inside the input (such as "$" or "https://").
+func (in *InputEl) Prefix(text string) *InputEl {
+	in.prefix = text
+	in.hasPrefix = text != ""
+	in.prefixEl = ui.Element{}
+	if in.hasPrefix && in.prefixSlot != (ui.Element{}) {
+		in.prefixSlot.Children(func() {
+			in.prefixEl = ui.Text(in.c, text).SingleLine().FontWeight(500)
+		})
+	}
+	in.sync()
+	return in
+}
+
+// Suffix displays a muted trailing text affix inside the input (such as "ms" or "px").
+func (in *InputEl) Suffix(text string) *InputEl {
+	in.suffix = text
+	in.hasSuffix = text != ""
+	in.suffixEl = ui.Element{}
+	if in.hasSuffix && in.suffixSlot != (ui.Element{}) {
+		in.suffixSlot.Children(func() {
+			in.suffixEl = ui.Text(in.c, text).SingleLine().FontWeight(500)
+		})
+	}
+	in.sync()
+	return in
 }
 
 // Size sets the input height and typography preset.
@@ -96,19 +246,19 @@ func (in *InputEl) Size(s ControlSize) *InputEl {
 
 // Placeholder sets the placeholder text shown when empty.
 func (in *InputEl) Placeholder(s string) *InputEl {
-	in.el.Placeholder(s)
+	in.inputEl.Placeholder(s)
 	return in
 }
 
 // Label sets the accessibility label of the input.
 func (in *InputEl) Label(s string) *InputEl {
-	in.el.Label(s)
+	in.inputEl.Label(s)
 	return in
 }
 
 // Password masks entered characters.
 func (in *InputEl) Password() *InputEl {
-	in.el.Password()
+	in.inputEl.Password()
 	return in
 }
 
@@ -122,26 +272,26 @@ func (in *InputEl) Invalid(bad bool) *InputEl {
 // Disabled disables editing and dims the input surface.
 func (in *InputEl) Disabled(d bool) *InputEl {
 	in.disabled = d
-	in.el.Disabled(d)
+	in.inputEl.Disabled(d)
 	in.sync()
 	return in
 }
 
 // Width fixes the input width in DIPs.
 func (in *InputEl) Width(w float32) *InputEl {
-	in.el.Width(w)
+	in.box.Width(w)
 	return in
 }
 
 // FillWidth stretches the input to fill its parent's width.
 func (in *InputEl) FillWidth() *InputEl {
-	in.el.FillWidth()
+	in.box.FillWidth()
 	return in
 }
 
 // Grow sets the flex grow factor of the input.
 func (in *InputEl) Grow(f float32) *InputEl {
-	in.el.Grow(f)
+	in.box.Grow(f)
 	return in
 }
 
@@ -155,22 +305,22 @@ func (in *InputEl) Monospace() *InputEl {
 // ReadOnly makes the input non-editable while keeping text selectable and readable.
 func (in *InputEl) ReadOnly(ro bool) *InputEl {
 	in.readOnly = ro
-	in.el.ReadOnly(ro)
+	in.inputEl.ReadOnly(ro)
 	in.sync()
 	return in
 }
 
 // Changed reports whether the input value changed on the current frame.
 func (in *InputEl) Changed() bool {
-	return in.el.Changed()
+	return in.inputEl.Changed()
 }
 
 // Submitted reports whether Enter was pressed while the input had focus.
 func (in *InputEl) Submitted() bool {
-	return in.el.Submitted()
+	return in.inputEl.Submitted()
 }
 
-// Element returns the underlying ui.Element.
+// Element returns the underlying container ui.Element.
 func (in *InputEl) Element() ui.Element {
-	return in.el
+	return in.box
 }

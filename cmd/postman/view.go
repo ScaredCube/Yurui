@@ -345,7 +345,7 @@ func (a *postmanApp) renderTitleBar(c *ui.Context, tok theme.Tokens) {
 			if yui.GhostButton(c, envLabel).Size(yui.SizeSM).Clicked() {
 				a.envDialogOpen = true
 			}
-			if yui.GhostButton(c, "Export JSON").Size(yui.SizeSM).Clicked() {
+			if yui.GhostButton(c, "Export JSON").Icon(yui.IconDownload()).Size(yui.SizeSM).Clicked() {
 				a.openExportDialog(c)
 			}
 			modeBtn := yui.GhostButton(c, "Theme").Size(yui.SizeSM)

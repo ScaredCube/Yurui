@@ -121,7 +121,7 @@ func Schedule(c *ui.Context, selectedDate *time.Time, events []ScheduleEvent) *S
 						stepDays = 1
 					}
 
-					if IconButton(c, "Previous", IconChevronLeft).Size(SizeSM).Clicked() && selectedDate != nil {
+					if IconButton(c, "Previous", IconChevronLeft()).Size(SizeSM).Clicked() && selectedDate != nil {
 						*selectedDate = cur.AddDate(0, 0, -stepDays)
 						sc.changed = true
 					}
@@ -154,7 +154,7 @@ func Schedule(c *ui.Context, selectedDate *time.Time, events []ScheduleEvent) *S
 						}
 					}
 
-					if IconButton(c, "Next", IconChevronRight).Size(SizeSM).Clicked() && selectedDate != nil {
+					if IconButton(c, "Next", IconChevronRight()).Size(SizeSM).Clicked() && selectedDate != nil {
 						*selectedDate = cur.AddDate(0, 0, stepDays)
 						sc.changed = true
 					}

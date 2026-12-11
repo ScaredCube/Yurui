@@ -160,7 +160,7 @@ func buildCalendar(
 				TextColor(tok.TextPrimary)
 
 			ui.Row(c).Gap(2).AlignItems(ui.Center).Children(func() {
-				if IconButton(c, "Previous month", IconChevronLeft).Size(SizeSM).Clicked() {
+				if IconButton(c, "Previous month", IconChevronLeft()).Size(SizeSM).Clicked() {
 					m := time.Date(st.viewYear, st.viewMonth, 1, 0, 0, 0, 0, time.Local).AddDate(0, -1, 0)
 					st.navDir = -1
 					st.viewYear, st.viewMonth = m.Year(), m.Month()
@@ -205,7 +205,7 @@ func buildCalendar(
 					}
 				}
 
-				if IconButton(c, "Next month", IconChevronRight).Size(SizeSM).Clicked() {
+				if IconButton(c, "Next month", IconChevronRight()).Size(SizeSM).Clicked() {
 					m := time.Date(st.viewYear, st.viewMonth, 1, 0, 0, 0, 0, time.Local).AddDate(0, 1, 0)
 					st.navDir = 1
 					st.viewYear, st.viewMonth = m.Year(), m.Month()

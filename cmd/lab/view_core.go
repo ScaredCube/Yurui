@@ -51,10 +51,12 @@ func (a *labApp) renderGallery(c *ui.Context, tok theme.Tokens) {
 
 		yui.Divider(c)
 
-		ui.Row(c).Gap(tok.Space.SM).AlignItems(ui.Center).Children(func() {
-			yui.Button(c, "Small 28px").Size(yui.SizeSM)
-			yui.Button(c, "Medium 32px").Size(yui.SizeMD)
-			yui.Button(c, "Large 38px").Size(yui.SizeLG)
+		ui.Row(c).Gap(tok.Space.SM).AlignItems(ui.Center).Wrap().Children(func() {
+			yui.Button(c, "Small 28px").Size(yui.SizeSM).Icon(yui.IconPlus())
+			yui.Button(c, "Medium 32px").Size(yui.SizeMD).Icon(yui.IconDownload())
+			yui.Button(c, "Large 38px").Size(yui.SizeLG).Icon(yui.IconSave())
+			yui.GhostButton(c, "Edit").Icon(yui.IconEdit())
+			yui.Button(c, "Next").TrailingIcon(yui.IconChevronRight())
 		})
 	})
 
@@ -89,6 +91,20 @@ func (a *labApp) renderGallery(c *ui.Context, tok theme.Tokens) {
 					Disabled(true).
 					Width(180)
 			})
+			yui.Field(c, "Billing Amount", "Prefix & suffix affixes", false, func() {
+				yui.Input(c, &a.amountVal).
+					Prefix("$").
+					Suffix("USD").
+					Label("Billing Amount").
+					Width(190)
+			})
+			yui.Field(c, "Verified Host", "Leading & trailing icons", false, func() {
+				yui.Input(c, &a.verifiedVal).
+					Icon(yui.IconInfo()).
+					TrailingIcon(yui.IconSuccess()).
+					Label("Verified Host").
+					Width(210)
+			})
 		})
 
 		yui.Divider(c)
@@ -99,11 +115,13 @@ func (a *labApp) renderGallery(c *ui.Context, tok theme.Tokens) {
 				TextColor(tok.TextSecondary)
 			ui.Row(c).FillWidth().Gap(tok.Space.SM).AlignItems(ui.Center).Children(func() {
 				yui.Input(c, &a.inlineQuery).
+					Icon(yui.IconSearch()).
 					Label("Search filter").
 					Placeholder("Filter components...").
 					Grow(1)
 				yui.Dropdown(c, &a.inlineScope, []string{"All Modules", "Theme", "Motion", "Widgets"}).
-					Width(160)
+					Icon(yui.IconPanelTop()).
+					Width(176)
 				if yui.PrimaryButton(c, "Apply").Clicked() {
 					a.pressCount++
 				}
@@ -163,6 +181,12 @@ func (a *labApp) renderGallery(c *ui.Context, tok theme.Tokens) {
 					})
 			})
 			yui.Tabs(c, &a.fullWidthTab, "Day", "Week", "Month").FullWidth()
+			yui.TabsWithIcons(c, &a.iconTab,
+				yui.TabItem{Label: "Info", Icon: yui.IconInfo()},
+				yui.TabItem{Label: "Edit", Icon: yui.IconEdit()},
+				yui.TabItem{Label: "Run", Icon: yui.IconPlay()},
+				yui.TabItem{Label: "Checks", Icon: yui.IconSuccess()},
+			)
 		})
 	})
 
@@ -172,7 +196,8 @@ func (a *labApp) renderGallery(c *ui.Context, tok theme.Tokens) {
 
 		ui.Row(c).Gap(tok.Space.MD).AlignItems(ui.Center).Wrap().Children(func() {
 			yui.Dropdown(c, &a.runtimeIdx, []string{"Direct3D 11 (Windows)", "Metal (macOS)", "OpenGL (Linux)"}).
-				Width(220)
+				Icon(yui.IconPanelTop()).
+				Width(232)
 			yui.Dropdown(c, &a.densityIdx, []string{"Compact (28px)", "Default (32px)", "Comfortable (38px)"}).
 				Width(200)
 			yui.Dropdown(c, &a.densityIdx, []string{"Locked"}).

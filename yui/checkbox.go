@@ -132,7 +132,7 @@ func (cb *CheckboxEl) sync() {
 		pressTarget = 0.92
 	}
 	pressScale := cb.box.AnimateTo("press", pressTarget, motion.Press)
-	cb.box.TransformOrigin(0.5, 0.5).Scale(pressScale, pressScale)
+	cb.box.TransformOrigin(0.5, 0.5).Transform(ui.Scaling(pressScale, pressScale))
 
 	focusVisible := cb.el.FocusVisible()
 	markColor := tok.AccentText
