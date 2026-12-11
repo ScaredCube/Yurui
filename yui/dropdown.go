@@ -3,8 +3,8 @@ package yui
 import (
 	"github.com/egoist/mygo/ui"
 
-	"yurui/motion"
-	"yurui/theme"
+	"github.com/ScaredCube/Yurui/motion"
+	"github.com/ScaredCube/Yurui/theme"
 )
 
 type dropdownStateKey struct{}
@@ -268,9 +268,13 @@ func (d *DropdownEl) hasSelection() bool {
 }
 
 // Icon mounts a leading SVG icon on the dropdown trigger before the label.
+// Passing nil clears it.
 func (d *DropdownEl) Icon(icon *ui.SVG) *DropdownEl {
+	if d.iconEl != (ui.Element{}) {
+		d.iconEl.Size(0, 0).Opacity(0)
+		d.iconEl = ui.Element{}
+	}
 	d.icon = icon
-	d.iconEl = ui.Element{}
 	if icon != nil && d.iconSlot != (ui.Element{}) {
 		d.iconSlot.Children(func() {
 			d.iconEl = ui.Icon(d.c, icon).Shrink(0)

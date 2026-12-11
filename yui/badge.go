@@ -3,7 +3,7 @@ package yui
 import (
 	"github.com/egoist/mygo/ui"
 
-	"yurui/theme"
+	"github.com/ScaredCube/Yurui/theme"
 )
 
 // BadgeVariant selects the visual weight of a Badge.
@@ -152,8 +152,11 @@ func (b *BadgeEl) sync() {
 
 // Icon mounts a leading SVG icon before the badge text. Passing nil clears it.
 func (b *BadgeEl) Icon(icon *ui.SVG) *BadgeEl {
+	if b.iconEl != (ui.Element{}) {
+		b.iconEl.Size(0, 0).Opacity(0)
+		b.iconEl = ui.Element{}
+	}
 	b.icon = icon
-	b.iconEl = ui.Element{}
 	if icon != nil && b.iconSlot != (ui.Element{}) {
 		b.iconSlot.Children(func() {
 			b.iconEl = ui.Icon(b.c, icon).Shrink(0)

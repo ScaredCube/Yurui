@@ -3,7 +3,7 @@ package yui
 import (
 	"github.com/egoist/mygo/ui"
 
-	"yurui/theme"
+	"github.com/ScaredCube/Yurui/theme"
 )
 
 // EmptyStateEl is a centered empty-view placeholder with optional icon and action slots.

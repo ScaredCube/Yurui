@@ -3,8 +3,8 @@ package yui
 import (
 	"github.com/egoist/mygo/ui"
 
-	"yurui/motion"
-	"yurui/theme"
+	"github.com/ScaredCube/Yurui/motion"
+	"github.com/ScaredCube/Yurui/theme"
 )
 
 // IconButtonEl is a compact square button for toolbar and row actions with

@@ -3,7 +3,7 @@ package yui
 import (
 	"github.com/egoist/mygo/ui"
 
-	"yurui/theme"
+	"github.com/ScaredCube/Yurui/theme"
 )
 
 // AlertEl is a 100% opaque inline feedback banner with a semantic accent bar
@@ -82,9 +82,13 @@ func (a *AlertEl) sync() {
 }
 
 // Icon mounts a leading SVG icon tinted with the alert's semantic tone.
+// Passing nil clears it.
 func (a *AlertEl) Icon(icon *ui.SVG) *AlertEl {
+	if a.iconEl != (ui.Element{}) {
+		a.iconEl.Size(0, 0).Opacity(0)
+		a.iconEl = ui.Element{}
+	}
 	a.icon = icon
-	a.iconEl = ui.Element{}
 	if icon != nil && a.iconSlot != (ui.Element{}) {
 		a.iconSlot.Children(func() {
 			a.iconEl = ui.Icon(a.c, icon).Shrink(0)

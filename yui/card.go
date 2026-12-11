@@ -3,7 +3,7 @@ package yui
 import (
 	"github.com/egoist/mygo/ui"
 
-	"yurui/theme"
+	"github.com/ScaredCube/Yurui/theme"
 )
 
 // CardEl is a 100% opaque surface container with a 1px subtle border and

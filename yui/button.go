@@ -5,8 +5,8 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"yurui/motion"
-	"yurui/theme"
+	"github.com/ScaredCube/Yurui/motion"
+	"github.com/ScaredCube/Yurui/theme"
 )
 
 // ButtonVariant selects the visual hierarchy of a button.
@@ -261,8 +261,11 @@ func (b *ButtonEl) sync() {
 // Icon mounts a leading SVG icon before the button label. Passing nil clears it.
 // While Loading(true) is active, the spinner temporarily replaces the leading icon.
 func (b *ButtonEl) Icon(icon *ui.SVG) *ButtonEl {
+	if b.leadIconEl != (ui.Element{}) {
+		b.leadIconEl.Size(0, 0).Opacity(0)
+		b.leadIconEl = ui.Element{}
+	}
 	b.leadIcon = icon
-	b.leadIconEl = ui.Element{}
 	if icon != nil && b.leadingSlot != (ui.Element{}) {
 		b.leadingSlot.Children(func() {
 			b.leadIconEl = ui.Icon(b.c, icon).Shrink(0)
@@ -274,8 +277,11 @@ func (b *ButtonEl) Icon(icon *ui.SVG) *ButtonEl {
 
 // TrailingIcon mounts a trailing SVG icon after the button label. Passing nil clears it.
 func (b *ButtonEl) TrailingIcon(icon *ui.SVG) *ButtonEl {
+	if b.trailIconEl != (ui.Element{}) {
+		b.trailIconEl.Size(0, 0).Opacity(0)
+		b.trailIconEl = ui.Element{}
+	}
 	b.trailIcon = icon
-	b.trailIconEl = ui.Element{}
 	if icon != nil && b.trailingSlot != (ui.Element{}) {
 		b.trailingSlot.Children(func() {
 			b.trailIconEl = ui.Icon(b.c, icon).Shrink(0)

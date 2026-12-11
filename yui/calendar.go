@@ -6,8 +6,8 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"yurui/motion"
-	"yurui/theme"
+	"github.com/ScaredCube/Yurui/motion"
+	"github.com/ScaredCube/Yurui/theme"
 )
 
 // CalendarMarker places a small semantic indicator dot under a date in Calendar.

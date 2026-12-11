@@ -3,7 +3,7 @@ package yui
 import (
 	"github.com/egoist/mygo/ui"
 
-	"yurui/theme"
+	"github.com/ScaredCube/Yurui/theme"
 )
 
 // CollapsibleEl is a single disclosure trigger + smooth expanding content panel.
@@ -47,7 +47,7 @@ func Collapsible(c *ui.Context, title string, open *bool, content func()) *Colla
 			FocusRingColor(tok.FocusRing).
 			FocusRingOffset(1).
 			Children(func() {
-				ui.Row(c).AlignItems(ui.Center).MinWidth(0).Children(func() {
+				ui.Row(c).Grow(1).AlignItems(ui.Center).MinWidth(0).Children(func() {
 					iconSlot = ui.Row(c).AlignItems(ui.Center).Shrink(0)
 					ui.Text(c, title).
 						SingleLine().
@@ -80,9 +80,13 @@ func Collapsible(c *ui.Context, title string, open *bool, content func()) *Colla
 }
 
 // Icon mounts a leading SVG icon before the collapsible header title.
+// Passing nil clears it.
 func (col *CollapsibleEl) Icon(icon *ui.SVG) *CollapsibleEl {
+	if col.iconEl != (ui.Element{}) {
+		col.iconEl.Size(0, 0).Opacity(0)
+		col.iconEl = ui.Element{}
+	}
 	col.icon = icon
-	col.iconEl = ui.Element{}
 	if icon != nil && col.iconSlot != (ui.Element{}) {
 		col.iconSlot.Size(15, 15).MarginRight(8).Children(func() {
 			col.iconEl = ui.Icon(col.c, icon).Size(15, 15).Shrink(0).TextColor(col.tok.TextSecondary)

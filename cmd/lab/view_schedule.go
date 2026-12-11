@@ -7,9 +7,9 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"yurui/motion"
-	"yurui/theme"
-	"yurui/yui"
+	"github.com/ScaredCube/Yurui/motion"
+	"github.com/ScaredCube/Yurui/theme"
+	"github.com/ScaredCube/Yurui/yui"
 )
 
 func (a *labApp) renderSchedule(c *ui.Context, tok theme.Tokens) {

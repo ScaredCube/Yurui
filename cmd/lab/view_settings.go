@@ -6,8 +6,8 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"yurui/theme"
-	"yurui/yui"
+	"github.com/ScaredCube/Yurui/theme"
+	"github.com/ScaredCube/Yurui/yui"
 )
 
 func (a *labApp) renderBenchmark(c *ui.Context, tok theme.Tokens) {

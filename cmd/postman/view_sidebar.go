@@ -6,9 +6,9 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"yurui/motion"
-	"yurui/yui"
-	"yurui/theme"
+	"github.com/ScaredCube/Yurui/motion"
+	"github.com/ScaredCube/Yurui/yui"
+	"github.com/ScaredCube/Yurui/theme"
 )
 
 type sidebarRowMenuKey struct{}

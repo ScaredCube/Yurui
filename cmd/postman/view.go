@@ -9,8 +9,8 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 
-	"yurui/yui"
-	"yurui/theme"
+	"github.com/ScaredCube/Yurui/yui"
+	"github.com/ScaredCube/Yurui/theme"
 )
 
 type postmanApp struct {

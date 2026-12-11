@@ -3,7 +3,7 @@ package yui
 import (
 	"github.com/egoist/mygo/ui"
 
-	"yurui/motion"
+	"github.com/ScaredCube/Yurui/motion"
 )
 
 type tabPanelsStateKey struct{}

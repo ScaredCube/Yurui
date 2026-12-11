@@ -6,8 +6,8 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"yurui/motion"
-	"yurui/theme"
+	"github.com/ScaredCube/Yurui/motion"
+	"github.com/ScaredCube/Yurui/theme"
 )
 
 func paintSpinnerArc(p *ui.Painter, r ui.Rect, startDeg, spanDeg, strokeW float32, color ui.Color) {

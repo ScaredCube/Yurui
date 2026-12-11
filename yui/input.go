@@ -3,8 +3,8 @@ package yui
 import (
 	"github.com/egoist/mygo/ui"
 
-	"yurui/motion"
-	"yurui/theme"
+	"github.com/ScaredCube/Yurui/motion"
+	"github.com/ScaredCube/Yurui/theme"
 )
 
 // InputEl is a fluent-builder single-line text input aligned with button and
@@ -51,6 +51,7 @@ func Input(c *ui.Context, value *string) *InputEl {
 		prefixSlot = ui.Row(c).AlignItems(ui.Center).Shrink(0)
 		inputEl = ui.TextInputBase(c, value).
 			Grow(1).
+			FillHeight().
 			MinWidth(0).
 			FocusRing(false)
 		suffixSlot = ui.Row(c).AlignItems(ui.Center).Shrink(0)
@@ -94,14 +95,17 @@ func (in *InputEl) sync() {
 	fs := controlFontSize(tok, in.size)
 	px, iconDim, gap := inputAffixMetrics(in.size)
 
+	in.box.Disabled(in.disabled)
+	in.inputEl.Disabled(in.disabled)
+
 	bg := tok.BgSurface
 	fg := tok.TextPrimary
 	affixFg := tok.TextSecondary
 	border := tok.BorderSubtle
 	ring := tok.FocusRing
 
-	focused := in.inputEl.Focused()
-	hovered := in.box.Hovered() || in.inputEl.Hovered()
+	focused := !in.disabled && in.inputEl.Focused()
+	hovered := !in.disabled && (in.box.Hovered() || in.inputEl.Hovered())
 
 	if in.disabled {
 		bg = tok.BgMuted
@@ -133,11 +137,12 @@ func (in *InputEl) sync() {
 	focusVisible := in.inputEl.FocusVisible() && !in.disabled
 	ringRad := tok.Radius.Control + 2
 	if focusVisible {
-		in.box.Draw(func(p *ui.Painter, r ui.Rect) {
+		// Note: mygo v0.11 Stroke takes (rect, color, radius, width); update to Border/FocusRing when migrating to 1.0.
+		in.box.DrawOver(func(p *ui.Painter, r ui.Rect) {
 			p.Stroke(ui.Rect{X: r.X - 2, Y: r.Y - 2, W: r.W + 4, H: r.H + 4}, ring, ringRad, 2)
 		})
 	} else {
-		in.box.Draw(nil)
+		in.box.DrawOver(nil)
 	}
 
 	in.inputEl.
@@ -149,14 +154,14 @@ func (in *InputEl) sync() {
 	}
 
 	if in.leadIcon != nil && in.leadIconEl != (ui.Element{}) {
-		in.leadIconEl.Size(iconDim, iconDim).TextColor(affixFg)
+		in.leadIconEl.Size(iconDim, iconDim).Opacity(1).TextColor(affixFg)
 		in.leadIconSlot.Size(iconDim, iconDim).MarginRight(gap)
 	} else if in.leadIconSlot != (ui.Element{}) {
 		in.leadIconSlot.Size(0, 0).MarginRight(0)
 	}
 
 	if in.hasPrefix && in.prefixEl != (ui.Element{}) {
-		in.prefixEl.FontSize(fs).TextColor(affixFg)
+		in.prefixEl.Opacity(1).FontSize(fs).TextColor(affixFg)
 		if in.mono {
 			in.prefixEl.Font("monospace")
 		}
@@ -166,7 +171,7 @@ func (in *InputEl) sync() {
 	}
 
 	if in.hasSuffix && in.suffixEl != (ui.Element{}) {
-		in.suffixEl.FontSize(fs).TextColor(affixFg)
+		in.suffixEl.Opacity(1).FontSize(fs).TextColor(affixFg)
 		if in.mono {
 			in.suffixEl.Font("monospace")
 		}
@@ -176,7 +181,7 @@ func (in *InputEl) sync() {
 	}
 
 	if in.trailIcon != nil && in.trailIconEl != (ui.Element{}) {
-		in.trailIconEl.Size(iconDim, iconDim).TextColor(affixFg)
+		in.trailIconEl.Size(iconDim, iconDim).Opacity(1).TextColor(affixFg)
 		in.trailIconSlot.Size(iconDim, iconDim).MarginLeft(gap)
 	} else if in.trailIconSlot != (ui.Element{}) {
 		in.trailIconSlot.Size(0, 0).MarginLeft(0)
@@ -184,9 +189,13 @@ func (in *InputEl) sync() {
 }
 
 // Icon mounts a leading SVG icon inside the input before any prefix and text.
+// Passing nil clears it.
 func (in *InputEl) Icon(icon *ui.SVG) *InputEl {
+	if in.leadIconEl != (ui.Element{}) {
+		in.leadIconEl.Size(0, 0).Opacity(0)
+		in.leadIconEl = ui.Element{}
+	}
 	in.leadIcon = icon
-	in.leadIconEl = ui.Element{}
 	if icon != nil && in.leadIconSlot != (ui.Element{}) {
 		in.leadIconSlot.Children(func() {
 			in.leadIconEl = ui.Icon(in.c, icon).Shrink(0)
@@ -197,9 +206,13 @@ func (in *InputEl) Icon(icon *ui.SVG) *InputEl {
 }
 
 // TrailingIcon mounts a trailing SVG icon inside the input after the text and any suffix.
+// Passing nil clears it.
 func (in *InputEl) TrailingIcon(icon *ui.SVG) *InputEl {
+	if in.trailIconEl != (ui.Element{}) {
+		in.trailIconEl.Size(0, 0).Opacity(0)
+		in.trailIconEl = ui.Element{}
+	}
 	in.trailIcon = icon
-	in.trailIconEl = ui.Element{}
 	if icon != nil && in.trailIconSlot != (ui.Element{}) {
 		in.trailIconSlot.Children(func() {
 			in.trailIconEl = ui.Icon(in.c, icon).Shrink(0)
@@ -210,10 +223,14 @@ func (in *InputEl) TrailingIcon(icon *ui.SVG) *InputEl {
 }
 
 // Prefix displays a muted leading text affix inside the input (such as "$" or "https://").
+// Passing "" clears it.
 func (in *InputEl) Prefix(text string) *InputEl {
+	if in.prefixEl != (ui.Element{}) {
+		in.prefixEl.Size(0, 0).Opacity(0)
+		in.prefixEl = ui.Element{}
+	}
 	in.prefix = text
 	in.hasPrefix = text != ""
-	in.prefixEl = ui.Element{}
 	if in.hasPrefix && in.prefixSlot != (ui.Element{}) {
 		in.prefixSlot.Children(func() {
 			in.prefixEl = ui.Text(in.c, text).SingleLine().FontWeight(500)
@@ -224,10 +241,14 @@ func (in *InputEl) Prefix(text string) *InputEl {
 }
 
 // Suffix displays a muted trailing text affix inside the input (such as "ms" or "px").
+// Passing "" clears it.
 func (in *InputEl) Suffix(text string) *InputEl {
+	if in.suffixEl != (ui.Element{}) {
+		in.suffixEl.Size(0, 0).Opacity(0)
+		in.suffixEl = ui.Element{}
+	}
 	in.suffix = text
 	in.hasSuffix = text != ""
-	in.suffixEl = ui.Element{}
 	if in.hasSuffix && in.suffixSlot != (ui.Element{}) {
 		in.suffixSlot.Children(func() {
 			in.suffixEl = ui.Text(in.c, text).SingleLine().FontWeight(500)
@@ -272,9 +293,21 @@ func (in *InputEl) Invalid(bad bool) *InputEl {
 // Disabled disables editing and dims the input surface.
 func (in *InputEl) Disabled(d bool) *InputEl {
 	in.disabled = d
-	in.inputEl.Disabled(d)
 	in.sync()
 	return in
+}
+
+// Focus gives keyboard focus to the underlying text input.
+func (in *InputEl) Focus(options ...ui.FocusOptions) *InputEl {
+	if !in.disabled {
+		in.inputEl.Focus(options...)
+	}
+	return in
+}
+
+// Focused reports whether the underlying text input currently has keyboard focus.
+func (in *InputEl) Focused() bool {
+	return !in.disabled && in.inputEl.Focused()
 }
 
 // Width fixes the input width in DIPs.

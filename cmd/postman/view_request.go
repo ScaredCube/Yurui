@@ -6,8 +6,8 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"yurui/yui"
-	"yurui/theme"
+	"github.com/ScaredCube/Yurui/yui"
+	"github.com/ScaredCube/Yurui/theme"
 )
 
 func (a *postmanApp) renderRequestBar(c *ui.Context, tok theme.Tokens) {
