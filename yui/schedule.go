@@ -493,10 +493,7 @@ func (sc *ScheduleEl) renderWeekGrid(
 						}, nil)
 
 						ui.For(placedMemo.Get, func(pe placedEvent) string {
-							if pe.ev.ID != "" {
-								return pe.ev.ID
-							}
-							return fmt.Sprintf("%s|%s|%d|%d|%d", pe.ev.Title, pe.ev.Location, pe.ev.Start.UnixNano(), pe.ev.End.UnixNano(), pe.lane)
+							return fmt.Sprintf("%s|%s|%s|%d|%d|%d", pe.ev.ID, pe.ev.Title, pe.ev.Location, pe.ev.Start.UnixNano(), pe.ev.End.UnixNano(), pe.lane)
 						}, func(pe placedEvent) {
 							topY := (pe.startMin / 60.0) * hourH
 							evH := ((pe.endMin - pe.startMin) / 60.0) * hourH
@@ -684,10 +681,7 @@ func (sc *ScheduleEl) renderAgenda(cur time.Time, readEvents func() []ScheduleEv
 		}, func() {
 			ui.Column().Style(s.Width(s.Fill), s.Padding(12), s.Gap(8)).Children(func() {
 				ui.For(dayEventsMemo.Get, func(ev ScheduleEvent) string {
-					if ev.ID != "" {
-						return ev.ID
-					}
-					return fmt.Sprintf("%s|%s|%d|%d", ev.Title, ev.Location, ev.Start.UnixNano(), ev.End.UnixNano())
+					return fmt.Sprintf("%s|%s|%s|%d|%d", ev.ID, ev.Title, ev.Location, ev.Start.UnixNano(), ev.End.UnixNano())
 				}, func(item ScheduleEvent) {
 					isSel := ui.NewMemo(func() bool {
 						sid := sc.selectedID.Get()

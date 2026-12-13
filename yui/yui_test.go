@@ -628,70 +628,102 @@ func TestNestedScrollContainScroll(t *testing.T) {
 		rows[i] = testRow{ID: i + 1, Name: fmt.Sprintf("Row %02d", i+1)}
 	}
 	rowSig := ui.NewSignalFunc(rows, nil)
-	outerScroll := ui.NewScrollState()
 
-	tt := ui.NewTester(func() {
-		theme.Apply(theme.Dark(theme.PresetLavender))
-		yui.Scroll().
-			TrackScroll(outerScroll).
-			Style(s.Width(s.Fill), s.Height(s.Fill)).
-			Children(func() {
-				ui.Column().Style(s.Width(s.Fill), s.Padding(16), s.Gap(16)).Children(func() {
-					ui.Box().Style(s.Width(s.Fill), s.Height(180))
-					yui.Table(rowSig, func(r testRow) int { return r.ID }, []ui.TableColumn{
-						{Title: "Item", Width: 200},
-					}, func(r testRow, _ int) {
-						ui.Text(r.Name)
-					}).Height(180).FillWidth()
-					ui.Box().Style(s.Width(s.Fill), s.Height(800))
+	mountNested := func(outerScroll, innerScroll *ui.ScrollState) *ui.Tester {
+		return ui.NewTester(func() {
+			theme.Apply(theme.Dark(theme.PresetLavender))
+			yui.Scroll().
+				TrackScroll(outerScroll).
+				Style(s.Width(s.Fill), s.Height(s.Fill)).
+				Children(func() {
+					ui.Column().Style(s.Width(s.Fill), s.Padding(16), s.Gap(16)).Children(func() {
+						ui.Box().Style(s.Width(s.Fill), s.Height(180))
+						yui.Table(rowSig, func(r testRow) int { return r.ID }, []ui.TableColumn{
+							{Title: "Item", Width: 200},
+						}, func(r testRow, _ int) {
+							ui.Text(r.Name)
+						}).TrackScroll(innerScroll).Height(180).FillWidth()
+						ui.Box().Style(s.Width(s.Fill), s.Height(800))
+					})
 				})
-			})
-	}, 500, 420)
-	defer tt.Close()
-
-	tt.Frame()
-	tblRect, ok := tt.Find("Row 01")
-	if !ok {
-		t.Fatalf("expected Row 01 in inner table")
+		}, 500, 420)
 	}
-	innerPt := ui.Point{X: tblRect.X + tblRect.W/2, Y: tblRect.Y + 40}
-	outerPt := ui.Point{X: 250, Y: 60}
 
-	// 1. Scroll inner table downward past its bottom in one gesture (防滚穿): outer must stay at 0.
-	tt.MoveTo(innerPt)
-	tt.Frame()
-	for range 16 {
-		tt.Wheel(innerPt, 0, 120, false, 0)
-		tt.Advance(60 * time.Millisecond)
+	t.Run("anti-overscroll", func(t *testing.T) {
+		outerScroll := ui.NewScrollState()
+		innerScroll := ui.NewScrollState()
+		tt := mountNested(outerScroll, innerScroll)
+		defer tt.Close()
+
 		tt.Frame()
-	}
-	if outerScroll.Y() > 1 {
-		t.Fatalf("anti-overscroll (防滚穿) failed: outer ScrollView moved to Y=%v while scrolling inner Table", outerScroll.Y())
-	}
+		tblRect, ok := tt.Find("Row 01")
+		if !ok {
+			t.Fatalf("expected Row 01 in inner table")
+		}
+		innerPt := ui.Point{X: tblRect.X + tblRect.W/2, Y: tblRect.Y + 40}
 
-	// Wait out gesture window, then scroll outer container and drift pointer onto inner Table (防滚入).
-	tt.Advance(600 * time.Millisecond)
-	tt.MoveTo(outerPt)
-	tt.Frame()
-	tt.Wheel(outerPt, 0, 120, false, 0)
-	tt.Advance(80 * time.Millisecond)
-	tt.Frame()
-	yBeforeRollIn := outerScroll.Y()
-	if yBeforeRollIn <= 1 {
-		t.Fatalf("expected outer ScrollView to scroll initially, got Y=%v", yBeforeRollIn)
-	}
+		// Scroll inner table downward past its bottom in one gesture (防滚穿): outer must stay at 0.
+		tt.MoveTo(innerPt)
+		tt.Frame()
+		for range 16 {
+			tt.Wheel(innerPt, 0, 120, false, 0)
+			tt.Advance(60 * time.Millisecond)
+			tt.Frame()
+		}
+		if innerScroll.Y() <= 1 {
+			t.Fatalf("expected inner Table to scroll downward, got innerScroll.Y=%v", innerScroll.Y())
+		}
+		if outerScroll.Y() > 1 {
+			t.Fatalf("anti-overscroll (防滚穿) failed: outer ScrollView moved to Y=%v while scrolling inner Table", outerScroll.Y())
+		}
+		assertCleanReactiveGraph(t, tt)
+	})
 
-	// Drift over inner Table within gesture window -> should continue scrolling outer (防滚入).
-	tt.MoveTo(innerPt)
-	tt.Frame()
-	tt.Wheel(innerPt, 0, 120, false, 0)
-	tt.Advance(180 * time.Millisecond)
-	tt.Frame()
-	if outerScroll.Y() <= yBeforeRollIn+5 {
-		t.Fatalf("anti-roll-in (防滚入) failed: outer Y stayed %v -> %v", yBeforeRollIn, outerScroll.Y())
-	}
+	t.Run("anti-roll-in", func(t *testing.T) {
+		outerScroll := ui.NewScrollState()
+		innerScroll := ui.NewScrollState()
+		tt := mountNested(outerScroll, innerScroll)
+		defer tt.Close()
 
-	assertCleanReactiveGraph(t, tt)
+		tt.Frame()
+		outerPt := ui.Point{X: 250, Y: 60}
+
+		// Trigger outer scroll from top, wait 200ms + Frame so its 150ms glide settles
+		// while still staying within the 460ms gesture window.
+		tt.MoveTo(outerPt)
+		tt.Frame()
+		tt.Wheel(outerPt, 0, 120, false, 0)
+		tt.Advance(200 * time.Millisecond)
+		tt.Frame()
+
+		yBeforeRollIn := outerScroll.Y()
+		if yBeforeRollIn <= 1 {
+			t.Fatalf("expected outer ScrollView to scroll initially, got Y=%v", yBeforeRollIn)
+		}
+		if innerScroll.Y() != 0 {
+			t.Fatalf("expected inner Table to start at top (Y=0), got Y=%v", innerScroll.Y())
+		}
+
+		// Drift pointer onto inner Table at its scrolled position and keep scrolling down
+		// within the active gesture window -> inner must stay at 0 and outer must keep moving.
+		tblRect, ok := tt.Find("Row 01")
+		if !ok {
+			t.Fatalf("expected Row 01 in inner table after initial outer scroll")
+		}
+		innerPt := ui.Point{X: tblRect.X + tblRect.W/2, Y: tblRect.Y + 40}
+		tt.MoveTo(innerPt)
+		tt.Wheel(innerPt, 0, 120, false, 0)
+		tt.Advance(200 * time.Millisecond)
+		tt.Frame()
+
+		if innerScroll.Y() != 0 {
+			t.Fatalf("anti-roll-in (防滚入) failed: inner Table stole scroll to Y=%v", innerScroll.Y())
+		}
+		if outerScroll.Y() <= yBeforeRollIn+20 {
+			t.Fatalf("anti-roll-in (防滚入) failed: outer Y stayed %v -> %v", yBeforeRollIn, outerScroll.Y())
+		}
+		assertCleanReactiveGraph(t, tt)
+	})
 }
 
 func TestExternalSignalSetAndLiveThemeNonButton(t *testing.T) {
@@ -886,5 +918,193 @@ func TestTypedNilGetterSafety(t *testing.T) {
 	if !tt.HasText("Inside field") {
 		t.Fatalf("expected Field child to render safely with typed-nil getters")
 	}
+	assertCleanReactiveGraph(t, tt)
+}
+
+func TestNestedScrollCodeEditorContainAndGlide(t *testing.T) {
+	var codeBody string
+	for i := 1; i <= 50; i++ {
+		codeBody += fmt.Sprintf("line %02d\n", i)
+	}
+
+	mountNested := func(outerScroll, innerScroll *ui.ScrollState) *ui.Tester {
+		codeSig := ui.NewSignal(codeBody)
+		return ui.NewTester(func() {
+			theme.Apply(theme.Dark(theme.PresetLavender))
+			yui.Scroll().
+				TrackScroll(outerScroll).
+				Style(s.Width(s.Fill), s.Height(s.Fill)).
+				Children(func() {
+					ui.Column().Style(s.Width(s.Fill), s.Padding(16), s.Gap(16)).Children(func() {
+						ui.Box().Style(s.Width(s.Fill), s.Height(180))
+						yui.CodeEditor(codeSig, yui.LangPlain).
+							Title("editor.txt").
+							TrackScroll(innerScroll).
+							Height(160).
+							FillWidth()
+						ui.Box().Style(s.Width(s.Fill), s.Height(800))
+					})
+				})
+		}, 500, 420)
+	}
+
+	t.Run("wheel-glide-and-anti-overscroll", func(t *testing.T) {
+		outerScroll := ui.NewScrollState()
+		innerScroll := ui.NewScrollState()
+		tt := mountNested(outerScroll, innerScroll)
+		defer tt.Close()
+
+		tt.Frame()
+		hdrRect, ok := tt.Find("editor.txt")
+		if !ok {
+			t.Fatalf("expected editor.txt header")
+		}
+		innerPt := ui.Point{X: hdrRect.X + 40, Y: hdrRect.Y + 64}
+
+		tt.MoveTo(innerPt)
+		tt.Frame()
+		tt.Wheel(innerPt, 0, 120, false, 0)
+		tt.Advance(40 * time.Millisecond)
+		tt.Frame()
+		midY := innerScroll.Y()
+
+		tt.Advance(180 * time.Millisecond)
+		tt.Frame()
+		settledY := innerScroll.Y()
+
+		if midY <= 1 || midY >= settledY-5 {
+			t.Fatalf("expected smooth 150ms wheel glide inside CodeEditor at 40ms: midY=%v settledY=%v", midY, settledY)
+		}
+
+		// Wait past gesture window then scroll past bottom in a single gesture (防滚穿).
+		tt.Advance(600 * time.Millisecond)
+		for range 20 {
+			tt.Wheel(innerPt, 0, 120, false, 0)
+			tt.Advance(60 * time.Millisecond)
+			tt.Frame()
+		}
+		if innerScroll.Y() <= settledY {
+			t.Fatalf("expected CodeEditor to continue scrolling downward: settledY=%v now=%v", settledY, innerScroll.Y())
+		}
+		if outerScroll.Y() > 1 {
+			t.Fatalf("anti-overscroll (防滚穿) failed on CodeEditor: outerScroll.Y=%v", outerScroll.Y())
+		}
+		assertCleanReactiveGraph(t, tt)
+	})
+
+	t.Run("anti-roll-in", func(t *testing.T) {
+		outerScroll := ui.NewScrollState()
+		innerScroll := ui.NewScrollState()
+		tt := mountNested(outerScroll, innerScroll)
+		defer tt.Close()
+
+		tt.Frame()
+		outerPt := ui.Point{X: 250, Y: 60}
+		tt.MoveTo(outerPt)
+		tt.Frame()
+		tt.Wheel(outerPt, 0, 120, false, 0)
+		tt.Advance(200 * time.Millisecond)
+		tt.Frame()
+
+		yBeforeRollIn := outerScroll.Y()
+		if yBeforeRollIn <= 1 || innerScroll.Y() != 0 {
+			t.Fatalf("expected outer scrolled and inner at top: outer=%v inner=%v", yBeforeRollIn, innerScroll.Y())
+		}
+
+		hdrRect, ok := tt.Find("editor.txt")
+		if !ok {
+			t.Fatalf("expected editor.txt header after outer scroll")
+		}
+		innerPt := ui.Point{X: hdrRect.X + 40, Y: hdrRect.Y + 64}
+		tt.MoveTo(innerPt)
+		tt.Wheel(innerPt, 0, 120, false, 0)
+		tt.Advance(200 * time.Millisecond)
+		tt.Frame()
+
+		if innerScroll.Y() != 0 {
+			t.Fatalf("anti-roll-in (防滚入) failed on CodeEditor: innerScroll.Y=%v", innerScroll.Y())
+		}
+		if outerScroll.Y() <= yBeforeRollIn+20 {
+			t.Fatalf("anti-roll-in (防滚入) failed: outer Y stayed %v -> %v", yBeforeRollIn, outerScroll.Y())
+		}
+		assertCleanReactiveGraph(t, tt)
+	})
+
+	t.Run("short-textarea-click-below-focuses", func(t *testing.T) {
+		txt := ui.NewSignal("short")
+		tt := ui.NewTester(func() {
+			theme.Apply(theme.Dark(theme.PresetLavender))
+			ui.Column().Style(s.Width(s.Fill), s.Padding(12)).Children(func() {
+				yui.TextArea(txt).Label("Short Area").Height(160).FillWidth()
+			})
+		}, 400, 240)
+		defer tt.Close()
+
+		tt.Frame()
+		r, ok := tt.Find("Short Area")
+		if !ok {
+			t.Fatalf("expected Short Area")
+		}
+		tt.ClickAt(ui.Point{X: r.X + 40, Y: r.Y + r.H - 12})
+		tt.Frame()
+		if !tt.Focused("Short Area") {
+			t.Fatalf("expected clicking whitespace below short text in TextArea to focus it")
+		}
+		assertCleanReactiveGraph(t, tt)
+	})
+}
+
+func TestScrollWheelMidGlideReverse(t *testing.T) {
+	sc := ui.NewScrollState()
+	tt := ui.NewTester(func() {
+		theme.Apply(theme.Dark(theme.PresetLavender))
+		yui.Scroll().
+			TrackScroll(sc).
+			Style(s.Width(s.Fill), s.Height(s.Fill)).
+			Children(func() {
+				ui.Box().Style(s.Width(s.Fill), s.Height(1600), s.NoShrink(true))
+			})
+	}, 400, 320)
+	defer tt.Close()
+
+	tt.Frame()
+	sc.ScrollTo(0, 200)
+	tt.Frame()
+	tt.Advance(600 * time.Millisecond)
+	if sc.Y() != 200 {
+		t.Fatalf("expected initial scroll at 200, got %v", sc.Y())
+	}
+
+	pt := ui.Point{X: 200, Y: 150}
+	tt.MoveTo(pt)
+	tt.Wheel(pt, 0, 120, false, 0)
+	tt.Advance(40 * time.Millisecond)
+	tt.Frame()
+
+	yAtReverse := sc.Y()
+	if yAtReverse <= 205 || yAtReverse >= 315 {
+		t.Fatalf("expected mid-glide position between 205 and 315, got %v", yAtReverse)
+	}
+
+	// Reverse direction mid-glide: old track must stop cleanly without overshooting forward.
+	tt.Wheel(pt, 0, -120, false, 0)
+	tt.Advance(32 * time.Millisecond)
+	tt.Frame()
+	if y1 := sc.Y(); y1 > yAtReverse+1 {
+		t.Fatalf("expected no forward overshoot 32ms after reverse: yAtReverse=%v got=%v", yAtReverse, y1)
+	}
+
+	tt.Advance(32 * time.Millisecond)
+	tt.Frame()
+	if y2 := sc.Y(); y2 > yAtReverse+1 {
+		t.Fatalf("expected no forward overshoot 64ms after reverse: yAtReverse=%v got=%v", yAtReverse, y2)
+	}
+
+	tt.Advance(160 * time.Millisecond)
+	tt.Frame()
+	if yEnd := sc.Y(); yEnd >= yAtReverse-40 {
+		t.Fatalf("expected reversed glide to settle well below yAtReverse (%v), got %v", yAtReverse, yEnd)
+	}
+
 	assertCleanReactiveGraph(t, tt)
 }

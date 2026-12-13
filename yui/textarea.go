@@ -10,6 +10,7 @@ import (
 
 // TextAreaEl is a fluent-builder multi-line text input matching yui.Input tokens.
 type TextAreaEl struct {
+	root          ui.Element
 	ta            *ui.TextAreaElement
 	invalidFn     *ui.Signal[func() bool]
 	disabledFn    *ui.Signal[func() bool]
@@ -36,78 +37,91 @@ func TextArea(value *ui.Signal[string]) *TextAreaEl {
 	ta.disabled = ui.NewMemo(func() bool { return ta.disabledFn.Get()() })
 	ta.readOnly = ui.NewMemo(func() bool { return ta.readOnlyFn.Get()() })
 
-	// Do NOT wrap TextAreaBase in ContainScroll: Element.OnScroll overwrites TextAreaBase's internal scroll handler.
-	el := ui.TextAreaBase(value).
-		Placeholder(func() string { return ta.placeholderFn.Get()() }).
-		ReadOnly(ta.readOnly)
-	ta.ta = el
-	el.OnPressInside(clearActiveScrollOwner)
 	tokSig := theme.Signal()
+	ta.root, ta.ta = newScrollableTextArea(
+		value,
+		ta.disabled,
+		func(scroll ui.Element) {
+			scroll.Style(
+				s.MinHeight(88),
+				s.BorderWidth(1),
+				s.Overflow(s.Clip),
+				motion.ColorTransition(),
+				s.Dynamic(func() s.Attr {
+					tok := tokSig.Get()
+					dis := ta.disabled.Get()
+					inv := ta.invalid.Get()
+					ro := ta.readOnly.Get()
+					foc := scroll.FocusWithin()
 
-	ringColor := ui.NewMemo(func() s.Color {
-		tok := tokSig.Get()
-		if ta.invalid.Get() && !ta.disabled.Get() {
-			return tok.Danger.Alpha(0.40)
-		}
-		return tok.FocusRing
-	})
+					bg := tok.BgSurface
+					border := tok.BorderSubtle
+					cur := s.CursorText
+					if dis {
+						bg = tok.BgMuted
+						cur = s.CursorDefault
+					} else if inv {
+						border = tok.Danger
+					} else if foc {
+						border = tok.Accent
+					}
+					if ro && !dis {
+						bg = cachedMixOklab(tok.BgMuted, tok.BgSurface, 0.55)
+					}
 
-	el.FocusRing(true).
-		FocusRingOffset(1).
-		Disabled(ta.disabled).
-		Label(func() string { return ta.labelFn.Get()() }).
-		Style(
-			s.MinHeight(88),
-			s.Padding(8, 10),
-			s.BorderWidth(1),
-			motion.ColorTransition(),
-			s.Dynamic(func() s.Attr {
-				tok := tokSig.Get()
-				dis := ta.disabled.Get()
-				inv := ta.invalid.Get()
-				ro := ta.readOnly.Get()
-
-				bg := tok.BgSurface
-				fg := tok.TextPrimary
-				border := tok.BorderSubtle
-				if dis {
-					bg = tok.BgMuted
-					fg = tok.TextDisabled
-				} else if inv {
-					border = tok.Danger
-				}
-				if ro && !dis {
-					bg = cachedMixOklab(tok.BgMuted, tok.BgSurface, 0.55)
-				}
-
-				font := ""
-				if ta.mono.Get() {
-					font = "monospace"
-				}
-
-				base := s.Of(
-					s.FontSize(tok.Type.Body),
-					s.Radius(tok.Radius.Control),
-					s.Background(bg),
-					s.TextColor(fg),
-					s.PlaceholderColor(tok.TextDisabled),
-					s.BorderColor(border),
-					s.Font(font),
+					attrs := s.Of(
+						s.Radius(tok.Radius.Control),
+						s.Background(bg),
+						s.BorderColor(border),
+						s.Cursor(cur),
+					)
+					if foc && !dis {
+						ringCol := tok.FocusRing
+						if inv {
+							ringCol = tok.Danger.Alpha(0.40)
+						}
+						return s.Of(attrs, s.Shadow(s.BoxShadow{Spread: 2, Color: ringCol}))
+					}
+					if dis || inv {
+						return attrs
+					}
+					return s.Of(
+						attrs,
+						s.Hover(s.BorderColor(tok.BorderStrong)),
+					)
+				}),
+			)
+		},
+		func(el *ui.TextAreaElement) {
+			el.Placeholder(func() string { return ta.placeholderFn.Get()() }).
+				ReadOnly(ta.readOnly).
+				FocusRing(false).
+				Disabled(ta.disabled).
+				Label(func() string { return ta.labelFn.Get()() }).
+				Style(
+					s.Padding(8, 10),
+					s.Dynamic(func() s.Attr {
+						tok := tokSig.Get()
+						fg := tok.TextPrimary
+						if ta.disabled.Get() {
+							fg = tok.TextDisabled
+						}
+						font := ""
+						if ta.mono.Get() {
+							font = "monospace"
+						}
+						return s.Of(
+							s.FontSize(tok.Type.Body),
+							s.TextColor(fg),
+							s.PlaceholderColor(tok.TextDisabled),
+							s.CaretColor(tok.Accent),
+							s.SelectionColor(tok.Accent.Alpha(0.24)),
+							s.Font(font),
+						)
+					}),
 				)
-				if dis || inv {
-					return base
-				}
-				return s.Of(
-					base,
-					s.Hover(s.BorderColor(tok.BorderStrong)),
-					s.Focused(s.BorderColor(tok.Accent)),
-				)
-			}),
-		)
-
-	ui.Effect(func() {
-		el.FocusRingColor(ringColor.Get())
-	})
+		},
+	)
 
 	return ta
 }
@@ -142,31 +156,31 @@ func (ta *TextAreaEl) Disabled(d any) *TextAreaEl {
 
 // MinHeight sets the minimum height in DIPs.
 func (ta *TextAreaEl) MinHeight(h float32) *TextAreaEl {
-	ta.ta.Style(s.MinHeight(h))
+	ta.root.Style(s.MinHeight(h))
 	return ta
 }
 
 // Height fixes the height in DIPs.
 func (ta *TextAreaEl) Height(h float32) *TextAreaEl {
-	ta.ta.Style(s.Height(h))
+	ta.root.Style(s.Height(h))
 	return ta
 }
 
 // Width fixes the width in DIPs.
 func (ta *TextAreaEl) Width(w float32) *TextAreaEl {
-	ta.ta.Style(s.Width(w))
+	ta.root.Style(s.Width(w))
 	return ta
 }
 
 // FillWidth stretches the text area to fill its parent's width.
 func (ta *TextAreaEl) FillWidth() *TextAreaEl {
-	ta.ta.Style(s.Width(s.Fill))
+	ta.root.Style(s.Width(s.Fill))
 	return ta
 }
 
 // Grow sets the flex grow factor of the text area.
 func (ta *TextAreaEl) Grow(f float32) *TextAreaEl {
-	ta.ta.Style(s.Grow(f))
+	ta.root.Style(s.Grow(f))
 	return ta
 }
 
@@ -185,7 +199,15 @@ func (ta *TextAreaEl) ReadOnly(ro any) *TextAreaEl {
 
 // Fill stretches the text area to fill both width and height of its parent.
 func (ta *TextAreaEl) Fill() *TextAreaEl {
-	ta.ta.Style(s.Width(s.Fill), s.Height(s.Fill))
+	ta.root.Style(s.Width(s.Fill), s.Height(s.Fill))
+	return ta
+}
+
+// TrackScroll binds a ScrollState to the text area's scrollable body.
+func (ta *TextAreaEl) TrackScroll(sc *ui.ScrollState) *TextAreaEl {
+	if sc != nil && ta.root.Valid() {
+		ta.root.TrackScroll(sc)
+	}
 	return ta
 }
 
@@ -203,5 +225,5 @@ func (ta *TextAreaEl) OnSubmit(fn func()) *TextAreaEl {
 
 // Element returns the underlying ui.Element.
 func (ta *TextAreaEl) Element() ui.Element {
-	return ta.ta.Element
+	return ta.root
 }

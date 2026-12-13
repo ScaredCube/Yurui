@@ -47,6 +47,7 @@ func (l CodeLang) label() string {
 // validation/formatting, and one-click clipboard copy.
 type CodeEditorEl struct {
 	root       ui.Element
+	scroll     ui.Element
 	ed         *ui.TextAreaElement
 	lang       CodeLang
 	value      *ui.Signal[string]
@@ -128,7 +129,6 @@ func newCodeEditor(value *ui.Signal[string], lang CodeLang, defaultReadOnly bool
 
 	ce.root = ui.Column()
 	ce.root.
-		OnPressInside(clearActiveScrollOwner).
 		Style(
 			s.Width(s.Fill),
 			s.MinHeight(120),
@@ -266,121 +266,135 @@ func newCodeEditor(value *ui.Signal[string], lang CodeLang, defaultReadOnly bool
 					})
 			})
 
-			// Do NOT wrap TextAreaBase in ContainScroll: Element.OnScroll overwrites TextAreaBase's internal wheel handler.
-			ed := ui.TextAreaBase(value).
-				Placeholder(func() string { return ce.placeFn.Get()() }).
-				ReadOnly(ce.readOnly).
-				TextRanges(func() []ui.TextRange {
-					return highlightCode(value.Get(), lang, tokSig.Get())
-				})
-			ce.ed = ed
-
-			ed.FocusRing(false).
-				Disabled(ce.disabled).
-				Style(
-					s.Width(s.Fill),
-					s.Grow(1),
-					s.MinHeight(88),
-					s.Padding(10, 12),
-					s.Font("monospace"),
-					s.FontSize(12.5),
-					s.LineHeight(1.55),
-					s.TabSize(2),
-					s.Dynamic(func() s.Attr {
-						tok := tokSig.Get()
-						fg := tok.TextPrimary
-						if ce.disabled.Get() {
-							fg = tok.TextDisabled
-						}
-						return s.Of(
-							s.TextColor(fg),
-							s.PlaceholderColor(tok.TextDisabled),
-							s.CaretColor(tok.Accent),
-							s.SelectionColor(tok.Accent.Alpha(0.24)),
+			var ed *ui.TextAreaElement
+			ce.scroll, ce.ed = newScrollableTextArea(
+				value,
+				ce.disabled,
+				func(scroll ui.Element) {
+					scroll.Style(
+						s.Width(s.Fill),
+						s.Grow(1),
+						s.MinHeight(88),
+						s.Dynamic(func() s.Attr {
+							if ce.disabled.Get() {
+								return s.Cursor(s.CursorDefault)
+							}
+							return s.Cursor(s.CursorText)
+						}),
+					)
+				},
+				func(taEd *ui.TextAreaElement) {
+					ed = taEd
+					ed.Placeholder(func() string { return ce.placeFn.Get()() }).
+						ReadOnly(ce.readOnly).
+						TextRanges(func() []ui.TextRange {
+							return highlightCode(value.Get(), lang, tokSig.Get())
+						}).
+						FocusRing(false).
+						Disabled(ce.disabled).
+						Style(
+							s.Padding(10, 12),
+							s.Font("monospace"),
+							s.FontSize(12.5),
+							s.LineHeight(1.55),
+							s.TabSize(2),
+							s.Dynamic(func() s.Attr {
+								tok := tokSig.Get()
+								fg := tok.TextPrimary
+								if ce.disabled.Get() {
+									fg = tok.TextDisabled
+								}
+								return s.Of(
+									s.TextColor(fg),
+									s.PlaceholderColor(tok.TextDisabled),
+									s.CaretColor(tok.Accent),
+									s.SelectionColor(tok.Accent.Alpha(0.24)),
+								)
+							}),
 						)
-					}),
-				)
 
-			if !defaultReadOnly {
-				ed.OnTextKey(func(k ui.TextKey) bool {
-					if ce.readOnly.Peek() || ce.disabled.Peek() {
-						return false
-					}
-					if k.Mods&(ui.Ctrl|ui.Cmd) != 0 {
-						skipAutoOnce = true
-						return false
-					}
-					curRunes := []rune(k.Text())
-					selS, selE := ed.TextSelection()
-					if selS > len(curRunes) {
-						selS = len(curRunes)
-					}
-					if selE > len(curRunes) {
-						selE = len(curRunes)
-					}
+					if !defaultReadOnly {
+						ed.OnTextKey(func(k ui.TextKey) bool {
+							if ce.readOnly.Peek() || ce.disabled.Peek() {
+								return false
+							}
+							if k.Mods&(ui.Ctrl|ui.Cmd) != 0 {
+								skipAutoOnce = true
+								return false
+							}
+							curRunes := []rune(k.Text())
+							selS, selE := ed.TextSelection()
+							if selS > len(curRunes) {
+								selS = len(curRunes)
+							}
+							if selE > len(curRunes) {
+								selE = len(curRunes)
+							}
 
-					switch {
-					case k.Key == ui.KeyEnter && k.Mods == 0:
-						selfEditing = true
-						ce.applySmartEnter(curRunes, selS, selE)
-						prevRunes = []rune(value.Peek())
-						selfEditing = false
-						return true
-					case k.Key == ui.KeyTab && k.Mods == 0:
-						selfEditing = true
-						ce.applyTabIndent(curRunes, selS, selE)
-						prevRunes = []rune(value.Peek())
-						selfEditing = false
-						return true
-					case k.Key == ui.KeyTab && k.Mods == ui.Shift:
-						selfEditing = true
-						ce.applyTabOutdent(curRunes, selS, selE)
-						prevRunes = []rune(value.Peek())
-						selfEditing = false
-						return true
-					case k.Key == ui.KeyBackspace && k.Mods == 0:
-						if selS == selE && selS > 0 && selS < len(curRunes) && isMatchedPair(curRunes[selS-1], curRunes[selS]) {
+							switch {
+							case k.Key == ui.KeyEnter && k.Mods == 0:
+								selfEditing = true
+								ce.applySmartEnter(curRunes, selS, selE)
+								prevRunes = []rune(value.Peek())
+								selfEditing = false
+								return true
+							case k.Key == ui.KeyTab && k.Mods == 0:
+								selfEditing = true
+								ce.applyTabIndent(curRunes, selS, selE)
+								prevRunes = []rune(value.Peek())
+								selfEditing = false
+								return true
+							case k.Key == ui.KeyTab && k.Mods == ui.Shift:
+								selfEditing = true
+								ce.applyTabOutdent(curRunes, selS, selE)
+								prevRunes = []rune(value.Peek())
+								selfEditing = false
+								return true
+							case k.Key == ui.KeyBackspace && k.Mods == 0:
+								if selS == selE && selS > 0 && selS < len(curRunes) && isMatchedPair(curRunes[selS-1], curRunes[selS]) {
+									selfEditing = true
+									ed.ReplaceText(selS-1, selS+1, "")
+									ed.SetTextSelection(selS-1, selS-1)
+									prevRunes = []rune(value.Peek())
+									selfEditing = false
+									return true
+								}
+							}
+							return false
+						})
+
+						ed.OnChange(func() {
+							curRunes := []rune(value.Peek())
+							defer func() {
+								prevRunes = []rune(value.Peek())
+								handlingUserChange = false
+							}()
+							handlingUserChange = true
+							skip := skipAutoOnce
+							skipAutoOnce = false
+							if selfEditing || skip || ce.readOnly.Peek() || ce.disabled.Peek() || ed.Composing() {
+								return
+							}
+							selS, selE := ed.TextSelection()
+							if selS > len(curRunes) {
+								selS = len(curRunes)
+							}
+							if selE > len(curRunes) {
+								selE = len(curRunes)
+							}
 							selfEditing = true
-							ed.ReplaceText(selS-1, selS+1, "")
-							ed.SetTextSelection(selS-1, selS-1)
-							prevRunes = []rune(value.Peek())
+							ce.applyAutoPairOrSkip(prevRunes, curRunes, selS, selE)
 							selfEditing = false
-							return true
-						}
-					}
-					return false
-				})
+						})
 
-				ed.OnChange(func() {
-					curRunes := []rune(value.Peek())
-					defer func() {
-						prevRunes = []rune(value.Peek())
-						handlingUserChange = false
-					}()
-					handlingUserChange = true
-					skip := skipAutoOnce
-					skipAutoOnce = false
-					if selfEditing || skip || ce.readOnly.Peek() || ce.disabled.Peek() || ed.Composing() {
-						return
+						ui.Watch(value.Get, func(next, _ string) {
+							if !selfEditing && !handlingUserChange {
+								prevRunes = []rune(next)
+							}
+						})
 					}
-					selS, selE := ed.TextSelection()
-					if selS > len(curRunes) {
-						selS = len(curRunes)
-					}
-					if selE > len(curRunes) {
-						selE = len(curRunes)
-					}
-					selfEditing = true
-					ce.applyAutoPairOrSkip(prevRunes, curRunes, selS, selE)
-					selfEditing = false
-				})
-
-				ui.Watch(value.Get, func(next, _ string) {
-					if !selfEditing && !handlingUserChange {
-						prevRunes = []rune(next)
-					}
-				})
-			}
+				},
+			)
 		})
 
 	return ce
@@ -664,6 +678,14 @@ func (ce *CodeEditorEl) FillWidth() *CodeEditorEl {
 // Grow sets the flex grow factor of the editor container.
 func (ce *CodeEditorEl) Grow(f float32) *CodeEditorEl {
 	ce.root.Style(s.Grow(f))
+	return ce
+}
+
+// TrackScroll binds a ScrollState to the editor's scrollable body.
+func (ce *CodeEditorEl) TrackScroll(sc *ui.ScrollState) *CodeEditorEl {
+	if sc != nil && ce.scroll.Valid() {
+		ce.scroll.TrackScroll(sc)
+	}
 	return ce
 }
 

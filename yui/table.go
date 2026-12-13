@@ -525,6 +525,14 @@ func (t *TableEl[T, K]) RowMenu(fn func(m *MenuScope, item T)) *TableEl[T, K] {
 	return t
 }
 
+// TrackScroll binds a ScrollState to the table's internal list scroller.
+func (t *TableEl[T, K]) TrackScroll(sc *ui.ScrollState) *TableEl[T, K] {
+	if sc != nil && t.list != nil {
+		t.list.TrackScroll(sc)
+	}
+	return t
+}
+
 // Element returns the underlying table container ui.Element.
 func (t *TableEl[T, K]) Element() ui.Element {
 	return t.root

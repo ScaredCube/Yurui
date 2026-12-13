@@ -9,9 +9,10 @@
 - **Motion & Painter Updates**: Migrated `motion` presets to `style.Attr` (`ui.Animate`, `Enter`/`Exit`) and converted all canvas borders to MyGo v1.0 `p.Border(rect, color, width, radius)`.
 
 ### Improvements & Verification
-- **Calibrated Nested Scroll Containment**: Applied `ContainScroll` strictly to `yui.Scroll()` (`ui.ScrollView`) while preserving built-in scroll handlers on `TextAreaBase` and `List`.
-- **Migrated Sample Apps (`cmd/lab`, `cmd/postman`)**: Rewrote Lab and Postman apps onto reactive signals, root `theme.Apply` + `ui.Watch`, `ui.Show`/`ui.For`/`ui.DynamicOn`, and `c.Clipboard().SetText`.
-- **Reactive Graph & Interaction Tests**: Added `yui/yui_test.go` covering zero reactive diagnostics (`Untracked`, `StaticEffects`, `OwnedWrites`), live theme switching, button disabled/loading guards, segmented tabs settling, toasts, and `EditTable` interactions.
+- **Nested Scroll Containment & Wheel Ergonomics**: Aligned `yui.Scroll()` with MyGo v1.0's 150ms cubic `EaseOut` wheel glide, immediate mid-glide direction reversal (stopping active tracks cleanly), wheel-to-touchpad handoff, same-frame pending baseline tracking, and anti-overscroll / anti-roll-in chaining across `Scroll`, `Table`, `CodeEditor`, `CodeView`, and `TextArea`. Wrapped `CodeEditor`/`CodeView`/`TextArea`'s `ui.TextAreaBase` in `yui.Scroll()` with `Lines(1, 100000)` and click-below-content focus, and added `.TrackScroll(*ui.ScrollState)` to `Table`, `CodeEditor`, and `TextArea`.
+- **Widget & Reactive Polish**: Captured `theme.Signal()` at construction across all `yui` widgets so dynamic styling/drawing no longer depends on `ui.Current()`; fixed stacked `Toast` collapse transitions, continuous `Slider` spring damping, focused-hover border precedence on `Input`/`TextArea`/`CodeEditor`, zero-`StaticEffects` static `CodeView`/`EditTable`, conditional `Table` `RowMenu`, typed-nil `*Getter` guards, and composite `Schedule` `ui.For` keys.
+- **Migrated Sample Apps (`cmd/lab`, `cmd/postman`)**: Rewrote Lab and Postman apps onto reactive signals, root `theme.Apply` + `ui.Watch`, deferred `windowRef` controller wiring with `win.Update(...)` initial maximized/background sync, `ui.Show`/`ui.For`/`ui.DynamicOn`, and `c.Clipboard().SetText`.
+- **Reactive Graph & Interaction Tests**: Expanded `yui/yui_test.go` covering zero reactive diagnostics (`Untracked`, `StaticEffects`, `OwnedWrites`, `DisposedMemos`), live theme switching and external `.Set()` on non-button widgets, focused-hover borders, nested scroll containment & wheel reversal (`Table`/`CodeEditor`/`TextArea`), stacked toasts, conditional `Table.RowMenu`, typed-nil getter safety, and `EditTable` interactions.
 
 ## v0.3.0 (2026-12-11)
 
