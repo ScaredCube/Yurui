@@ -5,7 +5,7 @@ Warm & Quiet opaque native UI component library built on [MyGo](https://github.c
 ## Requirements
 
 - **Go**: `1.27.3+`
-- **MyGo**: `github.com/egoist/mygo v1.0.0-beta.12` (`CGO_ENABLED=0`)
+- **MyGo**: `github.com/egoist/mygo v1.0.0-beta.13` (`CGO_ENABLED=0`)
 
 ## Installation
 
@@ -69,7 +69,7 @@ go run ./cmd/postman
 go build -trimpath -ldflags="-s -w -H windowsgui" -o bin/lab.exe ./cmd/lab
 go build -trimpath -ldflags="-s -w -H windowsgui" -o bin/postman.exe ./cmd/postman
 go test -v ./...
-go run github.com/egoist/mygo/cmd/mygo@v1.0.0-beta.12 vet ./yui
+go run github.com/egoist/mygo/cmd/mygo@v1.0.0-beta.13 vet ./yui
 ```
 
 ## License

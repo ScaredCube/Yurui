@@ -187,7 +187,7 @@ func containScrollGuard(guardEl, trackEl ui.Element) ui.Element {
 	return guardEl
 }
 
-// Temporary workaround for MyGo v1.0.0-beta.12: ui.TextAreaBase's textEdit handles
+// Temporary workaround for MyGo v1.0.0-beta.13: ui.TextAreaBase's textEdit handles
 // wheel events directly in Loop-1 via setScroll, bypassing wheelScroll and ScrollState.
 // Wrapping an auto-growing TextAreaBase inside yui.Scroll() restores 150ms wheel glide,
 // anti-overscroll, and anti-roll-in until upstream supports them natively.
