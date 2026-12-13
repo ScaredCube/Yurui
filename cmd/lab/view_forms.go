@@ -184,6 +184,7 @@ func (a *labApp) renderFormsAndFeedback() {
 					yui.TextArea(a.notesVal).
 						Label("Release Notes").
 						Placeholder("Describe changes...").
+						Height(104).
 						FillWidth()
 				})
 
@@ -199,7 +200,7 @@ func (a *labApp) renderFormsAndFeedback() {
 				yui.Field("Validation TextArea", helper, errShort, func() {
 					yui.TextArea(a.notesErrVal).
 						Label("Validation TextArea").
-						MinHeight(64).
+						Height(64).
 						Invalid(errShort).
 						FillWidth()
 				})

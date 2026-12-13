@@ -1108,3 +1108,77 @@ func TestScrollWheelMidGlideReverse(t *testing.T) {
 
 	assertCleanReactiveGraph(t, tt)
 }
+
+func TestTextAreaDefaultHeightScrolls(t *testing.T) {
+	t.Run("default-height-scrolls", func(t *testing.T) {
+		var longBody string
+		for i := 1; i <= 40; i++ {
+			longBody += fmt.Sprintf("notes line %02d\n", i)
+		}
+		txt := ui.NewSignal(longBody)
+		sc := ui.NewScrollState()
+		var taSize ui.Reader[ui.Size]
+
+		tt := ui.NewTester(func() {
+			theme.Apply(theme.Dark(theme.PresetLavender))
+			ui.Column().Style(s.Width(s.Fill), s.Padding(12)).Children(func() {
+				ta := yui.TextArea(txt).Label("Default Area").TrackScroll(sc).FillWidth()
+				taSize = ta.Element().Size()
+			})
+		}, 420, 400)
+		defer tt.Close()
+
+		tt.Frame()
+		h := taSize.Peek().Height
+		if h < 84 || h > 92 {
+			t.Fatalf("expected default TextArea viewport height constrained near 88, got %v", h)
+		}
+		if sc.MaxY() <= 100 {
+			t.Fatalf("expected overflowing TextArea to be scrollable (MaxY > 100), got MaxY=%v", sc.MaxY())
+		}
+
+		r, ok := tt.Find("Default Area")
+		if !ok {
+			t.Fatalf("expected Default Area")
+		}
+		pt := ui.Point{X: r.X + 40, Y: r.Y + 40}
+		tt.MoveTo(pt)
+		tt.Wheel(pt, 0, 120, false, 0)
+		tt.Advance(200 * time.Millisecond)
+		tt.Frame()
+		if sc.Y() <= 20 {
+			t.Fatalf("expected wheel on default-height TextArea to scroll down, got Y=%v", sc.Y())
+		}
+		assertCleanReactiveGraph(t, tt)
+	})
+
+	t.Run("size-overrides", func(t *testing.T) {
+		var szH, szFill, szGrow ui.Reader[ui.Size]
+		tt := ui.NewTester(func() {
+			theme.Apply(theme.Dark(theme.PresetLavender))
+			ui.Column().Style(s.Width(s.Fill), s.Padding(12), s.Gap(8)).Children(func() {
+				szH = yui.TextArea(ui.NewSignal("a")).Height(140).FillWidth().Element().Size()
+				ui.Box().Style(s.Width(s.Fill), s.Height(200)).Children(func() {
+					szFill = yui.TextArea(ui.NewSignal("b")).Fill().Element().Size()
+				})
+				ui.Column().Style(s.Width(s.Fill), s.Height(240)).Children(func() {
+					ui.Box().Style(s.Width(s.Fill), s.Height(40), s.NoShrink(true))
+					szGrow = yui.TextArea(ui.NewSignal("c")).Grow(1).FillWidth().Element().Size()
+				})
+			})
+		}, 420, 660)
+		defer tt.Close()
+
+		tt.Frame()
+		if got := szH.Peek().Height; got != 140 {
+			t.Fatalf("expected .Height(140) -> H=140, got %v", got)
+		}
+		if got := szFill.Peek().Height; got != 200 {
+			t.Fatalf("expected .Fill() -> H=200, got %v", got)
+		}
+		if got := szGrow.Peek().Height; got != 200 {
+			t.Fatalf("expected .Grow(1) -> H=200, got %v", got)
+		}
+		assertCleanReactiveGraph(t, tt)
+	})
+}

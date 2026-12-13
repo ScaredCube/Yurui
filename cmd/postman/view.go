@@ -620,7 +620,7 @@ func (a *postmanApp) renderTitleBar() {
 					yui.StepSlider(a.timeoutSec, 3, 60, 1).Label("Request Timeout").FillWidth()
 				})
 				yui.Switch(a.followRedirects, "Follow HTTP Redirects").Size(yui.SizeSM)
-			})
+			}, ui.Placement{Side: ui.SideBottom, Align: s.End})
 		})
 }
 

@@ -222,7 +222,8 @@ func newScrollableTextArea(
 }
 
 // ContainScroll applies desktop-grade scroll ergonomics to a ui.ScrollView:
-//  1. Delegates scrolling to MyGo v1.0's native 150ms wheel glide and 1:1 touchpad physics.
+//  1. Drives scrolling via ScrollTo matching MyGo v1.0's 150ms EaseOut wheel glide
+//     (with immediate mid-glide reversal) and 1:1 touchpad tracking.
 //  2. Anti-overscroll chaining: hitting top/bottom during an active gesture swallows
 //     leftover momentum so it doesn't accidentally drag an outer container.
 //  3. Anti-roll-in: if another scroll container is actively scrolling, drifting

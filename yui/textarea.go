@@ -43,7 +43,7 @@ func TextArea(value *ui.Signal[string]) *TextAreaEl {
 		ta.disabled,
 		func(scroll ui.Element) {
 			scroll.Style(
-				s.MinHeight(88),
+				s.Height(88),
 				s.BorderWidth(1),
 				motion.ColorTransition(),
 				s.Dynamic(func() s.Attr {
