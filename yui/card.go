@@ -1,6 +1,7 @@
 package yui
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/ScaredCube/Yurui/theme"
@@ -9,69 +10,91 @@ import (
 // CardEl is a 100% opaque surface container with a 1px subtle border and
 // container corner radius.
 type CardEl struct {
-	el  ui.Element
-	tok theme.Tokens
+	el       ui.Element
+	elevated *ui.Signal[bool]
 }
 
 // Card creates a Warm & Quiet surface card container.
-func Card(c *ui.Context) *CardEl {
-	tok := theme.Current(c)
-	el := ui.Column(c).
-		Background(tok.BgSurface).
-		Border(1, tok.BorderSubtle).
-		Radius(tok.Radius.Container).
-		Padding(tok.Space.LG).
-		Gap(tok.Space.MD)
-	return &CardEl{el: el, tok: tok}
+func Card() *CardEl {
+	elevated := ui.NewSignal(false).OwnedWrite()
+	el := ui.Column().Style(
+		s.BorderWidth(1),
+		s.Dynamic(func() s.Attr {
+			tok := theme.Current()
+			bg := tok.BgSurface
+			border := tok.BorderSubtle
+			sh := s.BoxShadow{}
+			if elevated.Get() {
+				bg = tok.BgElevated
+				border = tok.BorderStrong
+				sh = s.BoxShadow{Y: 4, Blur: 12, Color: tok.ShadowSubtle}
+			}
+			return s.Of(
+				s.Background(bg),
+				s.BorderColor(border),
+				s.Radius(tok.Radius.Container),
+				s.Padding(tok.Space.LG),
+				s.Gap(tok.Space.MD),
+				s.Shadow(sh),
+			)
+		}),
+	)
+	return &CardEl{el: el, elevated: elevated}
 }
 
 // Elevated promotes the card to the elevated surface tier with a subtle shadow.
 func (c *CardEl) Elevated() *CardEl {
-	c.el.Background(c.tok.BgElevated).
-		Border(1, c.tok.BorderStrong).
-		Shadow(0, 4, 12, 0, c.tok.ShadowSubtle)
+	c.elevated.Set(true)
 	return c
 }
 
 // Padding overrides the card's inner padding.
 func (c *CardEl) Padding(v ...float32) *CardEl {
-	c.el.Padding(v...)
+	if len(v) > 0 {
+		c.el.Style(s.Padding(v[0], v[1:]...))
+	}
 	return c
 }
 
 // Gap overrides the spacing between direct children inside the card.
 func (c *CardEl) Gap(v float32) *CardEl {
-	c.el.Gap(v)
+	c.el.Style(s.Gap(v))
 	return c
 }
 
 // Width fixes the card width in DIPs.
 func (c *CardEl) Width(w float32) *CardEl {
-	c.el.Width(w)
+	c.el.Style(s.Width(w))
 	return c
 }
 
 // MinWidth sets the minimum width of the card.
 func (c *CardEl) MinWidth(w float32) *CardEl {
-	c.el.MinWidth(w)
+	c.el.Style(s.MinWidth(w))
 	return c
 }
 
 // MaxWidth sets the maximum width of the card.
 func (c *CardEl) MaxWidth(w float32) *CardEl {
-	c.el.MaxWidth(w)
+	c.el.Style(s.MaxWidth(w))
 	return c
 }
 
 // FillWidth stretches the card to fill its parent's width.
 func (c *CardEl) FillWidth() *CardEl {
-	c.el.FillWidth()
+	c.el.Style(s.Width(s.Fill))
 	return c
 }
 
 // Grow sets the flex grow factor of the card.
 func (c *CardEl) Grow(f float32) *CardEl {
-	c.el.Grow(f)
+	c.el.Style(s.Grow(f))
+	return c
+}
+
+// Style merges additional style attributes onto the card container.
+func (c *CardEl) Style(attrs ...s.Attr) *CardEl {
+	c.el.Style(attrs...)
 	return c
 }
 
@@ -87,25 +110,38 @@ func (c *CardEl) Element() ui.Element {
 }
 
 // CardHeader renders a compact title and optional muted subtitle block for a card.
-func CardHeader(c *ui.Context, title, subtitle string) ui.Element {
-	tok := theme.Current(c)
-	return ui.Column(c).Gap(2).Children(func() {
-		if title != "" {
-			ui.Text(c, title).
-				FontSize(tok.Type.Title).
-				FontWeight(600).
-				TextColor(tok.TextPrimary)
-		}
-		if subtitle != "" {
-			ui.Text(c, subtitle).
-				FontSize(tok.Type.Caption).
-				TextColor(tok.TextSecondary)
-		}
+func CardHeader[T, S ui.StringValue](title T, subtitle S) ui.Element {
+	getTitle := stringGetter(title)
+	getSub := stringGetter(subtitle)
+	return ui.Column().Style(s.Gap(2)).Children(func() {
+		ui.Show(func() bool { return getTitle() != "" }, func() {
+			ui.Text(getTitle).Style(
+				s.FontWeight(600),
+				s.Dynamic(func() s.Attr {
+					tok := theme.Current()
+					return s.Of(s.FontSize(tok.Type.Title), s.TextColor(tok.TextPrimary))
+				}),
+			)
+		})
+		ui.Show(func() bool { return getSub() != "" }, func() {
+			ui.Text(getSub).Style(
+				s.Dynamic(func() s.Attr {
+					tok := theme.Current()
+					return s.Of(s.FontSize(tok.Type.Caption), s.TextColor(tok.TextSecondary))
+				}),
+			)
+		})
 	})
 }
 
 // Divider renders a crisp 1px horizontal divider using BorderSubtle.
-func Divider(c *ui.Context) ui.Element {
-	tok := theme.Current(c)
-	return ui.Box(c).Height(1).FillWidth().Background(tok.BorderSubtle).Shrink(0)
+func Divider() ui.Element {
+	return ui.Box().Style(
+		s.Height(1),
+		s.Width(s.Fill),
+		s.NoShrink(true),
+		s.Dynamic(func() s.Attr {
+			return s.Background(theme.Current().BorderSubtle)
+		}),
+	)
 }

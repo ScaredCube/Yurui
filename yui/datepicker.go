@@ -4,308 +4,338 @@ import (
 	"fmt"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/ScaredCube/Yurui/motion"
 	"github.com/ScaredCube/Yurui/theme"
 )
 
-type datePickerStateKey struct{}
-
-type datePickerState struct {
-	open        bool
-	format      string
-	placeholder string
-	clearable   bool
-	firstDay    time.Weekday
-	hasMin      bool
-	minDate     time.Time
-	hasMax      bool
-	maxDate     time.Time
-	markers     []CalendarMarker
-}
-
 // DatePickerEl is a fluent-builder date input that opens a Calendar popover.
 type DatePickerEl struct {
-	host      ui.Element
-	trigger   ui.Element
-	labelEl   ui.Element
-	iconEl    ui.Element
-	state     *datePickerState
-	date      *time.Time
-	tok       theme.Tokens
-	size      ControlSize
-	width     float32
-	fillWidth bool
-	disabled  bool
-	changed   bool
+	host       ui.Element
+	open       *ui.Signal[bool]
+	format     *ui.Signal[string]
+	placeFn    *ui.Signal[func() string]
+	clearable  *ui.Signal[bool]
+	firstDay   *ui.Signal[time.Weekday]
+	minDate    *ui.Signal[time.Time]
+	maxDate    *ui.Signal[time.Time]
+	markersFn  *ui.Signal[func() []CalendarMarker]
+	size       *ui.Signal[ControlSize]
+	width      *ui.Signal[float32]
+	fillWidth  *ui.Signal[bool]
+	disabledFn *ui.Signal[func() bool]
+	disabled   *ui.Memo[bool]
+	onChange   func()
 }
 
-// DatePicker creates a Warm & Quiet date picker bound to *date.
-func DatePicker(c *ui.Context, date *time.Time) *DatePickerEl {
-	tok := theme.Current(c)
-	host := ui.Box(c).Shrink(0)
+// DatePicker creates a Warm & Quiet date picker bound to date.
+func DatePicker(date *ui.Signal[time.Time]) *DatePickerEl {
+	dp := &DatePickerEl{
+		open:       ui.NewSignal(false),
+		format:     ui.NewSignal("2006-01-02").OwnedWrite(),
+		placeFn:    ui.NewSignalFunc(func() string { return "Select date..." }, nil).OwnedWrite(),
+		clearable:  ui.NewSignal(false).OwnedWrite(),
+		firstDay:   ui.NewSignal(time.Sunday).OwnedWrite(),
+		minDate:    ui.NewSignal(time.Time{}).OwnedWrite(),
+		maxDate:    ui.NewSignal(time.Time{}).OwnedWrite(),
+		markersFn:  ui.NewSignalFunc(func() []CalendarMarker { return nil }, nil).OwnedWrite(),
+		size:       ui.NewSignal(SizeMD).OwnedWrite(),
+		width:      ui.NewSignal(float32(0)).OwnedWrite(),
+		fillWidth:  ui.NewSignal(false).OwnedWrite(),
+		disabledFn: ui.NewSignalFunc(func() bool { return false }, nil).OwnedWrite(),
+	}
+	dp.disabled = ui.NewMemo(func() bool { return dp.disabledFn.Get()() })
 
-	st := ui.Local(host, datePickerStateKey{}, func() datePickerState {
-		return datePickerState{
-			format:      "2006-01-02",
-			placeholder: "Select date...",
-			firstDay:    time.Sunday,
+	ui.Watch(dp.disabled.Get, func(dis, _ bool) {
+		if dis && dp.open.Peek() {
+			dp.open.Set(false)
 		}
 	})
-	if st == nil {
-		st = &datePickerState{
-			format:      "2006-01-02",
-			placeholder: "Select date...",
-			firstDay:    time.Sunday,
-		}
-	}
 
-	dp := &DatePickerEl{
-		host:  host,
-		state: st,
-		date:  date,
-		tok:   tok,
-		size:  SizeMD,
-	}
-
-	hasDate := date != nil && !date.IsZero()
-	display := st.placeholder
-	if hasDate {
-		layout := st.format
-		if layout == "" {
-			layout = "2006-01-02"
-		}
-		display = date.Format(layout)
-	}
-
-	host.Children(func() {
-		dp.trigger = ui.ButtonBase(c).
-			Justify(ui.SpaceBetween).
-			AlignItems(ui.Center).
-			Gap(tok.Space.SM).
-			Radius(tok.Radius.Control).
-			FocusRing(true).
-			FocusRingColor(tok.FocusRing).
-			FocusRingOffset(1).
-			Transition(motion.ColorTransition())
-
-		dp.trigger.Children(func() {
-			dp.labelEl = ui.Text(c, display).SingleLine()
-			if hasDate {
-				dp.labelEl.Font("monospace")
+	hasDate := ui.NewMemo(func() bool {
+		return date != nil && !date.Get().IsZero()
+	})
+	display := ui.NewMemo(func() string {
+		if hasDate.Get() && date != nil {
+			layout := dp.format.Get()
+			if layout == "" {
+				layout = "2006-01-02"
 			}
+			return date.Get().Format(layout)
+		}
+		return dp.placeFn.Get()()
+	})
 
-			ui.Row(c).AlignItems(ui.Center).Gap(4).Shrink(0).Children(func() {
-				if st.clearable && hasDate && !dp.disabled {
-					clr := ui.ButtonBase(c).
-						Size(18, 18).
-						Center().
-						Radius(4).
-						Label("Clear date").
-						Cursor(ui.CursorPointer)
-					cFg := tok.TextSecondary
-					cBg := ui.Transparent
-					if clr.Pressed() {
-						cBg = tok.BgPressed
-						cFg = tok.TextPrimary
-					} else if clr.Hovered() {
-						cBg = tok.BgHover
-						cFg = tok.TextPrimary
-					}
-					clr.Background(cBg).Children(func() {
-						ui.Icon(c, IconClose()).Size(12, 12).TextColor(cFg)
-					})
-					if clr.Clicked() && date != nil {
-						*date = time.Time{}
-						st.open = false
-						dp.changed = true
-					}
+	dpMetrics := func(sz ControlSize) (h, fs, px float32) {
+		tok := theme.Current()
+		h = controlHeight(tok, sz)
+		fs = controlFontSize(tok, sz)
+		px = 10
+		switch sz {
+		case SizeSM:
+			px = 8
+		case SizeLG:
+			px = 12
+		}
+		return h, fs, px
+	}
+
+	dp.host = ui.Box().
+		Style(
+			s.NoShrink(true),
+			s.Dynamic(func() s.Attr {
+				if w := dp.width.Get(); w > 0 {
+					return s.Width(w)
 				}
-				dp.iconEl = ui.Icon(c, IconCalendar()).Size(14, 14).Shrink(0)
+				if dp.fillWidth.Get() {
+					return s.Width(s.Fill)
+				}
+				return s.MinWidth(152)
+			}),
+		).
+		Children(func() {
+			ui.ButtonBase().
+				Label(display).
+				Disabled(dp.disabled).
+				FocusRing(true).
+				FocusRingOffset(1).
+				Style(
+					s.Width(s.Fill),
+					s.Justify(s.SpaceBetween),
+					s.Align(s.Center),
+					s.BorderWidth(1),
+					s.Origin(0.5, 0.5),
+					ui.Animate(&ui.Transition{Animation: motion.Press, Pose: true, Colors: true}),
+					s.Dynamic(func() s.Attr {
+						tok := theme.Current()
+						h, _, px := dpMetrics(dp.size.Get())
+						dis := dp.disabled.Get()
+
+						bg := tok.BgSurface
+						border := tok.BorderSubtle
+						cur := s.CursorPointer
+						if dis {
+							bg = tok.BgMuted
+							cur = s.CursorDefault
+						} else if dp.open.Get() {
+							border = tok.Accent
+						}
+
+						attrs := s.Of(
+							s.Height(h),
+							s.PaddingX(px),
+							s.Gap(tok.Space.SM),
+							s.Radius(tok.Radius.Control),
+							s.Background(bg),
+							s.BorderColor(border),
+							s.Cursor(cur),
+							s.Scale(1),
+						)
+						if dis {
+							return attrs
+						}
+						hoverAttr := s.Hover(s.BorderColor(tok.BorderStrong))
+						if dp.open.Get() {
+							hoverAttr = s.Attr{}
+						}
+						return s.Of(attrs, hoverAttr, s.Pressed(s.Scale(0.985)))
+					}),
+				).
+				OnClick(func() {
+					if !dp.disabled.Peek() {
+						dp.open.Set(!dp.open.Peek())
+					}
+				}).
+				Children(func() {
+					ui.Text(display).Style(
+						s.SingleLine(true),
+						s.Dynamic(func() s.Attr {
+							tok := theme.Current()
+							_, fs, _ := dpMetrics(dp.size.Get())
+							fg := tok.TextPrimary
+							if !hasDate.Get() || dp.disabled.Get() {
+								fg = tok.TextDisabled
+							}
+							font := ""
+							if hasDate.Get() {
+								font = "monospace"
+							}
+							return s.Of(s.FontSize(fs), s.TextColor(fg), s.Font(font))
+						}),
+					)
+
+					ui.Row().Style(s.Align(s.Center), s.Gap(4), s.NoShrink(true)).Children(func() {
+						ui.Show(func() bool {
+							return dp.clearable.Get() && hasDate.Get() && !dp.disabled.Get()
+						}, func() {
+							ui.ButtonBase().
+								Group().
+								Label("Clear date").
+								Style(
+									s.Width(18),
+									s.Height(18),
+									s.Align(s.Center),
+									s.Justify(s.Center),
+									s.Radius(4),
+									s.Cursor(s.CursorPointer),
+									s.Dynamic(func() s.Attr {
+										tok := theme.Current()
+										return s.Of(
+											s.Background(s.Transparent),
+											s.Hover(s.Background(tok.BgHover)),
+											s.Pressed(s.Background(tok.BgPressed)),
+										)
+									}),
+								).
+								OnClick(func() {
+									if date != nil {
+										date.Set(time.Time{})
+										dp.open.Set(false)
+										if dp.onChange != nil {
+											dp.onChange()
+										}
+									}
+								}).
+								Children(func() {
+									ui.Icon(IconClose()).Style(
+										s.Width(12),
+										s.Height(12),
+										s.Dynamic(func() s.Attr {
+											tok := theme.Current()
+											return s.Of(
+												s.TextColor(tok.TextSecondary),
+												s.GroupHover(s.TextColor(tok.TextPrimary)),
+												s.GroupPressed(s.TextColor(tok.TextPrimary)),
+											)
+										}),
+									)
+								})
+						})
+
+						ui.Icon(IconCalendar()).Style(
+							s.Width(14),
+							s.Height(14),
+							s.NoShrink(true),
+							s.Dynamic(func() s.Attr {
+								tok := theme.Current()
+								fg := tok.TextSecondary
+								if dp.disabled.Get() {
+									fg = tok.TextDisabled
+								}
+								return s.TextColor(fg)
+							}),
+						)
+					})
+				})
+
+			Popover(dp.host, dp.open, func(p *PopoverScope) {
+				p.Padding(0).Width(280).Frosted()
+				cal := buildCalendar(
+					date,
+					dp.firstDay.Peek(),
+					dp.minDate.Peek(),
+					dp.maxDate.Peek(),
+					func() []CalendarMarker { return dp.markersFn.Get()() },
+					false,
+				)
+				cal.FirstWeekday(dp.firstDay.Get())
+				cal.OnChange(func() {
+					if dp.onChange != nil {
+						dp.onChange()
+					}
+					p.Close()
+				})
+				ui.Effect(func() { cal.FirstWeekday(dp.firstDay.Get()) })
+				ui.Effect(func() { cal.MinDate(dp.minDate.Get()) })
+				ui.Effect(func() { cal.MaxDate(dp.maxDate.Get()) })
 			})
 		})
 
-		if dp.trigger.Clicked() && !dp.disabled {
-			st.open = !st.open
-		}
-
-		Popover(c, host, &st.open, func(p *PopoverScope) {
-			p.Padding(0).Width(280).Frosted()
-			cal := buildCalendar(c, date, st.firstDay, st.hasMin, st.minDate, st.hasMax, st.maxDate, st.markers, false)
-			if cal.Changed() {
-				dp.changed = true
-				p.Close()
-			}
-		})
-	})
-
-	dp.sync(hasDate)
 	return dp
-}
-
-func (dp *DatePickerEl) sync(hasDate bool) {
-	tok := dp.tok
-	h := controlHeight(tok, dp.size)
-	fs := controlFontSize(tok, dp.size)
-
-	px := float32(10)
-	switch dp.size {
-	case SizeSM:
-		px = 8
-	case SizeLG:
-		px = 12
-	}
-
-	bg := tok.BgSurface
-	border := tok.BorderSubtle
-	fg := tok.TextPrimary
-	if !hasDate {
-		fg = tok.TextDisabled
-	}
-	iconFg := tok.TextSecondary
-
-	if dp.disabled {
-		bg = tok.BgMuted
-		fg = tok.TextDisabled
-		iconFg = tok.TextDisabled
-		dp.trigger.Cursor(ui.CursorDefault)
-	} else {
-		dp.trigger.Cursor(ui.CursorPointer)
-		if dp.state.open {
-			border = tok.Accent
-		} else if dp.trigger.Hovered() {
-			border = tok.BorderStrong
-		}
-	}
-
-	dp.trigger.Height(h).
-		PaddingX(px).
-		Radius(tok.Radius.Control).
-		Background(bg).
-		Border(1, border)
-
-	if dp.width > 0 {
-		dp.host.Width(dp.width)
-		dp.trigger.FillWidth()
-	} else if dp.fillWidth {
-		dp.host.FillWidth()
-		dp.trigger.FillWidth()
-	} else {
-		dp.host.MinWidth(152)
-		dp.trigger.FillWidth()
-	}
-
-	if dp.labelEl != (ui.Element{}) {
-		dp.labelEl.FontSize(fs).TextColor(fg)
-	}
-	if dp.iconEl != (ui.Element{}) {
-		dp.iconEl.TextColor(iconFg)
-	}
-
-	scale := dp.trigger.AnimateTo("press", motion.SubtlePressScale(dp.trigger.Pressed(), dp.disabled), motion.Press)
-	dp.trigger.TransformOrigin(0.5, 0.5).Transform(ui.Scaling(scale, scale))
-}
-
-func (dp *DatePickerEl) hasDate() bool {
-	return dp.date != nil && !dp.date.IsZero()
 }
 
 // Format sets the Go time layout used to format the selected date (default "2006-01-02").
 func (dp *DatePickerEl) Format(layout string) *DatePickerEl {
-	if dp.state != nil && layout != "" {
-		dp.state.format = layout
+	if layout != "" {
+		dp.format.Set(layout)
 	}
 	return dp
 }
 
-// Placeholder sets the text shown when *date is zero.
-func (dp *DatePickerEl) Placeholder(s string) *DatePickerEl {
-	if dp.state != nil {
-		dp.state.placeholder = s
-	}
+// Placeholder sets the text shown when date is zero.
+// Accepts string, func() string, or ui.Reader[string].
+func (dp *DatePickerEl) Placeholder(p any) *DatePickerEl {
+	dp.placeFn.Set(anyStringGetter(p))
 	return dp
 }
 
 // FirstWeekday sets the calendar's first column weekday (default time.Sunday).
 func (dp *DatePickerEl) FirstWeekday(d time.Weekday) *DatePickerEl {
-	if dp.state != nil {
-		dp.state.firstDay = d
-	}
+	dp.firstDay.Set(d)
 	return dp
 }
 
 // MinDate disables dates earlier than min.
 func (dp *DatePickerEl) MinDate(min time.Time) *DatePickerEl {
-	if dp.state != nil {
-		dp.state.hasMin = !min.IsZero()
-		dp.state.minDate = min
-	}
+	dp.minDate.Set(min)
 	return dp
 }
 
 // MaxDate disables dates later than max.
 func (dp *DatePickerEl) MaxDate(max time.Time) *DatePickerEl {
-	if dp.state != nil {
-		dp.state.hasMax = !max.IsZero()
-		dp.state.maxDate = max
-	}
+	dp.maxDate.Set(max)
 	return dp
 }
 
 // Markers forwards date dot markers to the popup Calendar.
-func (dp *DatePickerEl) Markers(m []CalendarMarker) *DatePickerEl {
-	if dp.state != nil {
-		cp := make([]CalendarMarker, len(m))
-		copy(cp, m)
-		dp.state.markers = cp
-	}
+// Accepts []CalendarMarker, func() []CalendarMarker, or ui.Reader[[]CalendarMarker].
+func (dp *DatePickerEl) Markers(m any) *DatePickerEl {
+	dp.markersFn.Set(anyMarkersGetter(m))
 	return dp
 }
 
 // Clearable shows a clear button inside the trigger when a date is selected.
 func (dp *DatePickerEl) Clearable(on bool) *DatePickerEl {
-	if dp.state != nil {
-		dp.state.clearable = on
-	}
+	dp.clearable.Set(on)
 	return dp
 }
 
 // Size sets the control height preset (28 / 32 / 38 DIPs).
-func (dp *DatePickerEl) Size(s ControlSize) *DatePickerEl {
-	dp.size = s
-	dp.sync(dp.hasDate())
+func (dp *DatePickerEl) Size(sz ControlSize) *DatePickerEl {
+	dp.size.Set(sz)
 	return dp
 }
 
 // Width fixes the trigger width in DIPs.
 func (dp *DatePickerEl) Width(w float32) *DatePickerEl {
-	dp.width = w
-	dp.sync(dp.hasDate())
+	dp.width.Set(w)
 	return dp
 }
 
 // FillWidth stretches the trigger to fill its parent's width.
 func (dp *DatePickerEl) FillWidth() *DatePickerEl {
-	dp.fillWidth = true
-	dp.sync(dp.hasDate())
+	dp.fillWidth.Set(true)
 	return dp
 }
 
 // Disabled disables opening the date picker.
-func (dp *DatePickerEl) Disabled(d bool) *DatePickerEl {
-	dp.disabled = d
-	dp.trigger.Disabled(d)
-	if d && dp.state != nil {
-		dp.state.open = false
-	}
-	dp.sync(dp.hasDate())
+// Accepts bool, func() bool, or ui.Reader[bool].
+func (dp *DatePickerEl) Disabled(d any) *DatePickerEl {
+	dp.disabledFn.Set(anyBoolGetter(d))
 	return dp
 }
 
-// Changed reports whether the date changed on the current frame.
-func (dp *DatePickerEl) Changed() bool {
-	return dp.changed
+// OnChange registers a callback invoked when a date is picked or cleared.
+func (dp *DatePickerEl) OnChange(fn func()) *DatePickerEl {
+	dp.onChange = fn
+	return dp
+}
+
+// Open reports whether the calendar popover is open.
+func (dp *DatePickerEl) Open() bool {
+	return dp.open.Get()
 }
 
 // Element returns the unscaled host ui.Element.
@@ -315,298 +345,355 @@ func (dp *DatePickerEl) Element() ui.Element {
 
 // --- TimePicker ---
 
-type timePickerStateKey struct{}
-
-type timePickerState struct {
-	open        bool
-	stepMinutes int
-}
-
 // TimePickerEl is a fluent-builder 24-hour HH:MM time selector popover.
 type TimePickerEl struct {
-	host      ui.Element
-	trigger   ui.Element
-	labelEl   ui.Element
-	iconEl    ui.Element
-	state     *timePickerState
-	value     *time.Time
-	tok       theme.Tokens
-	size      ControlSize
-	width     float32
-	fillWidth bool
-	disabled  bool
-	changed   bool
+	host        ui.Element
+	open        *ui.Signal[bool]
+	stepMinutes *ui.Signal[int]
+	size        *ui.Signal[ControlSize]
+	width       *ui.Signal[float32]
+	fillWidth   *ui.Signal[bool]
+	disabledFn  *ui.Signal[func() bool]
+	disabled    *ui.Memo[bool]
+	onChange    func()
 }
 
-// TimePicker creates a Warm & Quiet HH:MM time selector bound to *value.
-func TimePicker(c *ui.Context, value *time.Time) *TimePickerEl {
-	tok := theme.Current(c)
-	host := ui.Box(c).Shrink(0)
-
-	st := ui.Local(host, timePickerStateKey{}, func() timePickerState {
-		return timePickerState{stepMinutes: 5}
-	})
-	if st == nil {
-		st = &timePickerState{stepMinutes: 5}
-	}
-	if st.stepMinutes <= 0 || st.stepMinutes > 30 {
-		st.stepMinutes = 5
+// TimePicker creates a Warm & Quiet HH:MM time selector bound to value.
+func TimePicker(value *ui.Signal[time.Time]) *TimePickerEl {
+	c := ui.Current()
+	nowFn := func() time.Time {
+		if c != nil {
+			return c.Now()
+		}
+		return time.Now()
 	}
 
 	tp := &TimePickerEl{
-		host:  host,
-		state: st,
-		value: value,
-		tok:   tok,
-		size:  SizeMD,
+		open:        ui.NewSignal(false),
+		stepMinutes: ui.NewSignal(5).OwnedWrite(),
+		size:        ui.NewSignal(SizeMD).OwnedWrite(),
+		width:       ui.NewSignal(float32(0)).OwnedWrite(),
+		fillWidth:   ui.NewSignal(false).OwnedWrite(),
+		disabledFn:  ui.NewSignalFunc(func() bool { return false }, nil).OwnedWrite(),
 	}
+	tp.disabled = ui.NewMemo(func() bool { return tp.disabledFn.Get()() })
 
-	cur := time.Now()
-	if value != nil && !value.IsZero() {
-		cur = *value
-	}
-	curHour, curMin := cur.Hour(), cur.Minute()
-	display := fmt.Sprintf("%02d:%02d", curHour, curMin)
-
-	host.Children(func() {
-		tp.trigger = ui.ButtonBase(c).
-			Justify(ui.SpaceBetween).
-			AlignItems(ui.Center).
-			Gap(tok.Space.SM).
-			Radius(tok.Radius.Control).
-			FocusRing(true).
-			FocusRingColor(tok.FocusRing).
-			FocusRingOffset(1).
-			Transition(motion.ColorTransition())
-
-		tp.trigger.Children(func() {
-			tp.labelEl = ui.Text(c, display).SingleLine().Font("monospace")
-			tp.iconEl = ui.Icon(c, IconClock()).Size(14, 14).Shrink(0)
-		})
-
-		if tp.trigger.Clicked() && !tp.disabled {
-			st.open = !st.open
+	ui.Watch(tp.disabled.Get, func(dis, _ bool) {
+		if dis && tp.open.Peek() {
+			tp.open.Set(false)
 		}
-
-		Popover(c, host, &st.open, func(p *PopoverScope) {
-			p.Width(216).Padding(10).Frosted()
-
-			ui.Row(c).FillWidth().Justify(ui.SpaceBetween).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, fmt.Sprintf("%02d:%02d", curHour, curMin)).
-					SingleLine().
-					Font("monospace").
-					FontSize(tok.Type.Body).
-					FontWeight(600).
-					TextColor(tok.TextPrimary)
-
-				ui.Row(c).Gap(4).AlignItems(ui.Center).Children(func() {
-					if GhostButton(c, "Now").Size(SizeSM).Clicked() && value != nil {
-						now := time.Now()
-						applyPickedTime(value, now.Hour(), now.Minute())
-						tp.changed = true
-					}
-					if PrimaryButton(c, "Done").Size(SizeSM).Clicked() {
-						p.Close()
-					}
-				})
-			})
-
-			Divider(c)
-
-			ui.Row(c).FillWidth().Gap(8).Height(176).Children(func() {
-				// Hours column (00..23)
-				ui.Column(c).Grow(1).FillHeight().Gap(4).Children(func() {
-					ui.Text(c, "Hour").FontSize(11).FontWeight(600).TextColor(tok.TextSecondary).PaddingX(6)
-					Scroll(c).FillWidth().Grow(1).Children(func() {
-						ui.Column(c).FillWidth().Gap(2).Children(func() {
-							for h := 0; h < 24; h++ {
-								hr := h
-								selected := hr == curHour
-								item := timeSlotItem(c, tok, fmt.Sprintf("%02d", hr), selected)
-								if item.Clicked() && value != nil {
-									applyPickedTime(value, hr, curMin)
-									tp.changed = true
-								}
-							}
-						})
-					})
-				})
-
-				ui.Box(c).Width(1).FillHeight().Background(tok.BorderSubtle)
-
-				// Minutes column (stepped by st.stepMinutes)
-				ui.Column(c).Grow(1).FillHeight().Gap(4).Children(func() {
-					ui.Text(c, "Min").FontSize(11).FontWeight(600).TextColor(tok.TextSecondary).PaddingX(6)
-					Scroll(c).FillWidth().Grow(1).Children(func() {
-						ui.Column(c).FillWidth().Gap(2).Children(func() {
-							for m := 0; m < 60; m += st.stepMinutes {
-								minVal := m
-								selected := minVal == curMin
-								item := timeSlotItem(c, tok, fmt.Sprintf("%02d", minVal), selected)
-								if item.Clicked() && value != nil {
-									applyPickedTime(value, curHour, minVal)
-									tp.changed = true
-									p.Close()
-								}
-							}
-						})
-					})
-				})
-			})
-		})
 	})
 
-	tp.sync()
+	curHour := ui.NewMemo(func() int {
+		if value != nil && !value.Get().IsZero() {
+			return value.Get().Hour()
+		}
+		return nowFn().Hour()
+	})
+	curMin := ui.NewMemo(func() int {
+		if value != nil && !value.Get().IsZero() {
+			return value.Get().Minute()
+		}
+		return nowFn().Minute()
+	})
+	display := ui.NewMemo(func() string {
+		return fmt.Sprintf("%02d:%02d", curHour.Get(), curMin.Get())
+	})
+
+	tpMetrics := func(sz ControlSize) (h, fs, px float32) {
+		tok := theme.Current()
+		h = controlHeight(tok, sz)
+		fs = controlFontSize(tok, sz)
+		px = 10
+		switch sz {
+		case SizeSM:
+			px = 8
+		case SizeLG:
+			px = 12
+		}
+		return h, fs, px
+	}
+
+	pickHM := func(hour, minute int) {
+		if value == nil {
+			return
+		}
+		base := value.Peek()
+		if base.IsZero() {
+			base = nowFn()
+		}
+		value.Set(time.Date(base.Year(), base.Month(), base.Day(), hour, minute, 0, 0, base.Location()))
+		if tp.onChange != nil {
+			tp.onChange()
+		}
+	}
+
+	tp.host = ui.Box().
+		Style(
+			s.NoShrink(true),
+			s.Dynamic(func() s.Attr {
+				if w := tp.width.Get(); w > 0 {
+					return s.Width(w)
+				}
+				if tp.fillWidth.Get() {
+					return s.Width(s.Fill)
+				}
+				return s.MinWidth(112)
+			}),
+		).
+		Children(func() {
+			ui.ButtonBase().
+				Label(display).
+				Disabled(tp.disabled).
+				FocusRing(true).
+				FocusRingOffset(1).
+				Style(
+					s.Width(s.Fill),
+					s.Justify(s.SpaceBetween),
+					s.Align(s.Center),
+					s.BorderWidth(1),
+					s.Origin(0.5, 0.5),
+					ui.Animate(&ui.Transition{Animation: motion.Press, Pose: true, Colors: true}),
+					s.Dynamic(func() s.Attr {
+						tok := theme.Current()
+						h, _, px := tpMetrics(tp.size.Get())
+						dis := tp.disabled.Get()
+
+						bg := tok.BgSurface
+						border := tok.BorderSubtle
+						cur := s.CursorPointer
+						if dis {
+							bg = tok.BgMuted
+							cur = s.CursorDefault
+						} else if tp.open.Get() {
+							border = tok.Accent
+						}
+
+						attrs := s.Of(
+							s.Height(h),
+							s.PaddingX(px),
+							s.Gap(tok.Space.SM),
+							s.Radius(tok.Radius.Control),
+							s.Background(bg),
+							s.BorderColor(border),
+							s.Cursor(cur),
+							s.Scale(1),
+						)
+						if dis {
+							return attrs
+						}
+						hoverAttr := s.Hover(s.BorderColor(tok.BorderStrong))
+						if tp.open.Get() {
+							hoverAttr = s.Attr{}
+						}
+						return s.Of(attrs, hoverAttr, s.Pressed(s.Scale(0.985)))
+					}),
+				).
+				OnClick(func() {
+					if !tp.disabled.Peek() {
+						tp.open.Set(!tp.open.Peek())
+					}
+				}).
+				Children(func() {
+					ui.Text(display).Style(
+						s.SingleLine(true),
+						s.Font("monospace"),
+						s.Dynamic(func() s.Attr {
+							tok := theme.Current()
+							_, fs, _ := tpMetrics(tp.size.Get())
+							fg := tok.TextPrimary
+							if tp.disabled.Get() {
+								fg = tok.TextDisabled
+							}
+							return s.Of(s.FontSize(fs), s.TextColor(fg))
+						}),
+					)
+					ui.Icon(IconClock()).Style(
+						s.Width(14),
+						s.Height(14),
+						s.NoShrink(true),
+						s.Dynamic(func() s.Attr {
+							tok := theme.Current()
+							fg := tok.TextSecondary
+							if tp.disabled.Get() {
+								fg = tok.TextDisabled
+							}
+							return s.TextColor(fg)
+						}),
+					)
+				})
+
+			Popover(tp.host, tp.open, func(p *PopoverScope) {
+				p.Width(216).Padding(10).Frosted()
+
+				ui.Row().Style(s.Width(s.Fill), s.Justify(s.SpaceBetween), s.Align(s.Center)).Children(func() {
+					ui.Text(display).Style(
+						s.SingleLine(true),
+						s.Font("monospace"),
+						s.FontWeight(s.Semibold),
+						s.Dynamic(func() s.Attr {
+							tok := theme.Current()
+							return s.Of(s.FontSize(tok.Type.Body), s.TextColor(tok.TextPrimary))
+						}),
+					)
+
+					ui.Row().Style(s.Gap(4), s.Align(s.Center)).Children(func() {
+						GhostButton("Now").Size(SizeSM).OnClick(func() {
+							now := nowFn()
+							pickHM(now.Hour(), now.Minute())
+						})
+						PrimaryButton("Done").Size(SizeSM).OnClick(p.Close)
+					})
+				})
+
+				Divider()
+
+				ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Height(176)).Children(func() {
+					// Hours column (00..23)
+					ui.Column().Style(s.Grow(1), s.Height(s.Fill), s.Gap(4)).Children(func() {
+						ui.Text("Hour").Style(
+							s.FontSize(11),
+							s.FontWeight(s.Semibold),
+							s.PaddingX(6),
+							s.Dynamic(func() s.Attr { return s.TextColor(theme.Current().TextSecondary) }),
+						)
+						Scroll().Style(s.Width(s.Fill), s.Grow(1)).Children(func() {
+							ui.Column().Style(s.Width(s.Fill), s.Gap(2)).Children(func() {
+								for h := 0; h < 24; h++ {
+									hr := h
+									selected := ui.NewMemo(func() bool { return curHour.Get() == hr })
+									timeSlotItem(fmt.Sprintf("%02d", hr), selected, func() {
+										pickHM(hr, curMin.Peek())
+									})
+								}
+							})
+						})
+					})
+
+					ui.Box().Style(
+						s.Width(1),
+						s.Height(s.Fill),
+						s.Dynamic(func() s.Attr { return s.Background(theme.Current().BorderSubtle) }),
+					)
+
+					// Minutes column (stepped by tp.stepMinutes)
+					ui.Column().Style(s.Grow(1), s.Height(s.Fill), s.Gap(4)).Children(func() {
+						ui.Text("Min").Style(
+							s.FontSize(11),
+							s.FontWeight(s.Semibold),
+							s.PaddingX(6),
+							s.Dynamic(func() s.Attr { return s.TextColor(theme.Current().TextSecondary) }),
+						)
+						Scroll().Style(s.Width(s.Fill), s.Grow(1)).Children(func() {
+							ui.Column().Style(s.Width(s.Fill), s.Gap(2)).Children(func() {
+								ui.DynamicOn(func() int { return tp.stepMinutes.Get() }, func(step int) {
+									if step <= 0 || step > 30 {
+										step = 5
+									}
+									for m := 0; m < 60; m += step {
+										minVal := m
+										selected := ui.NewMemo(func() bool { return curMin.Get() == minVal })
+										timeSlotItem(fmt.Sprintf("%02d", minVal), selected, func() {
+											pickHM(curHour.Peek(), minVal)
+											p.Close()
+										})
+									}
+								})
+							})
+						})
+					})
+				})
+			})
+		})
+
 	return tp
 }
 
-func timeSlotItem(c *ui.Context, tok theme.Tokens, label string, selected bool) ui.Element {
-	btn := ui.ButtonBase(c).
-		FillWidth().
-		Height(26).
-		Center().
-		Radius(5).
-		Cursor(ui.CursorPointer).
-		Transition(motion.ColorTransition())
-
-	bg := ui.Transparent
-	fg := tok.TextPrimary
-	fw := 400
-	if selected {
-		bg = cachedMixOklab(tok.Accent, tok.BgElevated, 0.80)
-		fg = tok.Accent
-		fw = 600
-	} else if btn.Pressed() {
-		bg = tok.BgPressed
-	} else if btn.Hovered() {
-		bg = tok.BgHover
+func timeSlotItem(label string, selected ui.Reader[bool], onClick func()) ui.Element {
+	btn := ui.ButtonBase().
+		Label(label).
+		Style(
+			s.Width(s.Fill),
+			s.Height(26),
+			s.Align(s.Center),
+			s.Justify(s.Center),
+			s.Radius(5),
+			s.Cursor(s.CursorPointer),
+			motion.ColorTransition(),
+			s.Dynamic(func() s.Attr {
+				tok := theme.Current()
+				if selected.Get() {
+					return s.Background(cachedMixOklab(tok.Accent, tok.BgElevated, 0.80))
+				}
+				return s.Of(
+					s.Background(s.Transparent),
+					s.Hover(s.Background(tok.BgHover)),
+					s.Pressed(s.Background(tok.BgPressed)),
+				)
+			}),
+		)
+	if onClick != nil {
+		btn.OnClick(onClick)
 	}
-
-	btn.Background(bg).Children(func() {
-		ui.Text(c, label).
-			SingleLine().
-			Font("monospace").
-			FontSize(12).
-			FontWeight(fw).
-			TextColor(fg)
+	btn.Children(func() {
+		ui.Text(label).Style(
+			s.SingleLine(true),
+			s.Font("monospace"),
+			s.FontSize(12),
+			s.Dynamic(func() s.Attr {
+				tok := theme.Current()
+				if selected.Get() {
+					return s.Of(s.TextColor(tok.Accent), s.FontWeight(s.Semibold))
+				}
+				return s.Of(s.TextColor(tok.TextPrimary), s.FontWeight(s.Regular))
+			}),
+		)
 	})
 	return btn
 }
 
-func applyPickedTime(dst *time.Time, hour, minute int) {
-	if dst == nil {
-		return
-	}
-	base := *dst
-	if base.IsZero() {
-		base = time.Now()
-	}
-	*dst = time.Date(base.Year(), base.Month(), base.Day(), hour, minute, 0, 0, base.Location())
-}
-
-func (tp *TimePickerEl) sync() {
-	tok := tp.tok
-	h := controlHeight(tok, tp.size)
-	fs := controlFontSize(tok, tp.size)
-
-	px := float32(10)
-	switch tp.size {
-	case SizeSM:
-		px = 8
-	case SizeLG:
-		px = 12
-	}
-
-	bg := tok.BgSurface
-	border := tok.BorderSubtle
-	fg := tok.TextPrimary
-	iconFg := tok.TextSecondary
-
-	if tp.disabled {
-		bg = tok.BgMuted
-		fg = tok.TextDisabled
-		iconFg = tok.TextDisabled
-		tp.trigger.Cursor(ui.CursorDefault)
-	} else {
-		tp.trigger.Cursor(ui.CursorPointer)
-		if tp.state.open {
-			border = tok.Accent
-		} else if tp.trigger.Hovered() {
-			border = tok.BorderStrong
-		}
-	}
-
-	tp.trigger.Height(h).
-		PaddingX(px).
-		Radius(tok.Radius.Control).
-		Background(bg).
-		Border(1, border)
-
-	if tp.width > 0 {
-		tp.host.Width(tp.width)
-		tp.trigger.FillWidth()
-	} else if tp.fillWidth {
-		tp.host.FillWidth()
-		tp.trigger.FillWidth()
-	} else {
-		tp.host.MinWidth(112)
-		tp.trigger.FillWidth()
-	}
-
-	if tp.labelEl != (ui.Element{}) {
-		tp.labelEl.FontSize(fs).TextColor(fg)
-	}
-	if tp.iconEl != (ui.Element{}) {
-		tp.iconEl.TextColor(iconFg)
-	}
-
-	scale := tp.trigger.AnimateTo("press", motion.SubtlePressScale(tp.trigger.Pressed(), tp.disabled), motion.Press)
-	tp.trigger.TransformOrigin(0.5, 0.5).Transform(ui.Scaling(scale, scale))
-}
-
 // StepMinutes sets the minute step interval in the popup list (e.g. 1, 5, 10, 15, 30).
 func (tp *TimePickerEl) StepMinutes(step int) *TimePickerEl {
-	if tp.state != nil && step > 0 && step <= 30 {
-		tp.state.stepMinutes = step
+	if step > 0 && step <= 30 {
+		tp.stepMinutes.Set(step)
 	}
 	return tp
 }
 
 // Size sets the control height preset (28 / 32 / 38 DIPs).
-func (tp *TimePickerEl) Size(s ControlSize) *TimePickerEl {
-	tp.size = s
-	tp.sync()
+func (tp *TimePickerEl) Size(sz ControlSize) *TimePickerEl {
+	tp.size.Set(sz)
 	return tp
 }
 
 // Width fixes the trigger width in DIPs.
 func (tp *TimePickerEl) Width(w float32) *TimePickerEl {
-	tp.width = w
-	tp.sync()
+	tp.width.Set(w)
 	return tp
 }
 
 // FillWidth stretches the trigger to fill its parent's width.
 func (tp *TimePickerEl) FillWidth() *TimePickerEl {
-	tp.fillWidth = true
-	tp.sync()
+	tp.fillWidth.Set(true)
 	return tp
 }
 
 // Disabled disables opening the time picker.
-func (tp *TimePickerEl) Disabled(d bool) *TimePickerEl {
-	tp.disabled = d
-	tp.trigger.Disabled(d)
-	if d && tp.state != nil {
-		tp.state.open = false
-	}
-	tp.sync()
+// Accepts bool, func() bool, or ui.Reader[bool].
+func (tp *TimePickerEl) Disabled(d any) *TimePickerEl {
+	tp.disabledFn.Set(anyBoolGetter(d))
 	return tp
 }
 
-// Changed reports whether the time changed on the current frame.
-func (tp *TimePickerEl) Changed() bool {
-	return tp.changed
+// OnChange registers a callback invoked when the time changes.
+func (tp *TimePickerEl) OnChange(fn func()) *TimePickerEl {
+	tp.onChange = fn
+	return tp
+}
+
+// Open reports whether the time picker popover is open.
+func (tp *TimePickerEl) Open() bool {
+	return tp.open.Get()
 }
 
 // Element returns the unscaled host ui.Element.

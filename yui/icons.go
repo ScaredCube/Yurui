@@ -112,6 +112,6 @@ func IconSuccess() *ui.SVG { return iconSuccess() }
 func IconInfo() *ui.SVG { return iconInfo() }
 
 // Icon renders an SVG vector icon inheriting ancestor TextColor and FontSize.
-func Icon(c *ui.Context, s *ui.SVG) ui.Element {
-	return ui.Icon(c, s)
+func Icon[V IconValue](s V) ui.Element {
+	return ui.Icon(s)
 }

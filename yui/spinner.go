@@ -4,13 +4,14 @@ import (
 	"math"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/ScaredCube/Yurui/motion"
 	"github.com/ScaredCube/Yurui/theme"
 )
 
-func paintSpinnerArc(p *ui.Painter, r ui.Rect, startDeg, spanDeg, strokeW float32, color ui.Color) {
+func paintSpinnerArc(p *ui.Painter, r ui.Rect, startDeg, spanDeg, strokeW float32, color s.Color) {
 	if r.W <= 0 || r.H <= 0 {
 		return
 	}
@@ -24,7 +25,7 @@ func paintSpinnerArc(p *ui.Painter, r ui.Rect, startDeg, spanDeg, strokeW float3
 	if ring.W <= 0 || ring.H <= 0 {
 		return
 	}
-	p.Stroke(ring, color.Alpha(0.18), ring.H/2, strokeW)
+	p.Border(ring, color.Alpha(0.18), strokeW, ring.H/2)
 
 	cx := r.X + r.W/2
 	cy := r.Y + r.H/2
@@ -45,228 +46,248 @@ func paintSpinnerArc(p *ui.Painter, r ui.Rect, startDeg, spanDeg, strokeW float3
 	p.StrokePath(&arc, strokeW, color)
 }
 
+func spinnerMetrics(size ControlSize) (dim, stroke float32) {
+	switch size {
+	case SizeSM:
+		return 14, 1.8
+	case SizeLG:
+		return 24, 2.4
+	default:
+		return 18, 2.0
+	}
+}
+
 // SpinnerEl is a smooth GPU vector activity spinner.
 type SpinnerEl struct {
 	el       ui.Element
-	tok      theme.Tokens
-	size     ControlSize
-	color    ui.Color
-	hasColor bool
+	size     *ui.Signal[ControlSize]
+	color    *ui.Signal[s.Color]
+	hasColor *ui.Signal[bool]
 }
 
 // Spinner creates a rotating vector arc spinner.
-func Spinner(c *ui.Context) *SpinnerEl {
-	tok := theme.Current(c)
-	el := ui.Box(c).Shrink(0).Role(ui.RoleProgress)
-	s := &SpinnerEl{
-		el:   el,
-		tok:  tok,
-		size: SizeMD,
-	}
-	s.sync()
-	return s
-}
-
-func (s *SpinnerEl) sync() {
-	var dim, stroke float32
-	switch s.size {
-	case SizeSM:
-		dim, stroke = 14, 1.8
-	case SizeLG:
-		dim, stroke = 24, 2.4
-	default:
-		dim, stroke = 18, 2.0
+func Spinner() *SpinnerEl {
+	sp := &SpinnerEl{
+		size:     ui.NewSignal(SizeMD).OwnedWrite(),
+		color:    ui.NewSignal(s.Color{}).OwnedWrite(),
+		hasColor: ui.NewSignal(false).OwnedWrite(),
 	}
 
-	col := s.tok.Accent
-	if s.hasColor {
-		col = s.color
-	}
+	var start time.Time
+	sp.el = ui.Box().
+		Role(ui.RoleProgress).
+		Style(
+			s.NoShrink(true),
+			s.Dynamic(func() s.Attr {
+				dim, _ := spinnerMetrics(sp.size.Get())
+				return s.Of(s.Width(dim), s.Height(dim))
+			}),
+		).
+		Draw(func(p *ui.Painter, r ui.Rect) {
+			tok := theme.Peek()
+			_, stroke := spinnerMetrics(sp.size.Peek())
+			col := tok.Accent
+			if sp.hasColor.Peek() {
+				col = sp.color.Peek()
+			}
+			now := p.Now()
+			if start.IsZero() {
+				start = now
+			}
+			t := float32(now.Sub(start).Seconds() / 1.4)
+			t -= float32(int(t))
+			startDeg, spanDeg := motion.SpinnerArc(t)
+			paintSpinnerArc(p, r, startDeg, spanDeg, stroke, col)
+			p.AnimationFrame()
+		})
 
-	t := s.el.Loop("spin", 1400*time.Millisecond, ui.Linear)
-	startDeg, spanDeg := motion.SpinnerArc(t)
-	s.el.Size(dim, dim).Draw(func(p *ui.Painter, r ui.Rect) {
-		paintSpinnerArc(p, r, startDeg, spanDeg, stroke, col)
+	ui.Effect(func() {
+		theme.Current()
+		sp.size.Get()
+		sp.color.Get()
+		sp.hasColor.Get()
+		sp.el.Repaint()
 	})
+
+	return sp
 }
 
 // Size sets the spinner diameter preset.
-func (s *SpinnerEl) Size(sz ControlSize) *SpinnerEl {
-	s.size = sz
-	s.sync()
-	return s
+func (sp *SpinnerEl) Size(sz ControlSize) *SpinnerEl {
+	sp.size.Set(sz)
+	return sp
 }
 
 // Color overrides the spinner stroke color.
-func (s *SpinnerEl) Color(c ui.Color) *SpinnerEl {
-	s.color = c
-	s.hasColor = true
-	s.sync()
-	return s
+func (sp *SpinnerEl) Color(c s.Color) *SpinnerEl {
+	sp.color.Set(c)
+	sp.hasColor.Set(c.IsSet())
+	return sp
 }
 
 // Label sets the accessibility label for the spinner.
-func (s *SpinnerEl) Label(label string) *SpinnerEl {
-	s.el.Label(label)
-	return s
+func (sp *SpinnerEl) Label(label string) *SpinnerEl {
+	sp.el.Label(label)
+	return sp
 }
 
 // Element returns the underlying ui.Element.
-func (s *SpinnerEl) Element() ui.Element {
-	return s.el
-}
-
-type progressStateKey struct{}
-
-type progressState struct {
-	initialized bool
+func (sp *SpinnerEl) Element() ui.Element {
+	return sp.el
 }
 
 // ProgressEl is a horizontal determinate or indeterminate progress indicator.
 type ProgressEl struct {
-	el    ui.Element
-	state *progressState
-	value float64
-	tok   theme.Tokens
-	tone  Tone
-	size  ControlSize
+	el   ui.Element
+	tone *ui.Signal[Tone]
+	size *ui.Signal[ControlSize]
 }
 
 // Progress creates a progress bar. Pass value in [0, 1] for determinate progress
 // or a negative value (e.g. -1) for an indeterminate loading bar.
-func Progress(c *ui.Context, value float64) *ProgressEl {
-	tok := theme.Current(c)
-	el := ui.Box(c).
-		MinWidth(120).
-		Clip().
-		Role(ui.RoleProgress)
+func Progress[V ui.FloatValue](value V) *ProgressEl {
+	getVal := floatGetter(value)
+	pr := &ProgressEl{
+		tone: ui.NewSignal(ToneAccent).OwnedWrite(),
+		size: ui.NewSignal(SizeMD).OwnedWrite(),
+	}
 
-	st := ui.Local(el, progressStateKey{}, func() progressState {
-		return progressState{}
+	isIndet := ui.NewMemo(func() bool { return getVal() < 0 })
+	fracTarget := ui.NewMemo(func() float32 {
+		v := getVal()
+		if v <= 0 {
+			return 0
+		}
+		if v >= 1 {
+			return 1
+		}
+		return float32(v)
 	})
 
-	p := &ProgressEl{
-		el:    el,
-		state: st,
-		value: value,
-		tok:   tok,
-		tone:  ToneAccent,
-		size:  SizeMD,
-	}
-	p.sync()
-	return p
-}
+	fracAnim := ui.NewAnimated(fracTarget.Peek(), motion.SliderTrack)
+	ui.Watch(fracTarget.Get, func(v, _ float32) {
+		fracAnim.Animate(v, motion.SliderTrack)
+	})
 
-func (p *ProgressEl) sync() {
-	tok := p.tok
-	var h float32
-	switch p.size {
-	case SizeSM:
-		h = 4
-	case SizeLG:
-		h = 8
-	default:
-		h = 6
-	}
-
-	fillColor, _, _, _ := toneColors(tok, p.tone)
-	if p.tone == ToneNeutral {
-		fillColor = tok.TextSecondary
-	}
-
-	indeterminate := p.value < 0
-	var frac, indetT float32
-	if indeterminate {
-		indetT = p.el.Loop("indet", 1400*time.Millisecond, ui.Linear)
-	} else {
-		target := float32(p.value)
-		if target < 0 {
-			target = 0
-		} else if target > 1 {
-			target = 1
-		}
-		if p.state != nil && !p.state.initialized {
-			frac = p.el.Jump("val", target)
-			p.state.initialized = true
-		} else {
-			frac = p.el.AnimateTo("val", target, motion.SliderTrack)
+	progressHeight := func(sz ControlSize) float32 {
+		switch sz {
+		case SizeSM:
+			return 4
+		case SizeLG:
+			return 8
+		default:
+			return 6
 		}
 	}
 
-	p.el.Height(h).Radius(h / 2).Draw(func(painter *ui.Painter, r ui.Rect) {
-		painter.Fill(r, tok.BgMuted, r.H/2)
-		painter.Stroke(r, tok.BorderSubtle, r.H/2, 1)
+	var indetStart time.Time
+	pr.el = ui.Box().
+		Role(ui.RoleProgress).
+		Style(
+			s.MinWidth(120),
+			s.Overflow(s.Clip),
+			s.Dynamic(func() s.Attr {
+				h := progressHeight(pr.size.Get())
+				return s.Of(s.Height(h), s.Radius(h/2))
+			}),
+		).
+		Draw(func(painter *ui.Painter, r ui.Rect) {
+			tok := theme.Peek()
+			t := pr.tone.Peek()
+			fillColor, _, _, _ := toneColors(tok, t)
+			if t == ToneNeutral {
+				fillColor = tok.TextSecondary
+			}
 
-		if indeterminate {
-			leftFrac, rightFrac := motion.IndeterminateBar(indetT)
-			left := r.X + r.W*leftFrac
-			right := r.X + r.W*rightFrac
-			if left < r.X {
-				left = r.X
-			} else if left > r.X+r.W {
-				left = r.X + r.W
-			}
-			if right < left {
-				right = left
-			} else if right > r.X+r.W {
-				right = r.X + r.W
-			}
-			w := right - left
-			if w > 0.5 {
-				rad := r.H / 2
-				if w/2 < rad {
-					rad = w / 2
+			painter.Fill(r, tok.BgMuted, r.H/2)
+			painter.Border(r, tok.BorderSubtle, 1, r.H/2)
+
+			if isIndet.Peek() {
+				now := painter.Now()
+				if indetStart.IsZero() {
+					indetStart = now
 				}
-				painter.Fill(ui.Rect{
-					X: left,
-					Y: r.Y,
-					W: w,
-					H: r.H,
-				}, fillColor, rad)
+				indetT := float32(now.Sub(indetStart).Seconds() / 1.4)
+				indetT -= float32(int(indetT))
+				leftFrac, rightFrac := motion.IndeterminateBar(indetT)
+				left := r.X + r.W*leftFrac
+				right := r.X + r.W*rightFrac
+				if left < r.X {
+					left = r.X
+				} else if left > r.X+r.W {
+					left = r.X + r.W
+				}
+				if right < left {
+					right = left
+				} else if right > r.X+r.W {
+					right = r.X + r.W
+				}
+				w := right - left
+				if w > 0.5 {
+					rad := r.H / 2
+					if w/2 < rad {
+						rad = w / 2
+					}
+					painter.Fill(ui.Rect{
+						X: left,
+						Y: r.Y,
+						W: w,
+						H: r.H,
+					}, fillColor, rad)
+				}
+				painter.AnimationFrame()
+				return
 			}
-			return
-		}
 
-		f := frac
-		if f < 0 {
-			f = 0
-		} else if f > 1 {
-			f = 1
-		}
-		if f > 0 {
-			painter.Fill(ui.Rect{
-				X: r.X,
-				Y: r.Y,
-				W: r.W * f,
-				H: r.H,
-			}, fillColor, r.H/2)
-		}
+			f := fracAnim.Peek()
+			if f < 0 {
+				f = 0
+			} else if f > 1 {
+				f = 1
+			}
+			if f > 0 {
+				painter.Fill(ui.Rect{
+					X: r.X,
+					Y: r.Y,
+					W: r.W * f,
+					H: r.H,
+				}, fillColor, r.H/2)
+			}
+		})
+
+	ui.Effect(func() {
+		theme.Current()
+		pr.tone.Get()
+		pr.size.Get()
+		isIndet.Get()
+		fracAnim.Get()
+		pr.el.Repaint()
 	})
+
+	return pr
 }
 
 // Tone sets the fill color tone of the progress bar.
 func (p *ProgressEl) Tone(t Tone) *ProgressEl {
-	p.tone = t
-	p.sync()
+	p.tone.Set(t)
 	return p
 }
 
 // Size sets the bar height preset.
-func (p *ProgressEl) Size(s ControlSize) *ProgressEl {
-	p.size = s
-	p.sync()
+func (p *ProgressEl) Size(sz ControlSize) *ProgressEl {
+	p.size.Set(sz)
 	return p
 }
 
 // Width fixes the progress bar width in DIPs.
 func (p *ProgressEl) Width(w float32) *ProgressEl {
-	p.el.Width(w)
+	p.el.Style(s.Width(w))
 	return p
 }
 
 // FillWidth stretches the progress bar to fill its parent's width.
 func (p *ProgressEl) FillWidth() *ProgressEl {
-	p.el.FillWidth()
+	p.el.Style(s.Width(s.Fill))
 	return p
 }
 

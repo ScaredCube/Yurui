@@ -1,6 +1,7 @@
 package yui
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/ScaredCube/Yurui/theme"
@@ -12,24 +13,31 @@ type KbdEl struct {
 }
 
 // Kbd creates a compact keycap hint (e.g. "Ctrl+Enter").
-func Kbd(c *ui.Context, keys string) *KbdEl {
-	tok := theme.Current(c)
-	el := ui.Row(c).
-		Shrink(0).
-		Center().
-		Height(20).
-		Padding(0, 6).
-		Radius(4).
-		Background(tok.BgMuted).
-		BorderWidth(1, 1, 2, 1).
-		BorderColor(tok.BorderSubtle).
+func Kbd[V ui.StringValue](keys V) *KbdEl {
+	el := ui.Row().
+		Style(
+			s.NoShrink(true),
+			s.Align(s.Center),
+			s.Justify(s.Center),
+			s.Height(20),
+			s.Padding(0, 6),
+			s.Radius(4),
+			s.BorderWidth(1, 1, 2, 1),
+			s.Dynamic(func() s.Attr {
+				tok := theme.Current()
+				return s.Of(s.Background(tok.BgMuted), s.BorderColor(tok.BorderSubtle))
+			}),
+		).
 		Children(func() {
-			ui.Text(c, keys).
-				SingleLine().
-				Font("monospace").
-				FontSize(11).
-				FontWeight(500).
-				TextColor(tok.TextSecondary)
+			ui.Text(keys).Style(
+				s.SingleLine(true),
+				s.Font("monospace"),
+				s.FontSize(11),
+				s.FontWeight(500),
+				s.Dynamic(func() s.Attr {
+					return s.TextColor(theme.Current().TextSecondary)
+				}),
+			)
 		})
 	return &KbdEl{el: el}
 }

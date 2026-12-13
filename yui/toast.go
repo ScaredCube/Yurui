@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/plugins/glass"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/ScaredCube/Yurui/motion"
@@ -25,8 +26,8 @@ func toneTypeName(t Tone) string {
 	}
 }
 
-func parseToneType(s string) Tone {
-	switch s {
+func parseToneType(kind string) Tone {
+	switch kind {
 	case "accent":
 		return ToneAccent
 	case "success":
@@ -41,7 +42,11 @@ func parseToneType(s string) Tone {
 }
 
 // ShowToast queues a transient notification in ToastViewport and returns its ID.
-func ShowToast(c *ui.Context, title, description string, tone Tone) string {
+func ShowToast(title, description string, tone Tone) string {
+	c := ui.Current()
+	if c == nil {
+		return ""
+	}
 	return c.AddToast(ui.Toast{
 		Title:       title,
 		Description: description,
@@ -50,7 +55,11 @@ func ShowToast(c *ui.Context, title, description string, tone Tone) string {
 }
 
 // ShowToastAction queues a longer-lived notification with an interactive action button.
-func ShowToastAction(c *ui.Context, title, description string, tone Tone, actionLabel string, onAction func()) string {
+func ShowToastAction(title, description string, tone Tone, actionLabel string, onAction func()) string {
+	c := ui.Current()
+	if c == nil {
+		return ""
+	}
 	return c.AddToast(ui.Toast{
 		Title:       title,
 		Description: description,
@@ -63,105 +72,148 @@ func ShowToastAction(c *ui.Context, title, description string, tone Tone, action
 
 // ToastViewport renders active notifications in the bottom-right corner with a
 // translucent frosted-glass backdrop, whisper-thin border, and spring stack transitions.
-func ToastViewport(c *ui.Context) ui.Element {
-	tok := theme.Current(c)
-	return ui.ToastViewportBase(c, func(viewport ui.Element, toasts []ui.Toast) {
-		viewport.Padding(20).AlignItems(ui.End).Gap(8)
+func ToastViewport() {
+	ui.ToastViewportBase(func(viewport ui.Element) {
+		viewport.Style(
+			s.Position(s.Absolute),
+			s.Right(20),
+			s.Bottom(20),
+			s.Align(s.End),
+			s.Gap(8),
+		)
+	}, func(t ui.ToastParts) {
+		tone := parseToneType(t.Type)
 
-		for _, t := range toasts {
-			parts := ui.ToastBase(c, t)
-			tone := parseToneType(t.Type)
-			accent, _, _, _ := toneColors(tok, tone)
-
-			tint := tok.BgSurface.Alpha(0.80)
-			rim := tok.BorderSubtle
-			if tok.IsDark {
-				tint = tok.BgElevated.Alpha(0.74)
-				rim = ui.RGBA(255, 255, 255, 0.10)
-			}
-
-			parts.Root.Row().
-				Width(340).
-				Padding(12, 14).
-				Gap(10).
-				AlignItems(ui.Center).
-				Material(glass.Blur{Radius: 14}).
-				Border(1, rim).
-				Radius(tok.Radius.Container).
-				Shadow(0, 8, 24, 0, tok.ShadowSubtle).
-				Transition(motion.ToastTransition()).
-				Draw(func(p *ui.Painter, r ui.Rect) {
-					p.Fill(r, tint, tok.Radius.Container)
-				})
-
-			parts.Root.Children(func() {
-				ui.Box(c).
-					Width(3).
-					AlignSelf(ui.Stretch).
-					MinHeight(24).
-					Radius(1.5).
-					Background(accent).
-					Shrink(0)
-
-				ui.Column(c).Grow(1).Gap(2).Children(func() {
-					if t.Title != "" {
-						ui.Text(c, t.Title).
-							FontSize(tok.Type.Body).
-							FontWeight(600).
-							TextColor(tok.TextPrimary)
+		t.Root.
+			Material(glass.Blur{Radius: 14}).
+			Style(
+				s.Direction(s.Horizontal),
+				s.Width(340),
+				s.Padding(12, 14),
+				s.Gap(10),
+				s.Align(s.Center),
+				s.Background(s.Transparent),
+				s.BorderWidth(1),
+				motion.ToastTransition(),
+				s.Dynamic(func() s.Attr {
+					tok := theme.Current()
+					rim := tok.BorderSubtle
+					if tok.IsDark {
+						rim = s.RGBA(255, 255, 255, 0.10)
 					}
-					if t.Description != "" {
-						ui.Text(c, t.Description).
-							FontSize(tok.Type.Caption).
-							TextColor(tok.TextSecondary)
-					}
-				})
-
-				if t.Action != "" {
-					act := parts.ActionButton()
-					bg := tok.BgMuted.Alpha(0.75)
-					border := rim
-					if act.Pressed() {
-						bg = tok.BgPressed
-					} else if act.Hovered() {
-						bg = tok.BgHover
-					}
-					act.Height(26).
-						PaddingX(10).
-						Radius(tok.Radius.Control).
-						Background(bg).
-						Border(1, border).
-						Cursor(ui.CursorPointer).
-						Children(func() {
-							ui.Text(c, t.Action).
-								SingleLine().
-								FontSize(tok.Type.Caption).
-								FontWeight(500).
-								TextColor(tok.TextPrimary)
-						})
+					return s.Of(
+						s.BorderColor(rim),
+						s.Radius(tok.Radius.Container),
+						s.Shadow(s.BoxShadow{Y: 8, Blur: 24, Color: tok.ShadowSubtle}),
+					)
+				}),
+			).
+			Draw(func(p *ui.Painter, r ui.Rect) {
+				tok := theme.Peek()
+				tint := tok.BgSurface.Alpha(0.80)
+				if tok.IsDark {
+					tint = tok.BgElevated.Alpha(0.74)
 				}
-
-				cls := parts.CloseButton().Label("Close")
-				clsBg := ui.Transparent
-				clsFg := tok.TextSecondary
-				if cls.Pressed() {
-					clsBg = tok.BgPressed.Alpha(0.7)
-					clsFg = tok.TextPrimary
-				} else if cls.Hovered() {
-					clsBg = tok.BgHover.Alpha(0.7)
-					clsFg = tok.TextPrimary
-				}
-				cls.Size(24, 24).
-					Center().
-					Radius(tok.Radius.Control).
-					Background(clsBg).
-					Cursor(ui.CursorPointer).
-					Children(func() {
-						ui.Icon(c, IconClose()).
-							Size(14, 14).
-							TextColor(clsFg)
-					})
+				p.Fill(r, tint, tok.Radius.Container)
 			})
+
+		ui.Effect(func() {
+			theme.Current()
+			t.Root.Repaint()
+		})
+
+		ui.Box().Style(
+			s.Width(3),
+			s.AlignSelf(s.Stretch),
+			s.MinHeight(24),
+			s.Radius(1.5),
+			s.NoShrink(true),
+			s.Dynamic(func() s.Attr {
+				accent, _, _, _ := toneColors(theme.Current(), tone)
+				return s.Background(accent)
+			}),
+		)
+
+		ui.Column().Style(s.Grow(1), s.Gap(2)).Children(func() {
+			if t.Title != "" {
+				ui.Text(t.Title).Style(
+					s.FontWeight(600),
+					s.Dynamic(func() s.Attr {
+						tok := theme.Current()
+						return s.Of(s.FontSize(tok.Type.Body), s.TextColor(tok.TextPrimary))
+					}),
+				)
+			}
+			if t.Description != "" {
+				ui.Text(t.Description).Style(
+					s.Dynamic(func() s.Attr {
+						tok := theme.Current()
+						return s.Of(s.FontSize(tok.Type.Caption), s.TextColor(tok.TextSecondary))
+					}),
+				)
+			}
+		})
+
+		if t.Action != "" {
+			// Do NOT overwrite OnFocus on ActionButton; ToastParts uses OnFocus to pause dismiss timers.
+			t.ActionButton().
+				Style(
+					s.Height(26),
+					s.PaddingX(10),
+					s.BorderWidth(1),
+					s.Cursor(s.CursorPointer),
+					s.Dynamic(func() s.Attr {
+						tok := theme.Current()
+						rim := tok.BorderSubtle
+						if tok.IsDark {
+							rim = s.RGBA(255, 255, 255, 0.10)
+						}
+						return s.Of(
+							s.Radius(tok.Radius.Control),
+							s.Background(tok.BgMuted.Alpha(0.75)),
+							s.BorderColor(rim),
+							s.Hover(s.Background(tok.BgHover)),
+							s.Pressed(s.Background(tok.BgPressed)),
+						)
+					}),
+				).
+				Children(func() {
+					ui.Text(t.Action).Style(
+						s.SingleLine(true),
+						s.FontWeight(500),
+						s.Dynamic(func() s.Attr {
+							tok := theme.Current()
+							return s.Of(s.FontSize(tok.Type.Caption), s.TextColor(tok.TextPrimary))
+						}),
+					)
+				})
 		}
+
+		// Do NOT overwrite OnFocus on CloseButton; ToastParts uses OnFocus to pause dismiss timers.
+		t.CloseButton().
+			Label("Close").
+			Style(
+				s.Width(24),
+				s.Height(24),
+				s.Align(s.Center),
+				s.Justify(s.Center),
+				s.Cursor(s.CursorPointer),
+				s.Dynamic(func() s.Attr {
+					tok := theme.Current()
+					return s.Of(
+						s.Radius(tok.Radius.Control),
+						s.Background(s.Transparent),
+						s.Hover(s.Background(tok.BgHover.Alpha(0.7))),
+						s.Pressed(s.Background(tok.BgPressed.Alpha(0.7))),
+					)
+				}),
+			).
+			Children(func() {
+				ui.Icon(IconClose()).Style(
+					s.Width(14),
+					s.Height(14),
+					s.Dynamic(func() s.Attr { return s.TextColor(theme.Current().TextSecondary) }),
+				)
+			})
 	})
 }

@@ -2,6 +2,7 @@ package yui
 
 import (
 	"github.com/egoist/mygo/plugins/glass"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/ScaredCube/Yurui/motion"
@@ -10,73 +11,97 @@ import (
 
 // PopoverScope lets callers configure and close an open Popover panel.
 type PopoverScope struct {
-	c     *ui.Context
-	panel ui.Element
-	tok   theme.Tokens
-	open  *bool
+	panel   ui.Element
+	open    *ui.Signal[bool]
+	frosted *ui.Signal[bool]
 }
 
-// Popover renders a floating panel anchored to anchor while *open is true.
+// Popover renders a floating panel anchored to anchor while open is true.
 // Clicking outside or pressing Escape closes the popover automatically.
-func Popover(c *ui.Context, anchor ui.Element, open *bool, fn func(p *PopoverScope)) ui.Element {
-	tok := theme.Current(c)
-	return ui.PopoverBase(c, anchor, open, func(panel ui.Element) {
-		panel.MinWidth(220).
-			Padding(14).
-			Gap(10).
-			Radius(tok.Radius.Container).
-			Background(tok.BgElevated).
-			Border(1, tok.BorderSubtle).
-			MarginTop(6).
-			Shadow(0, 8, 24, 0, tok.ShadowOverlay).
-			Transition(motion.OverlayTransition())
+func Popover(anchor ui.Element, open *ui.Signal[bool], fn func(p *PopoverScope), place ...ui.Placement) {
+	ui.PopoverBase(anchor, open, func(panel ui.Element) {
+		frosted := ui.NewSignal(false).OwnedWrite()
+
+		panel.Style(
+			s.MinWidth(220),
+			s.Padding(14),
+			s.Gap(10),
+			s.MarginTop(6),
+			s.BorderWidth(1),
+			motion.OverlayTransition(),
+			s.Dynamic(func() s.Attr {
+				tok := theme.Current()
+				if frosted.Get() {
+					rim := tok.BorderSubtle
+					if tok.IsDark {
+						rim = s.RGBA(255, 255, 255, 0.10)
+					}
+					return s.Of(
+						s.Radius(tok.Radius.Container),
+						s.Background(s.Transparent),
+						s.BorderColor(rim),
+						s.Shadow(s.BoxShadow{Y: 8, Blur: 24, Color: tok.ShadowSubtle}),
+					)
+				}
+				return s.Of(
+					s.Radius(tok.Radius.Container),
+					s.Background(tok.BgElevated),
+					s.BorderColor(tok.BorderSubtle),
+					s.Shadow(s.BoxShadow{Y: 8, Blur: 24, Color: tok.ShadowOverlay}),
+				)
+			}),
+		)
 
 		if fn != nil {
 			fn(&PopoverScope{
-				c:     c,
-				panel: panel,
-				tok:   tok,
-				open:  open,
+				panel:   panel,
+				open:    open,
+				frosted: frosted,
 			})
 		}
-	})
+	}, place...)
 }
 
 // Width fixes the popover panel width in DIPs.
 func (p *PopoverScope) Width(w float32) *PopoverScope {
-	p.panel.Width(w)
+	p.panel.Style(s.Width(w))
 	return p
 }
 
 // Padding overrides the popover inner padding.
 func (p *PopoverScope) Padding(v ...float32) *PopoverScope {
-	p.panel.Padding(v...)
+	if len(v) > 0 {
+		p.panel.Style(s.Padding(v[0], v[1:]...))
+	}
 	return p
 }
 
 // Frosted switches the popover surface to translucent frosted glass.
 func (p *PopoverScope) Frosted() *PopoverScope {
-	tok := p.tok
-	tint := tok.BgSurface.Alpha(0.82)
-	rim := tok.BorderSubtle
-	if tok.IsDark {
-		tint = tok.BgElevated.Alpha(0.76)
-		rim = ui.RGBA(255, 255, 255, 0.10)
-	}
-	p.panel.Background(ui.Transparent).
-		Material(glass.Blur{Radius: 14}).
-		Border(1, rim).
-		Shadow(0, 8, 24, 0, tok.ShadowSubtle).
-		Draw(func(painter *ui.Painter, r ui.Rect) {
-			painter.Fill(r, tint, tok.Radius.Container)
+	if !p.frosted.Peek() {
+		p.frosted.Set(true)
+		p.panel.
+			Material(glass.Blur{Radius: 14}).
+			Draw(func(painter *ui.Painter, r ui.Rect) {
+				tok := theme.Peek()
+				tint := tok.BgSurface.Alpha(0.82)
+				if tok.IsDark {
+					tint = tok.BgElevated.Alpha(0.76)
+				}
+				painter.Fill(r, tint, tok.Radius.Container)
+			})
+		ui.Effect(func() {
+			theme.Current()
+			p.panel.Repaint()
 		})
+	}
 	return p
 }
 
-// Close closes the popover by setting *open = false.
+// Close closes the popover by setting open to false.
 func (p *PopoverScope) Close() {
 	if p.open != nil {
-		*p.open = false
+		p.open.Set(false)
 	}
 }
 

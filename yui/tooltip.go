@@ -1,6 +1,7 @@
 package yui
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/ScaredCube/Yurui/motion"
@@ -8,32 +9,44 @@ import (
 )
 
 // Tooltip attaches an accessible hover/focus tooltip to anchor.
-func Tooltip(c *ui.Context, anchor ui.Element, text string) ui.Element {
-	if anchor == (ui.Element{}) || text == "" {
-		return ui.Element{}
+func Tooltip[V ui.StringValue](anchor ui.Element, text V) {
+	if !anchor.Valid() {
+		return
 	}
-	tok := theme.Current(c)
-	return ui.TooltipBase(c, anchor, func(tip ui.Element) {
-		bg := tok.BgElevated
-		fg := tok.TextPrimary
-		border := tok.BorderStrong
-		if tok.IsDark {
-			border = ui.RGBA(255, 255, 255, 0.12)
+	if str, ok := any(text).(string); ok && str == "" {
+		return
+	}
+	getText := stringGetter(text)
+	ui.TooltipBase(anchor, text, func(tip ui.Element) {
+		if getText() == "" {
+			return
 		}
-
-		tip.Padding(5, 9).
-			Radius(tok.Radius.Control).
-			Background(bg).
-			Border(1, border).
-			MarginBottom(6).
-			Shadow(0, 4, 12, 0, tok.ShadowOverlay).
-			Transition(motion.TooltipTransition()).
-			Children(func() {
-				ui.Text(c, text).
-					SingleLine().
-					FontSize(tok.Type.Caption).
-					FontWeight(500).
-					TextColor(fg)
-			})
+		tip.Style(
+			s.Padding(5, 9),
+			s.MarginBottom(6),
+			motion.TooltipTransition(),
+			s.Dynamic(func() s.Attr {
+				tok := theme.Current()
+				border := tok.BorderStrong
+				if tok.IsDark {
+					border = s.RGBA(255, 255, 255, 0.12)
+				}
+				return s.Of(
+					s.Radius(tok.Radius.Control),
+					s.Background(tok.BgElevated),
+					s.BorderWidth(1),
+					s.BorderColor(border),
+					s.Shadow(s.BoxShadow{Y: 4, Blur: 12, Color: tok.ShadowOverlay}),
+				)
+			}),
+		)
+		ui.Text(text).Style(
+			s.SingleLine(true),
+			s.FontWeight(500),
+			s.Dynamic(func() s.Attr {
+				tok := theme.Current()
+				return s.Of(s.FontSize(tok.Type.Caption), s.TextColor(tok.TextPrimary))
+			}),
+		)
 	})
 }

@@ -2,6 +2,7 @@ package yui
 
 import (
 	"github.com/egoist/mygo/plugins/glass"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/ScaredCube/Yurui/motion"
@@ -10,32 +11,51 @@ import (
 
 // MenuScope builds and styles items inside a ContextMenu popup panel.
 type MenuScope struct {
-	c     *ui.Context
-	parts ui.MenuParts
-	panel ui.Element
-	tok   theme.Tokens
+	parts   *ui.MenuParts
+	panel   ui.Element
+	frosted *ui.Signal[bool]
 }
 
-// ContextMenu attaches a right-click / Shift+F10 context menu to target while *open is true.
-func ContextMenu(c *ui.Context, target ui.Element, open *bool, fn func(m *MenuScope)) ui.Element {
-	tok := theme.Current(c)
-	parts := ui.ContextMenuBase(c, target, open)
-	return parts.Popup(func(panel ui.Element) {
-		panel.MinWidth(168).
-			Padding(4).
-			Gap(2).
-			Radius(tok.Radius.Container).
-			Background(tok.BgElevated).
-			Border(1, tok.BorderSubtle).
-			Shadow(0, 8, 24, 0, tok.ShadowOverlay).
-			Transition(motion.OverlayTransition())
+// ContextMenu attaches a right-click / Shift+F10 context menu to target while open is true.
+func ContextMenu(target ui.Element, open *ui.Signal[bool], fn func(m *MenuScope)) {
+	parts := ui.ContextMenuBase(target, open)
+	parts.Popup(func(panel ui.Element) {
+		frosted := ui.NewSignal(false).OwnedWrite()
+
+		panel.Style(
+			s.MinWidth(168),
+			s.Padding(4),
+			s.Gap(2),
+			s.BorderWidth(1),
+			motion.OverlayTransition(),
+			s.Dynamic(func() s.Attr {
+				tok := theme.Current()
+				if frosted.Get() {
+					rim := tok.BorderSubtle
+					if tok.IsDark {
+						rim = s.RGBA(255, 255, 255, 0.10)
+					}
+					return s.Of(
+						s.Radius(tok.Radius.Container),
+						s.Background(s.Transparent),
+						s.BorderColor(rim),
+						s.Shadow(s.BoxShadow{Y: 8, Blur: 24, Color: tok.ShadowSubtle}),
+					)
+				}
+				return s.Of(
+					s.Radius(tok.Radius.Container),
+					s.Background(tok.BgElevated),
+					s.BorderColor(tok.BorderSubtle),
+					s.Shadow(s.BoxShadow{Y: 8, Blur: 24, Color: tok.ShadowOverlay}),
+				)
+			}),
+		)
 
 		if fn != nil {
 			fn(&MenuScope{
-				c:     c,
-				parts: parts,
-				panel: panel,
-				tok:   tok,
+				parts:   parts,
+				panel:   panel,
+				frosted: frosted,
 			})
 		}
 	})
@@ -58,45 +78,64 @@ func (m *MenuScope) ItemShortcut(label, shortcut string, onClick func()) ui.Elem
 
 // ItemIconShortcut adds a menu item with a leading SVG icon and optional shortcut hint.
 func (m *MenuScope) ItemIconShortcut(icon *ui.SVG, label, shortcut string, onClick func()) ui.Element {
-	tok := m.tok
-	c := m.c
 	item := m.parts.Item()
-	item.Height(28).
-		PaddingX(8).
-		Radius(tok.Radius.Control).
-		Justify(ui.SpaceBetween).
-		AlignItems(ui.Center).
-		Gap(16).
-		Cursor(ui.CursorPointer)
+	item.Style(
+		s.Height(28),
+		s.PaddingX(8),
+		s.Justify(s.SpaceBetween),
+		s.Align(s.Center),
+		s.Gap(16),
+		s.Cursor(s.CursorPointer),
+		s.Dynamic(func() s.Attr {
+			tok := theme.Current()
+			return s.Of(
+				s.Radius(tok.Radius.Control),
+				s.Focused(s.Background(tok.BgHover)),
+			)
+		}),
+	)
 
-	iconFg := tok.TextSecondary
-	if item.Highlighted() {
-		item.Background(tok.BgHover)
-		iconFg = tok.TextPrimary
+	if onClick != nil {
+		item.OnClick(onClick)
 	}
 
 	item.Children(func() {
-		ui.Row(c).AlignItems(ui.Center).Gap(8).Children(func() {
+		ui.Row().Style(s.Align(s.Center), s.Gap(8)).Children(func() {
 			if icon != nil {
-				ui.Icon(c, icon).Size(14, 14).Shrink(0).TextColor(iconFg)
+				ui.Icon(icon).Style(
+					s.Width(14),
+					s.Height(14),
+					s.NoShrink(true),
+					s.Dynamic(func() s.Attr {
+						tok := theme.Current()
+						fg := tok.TextSecondary
+						if item.Focused() {
+							fg = tok.TextPrimary
+						}
+						return s.TextColor(fg)
+					}),
+				)
 			}
-			ui.Text(c, label).
-				SingleLine().
-				FontSize(tok.Type.Body).
-				TextColor(tok.TextPrimary)
+			ui.Text(label).Style(
+				s.SingleLine(true),
+				s.Dynamic(func() s.Attr {
+					tok := theme.Current()
+					return s.Of(s.FontSize(tok.Type.Body), s.TextColor(tok.TextPrimary))
+				}),
+			)
 		})
 		if shortcut != "" {
-			ui.Text(c, shortcut).
-				SingleLine().
-				Font("monospace").
-				FontSize(tok.Type.Caption).
-				TextColor(tok.TextSecondary)
+			ui.Text(shortcut).Style(
+				s.SingleLine(true),
+				s.Font("monospace"),
+				s.Dynamic(func() s.Attr {
+					tok := theme.Current()
+					return s.Of(s.FontSize(tok.Type.Caption), s.TextColor(tok.TextSecondary))
+				}),
+			)
 		}
 	})
 
-	if item.Clicked() && onClick != nil {
-		onClick()
-	}
 	return item
 }
 
@@ -107,36 +146,47 @@ func (m *MenuScope) DangerItem(label string, onClick func()) ui.Element {
 
 // DangerItemIcon adds a destructive menu action with a leading SVG icon.
 func (m *MenuScope) DangerItemIcon(icon *ui.SVG, label string, onClick func()) ui.Element {
-	tok := m.tok
-	c := m.c
 	item := m.parts.Item()
-	item.Height(28).
-		PaddingX(8).
-		Radius(tok.Radius.Control).
-		Justify(ui.SpaceBetween).
-		AlignItems(ui.Center).
-		Gap(16).
-		Cursor(ui.CursorPointer)
+	item.Style(
+		s.Height(28),
+		s.PaddingX(8),
+		s.Justify(s.SpaceBetween),
+		s.Align(s.Center),
+		s.Gap(16),
+		s.Cursor(s.CursorPointer),
+		s.Dynamic(func() s.Attr {
+			tok := theme.Current()
+			return s.Of(
+				s.Radius(tok.Radius.Control),
+				s.Focused(s.Background(cachedMixOklab(tok.Danger, tok.BgElevated, 0.86))),
+			)
+		}),
+	)
 
-	if item.Highlighted() {
-		item.Background(cachedMixOklab(tok.Danger, tok.BgElevated, 0.86))
+	if onClick != nil {
+		item.OnClick(onClick)
 	}
 
 	item.Children(func() {
-		ui.Row(c).AlignItems(ui.Center).Gap(8).Children(func() {
+		ui.Row().Style(s.Align(s.Center), s.Gap(8)).Children(func() {
 			if icon != nil {
-				ui.Icon(c, icon).Size(14, 14).Shrink(0).TextColor(tok.Danger)
+				ui.Icon(icon).Style(
+					s.Width(14),
+					s.Height(14),
+					s.NoShrink(true),
+					s.Dynamic(func() s.Attr { return s.TextColor(theme.Current().Danger) }),
+				)
 			}
-			ui.Text(c, label).
-				SingleLine().
-				FontSize(tok.Type.Body).
-				TextColor(tok.Danger)
+			ui.Text(label).Style(
+				s.SingleLine(true),
+				s.Dynamic(func() s.Attr {
+					tok := theme.Current()
+					return s.Of(s.FontSize(tok.Type.Body), s.TextColor(tok.Danger))
+				}),
+			)
 		})
 	})
 
-	if item.Clicked() && onClick != nil {
-		onClick()
-	}
 	return item
 }
 
@@ -147,25 +197,33 @@ func (m *MenuScope) DisabledItem(label string) ui.Element {
 
 // DisabledItemIcon adds a non-interactive dimmed menu item with a leading SVG icon.
 func (m *MenuScope) DisabledItemIcon(icon *ui.SVG, label string) ui.Element {
-	tok := m.tok
-	c := m.c
 	item := m.parts.Item()
 	item.Disabled(true).
-		Height(28).
-		PaddingX(8).
-		Radius(tok.Radius.Control).
-		Justify(ui.SpaceBetween).
-		AlignItems(ui.Center).
-		Cursor(ui.CursorDefault).
+		Style(
+			s.Height(28),
+			s.PaddingX(8),
+			s.Justify(s.SpaceBetween),
+			s.Align(s.Center),
+			s.Cursor(s.CursorDefault),
+			s.Dynamic(func() s.Attr { return s.Radius(theme.Current().Radius.Control) }),
+		).
 		Children(func() {
-			ui.Row(c).AlignItems(ui.Center).Gap(8).Children(func() {
+			ui.Row().Style(s.Align(s.Center), s.Gap(8)).Children(func() {
 				if icon != nil {
-					ui.Icon(c, icon).Size(14, 14).Shrink(0).TextColor(tok.TextDisabled)
+					ui.Icon(icon).Style(
+						s.Width(14),
+						s.Height(14),
+						s.NoShrink(true),
+						s.Dynamic(func() s.Attr { return s.TextColor(theme.Current().TextDisabled) }),
+					)
 				}
-				ui.Text(c, label).
-					SingleLine().
-					FontSize(tok.Type.Body).
-					TextColor(tok.TextDisabled)
+				ui.Text(label).Style(
+					s.SingleLine(true),
+					s.Dynamic(func() s.Attr {
+						tok := theme.Current()
+						return s.Of(s.FontSize(tok.Type.Body), s.TextColor(tok.TextDisabled))
+					}),
+				)
 			})
 		})
 	return item
@@ -173,45 +231,50 @@ func (m *MenuScope) DisabledItemIcon(icon *ui.SVG, label string) ui.Element {
 
 // Section inserts a quiet section heading inside a menu group.
 func (m *MenuScope) Section(title string) {
-	ui.Text(m.c, title).
-		SingleLine().
-		Padding(4, 8, 2, 8).
-		FontSize(11).
-		FontWeight(600).
-		TextColor(m.tok.TextSecondary)
+	ui.Text(title).Style(
+		s.SingleLine(true),
+		s.Padding(4, 8, 2, 8),
+		s.FontSize(11),
+		s.FontWeight(600),
+		s.Dynamic(func() s.Attr { return s.TextColor(theme.Current().TextSecondary) }),
+	)
 }
 
 // Separator inserts a 1px horizontal divider between menu groups.
 func (m *MenuScope) Separator() {
-	ui.Box(m.c).
-		FillWidth().
-		Height(1).
-		Margin(4, 6).
-		Background(m.tok.BorderSubtle)
+	m.parts.Separator().Style(
+		s.Width(s.Fill),
+		s.Height(1),
+		s.Margin(4, 6),
+		s.Dynamic(func() s.Attr { return s.Background(theme.Current().BorderSubtle) }),
+	)
 }
 
 // MinWidth sets the minimum width of the context menu panel in DIPs.
 func (m *MenuScope) MinWidth(w float32) *MenuScope {
-	m.panel.MinWidth(w)
+	m.panel.Style(s.MinWidth(w))
 	return m
 }
 
 // Frosted switches the menu surface to subtle translucent frosted glass.
 func (m *MenuScope) Frosted() *MenuScope {
-	tok := m.tok
-	tint := tok.BgSurface.Alpha(0.84)
-	rim := tok.BorderSubtle
-	if tok.IsDark {
-		tint = tok.BgElevated.Alpha(0.78)
-		rim = ui.RGBA(255, 255, 255, 0.10)
-	}
-	m.panel.Background(ui.Transparent).
-		Material(glass.Blur{Radius: 14}).
-		Border(1, rim).
-		Shadow(0, 8, 24, 0, tok.ShadowSubtle).
-		Draw(func(painter *ui.Painter, r ui.Rect) {
-			painter.Fill(r, tint, tok.Radius.Container)
+	if !m.frosted.Peek() {
+		m.frosted.Set(true)
+		m.panel.
+			Material(glass.Blur{Radius: 14}).
+			Draw(func(painter *ui.Painter, r ui.Rect) {
+				tok := theme.Peek()
+				tint := tok.BgSurface.Alpha(0.84)
+				if tok.IsDark {
+					tint = tok.BgElevated.Alpha(0.78)
+				}
+				painter.Fill(r, tint, tok.Radius.Container)
+			})
+		ui.Effect(func() {
+			theme.Current()
+			m.panel.Repaint()
 		})
+	}
 	return m
 }
 

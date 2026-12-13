@@ -1,6 +1,7 @@
 package yui
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/ScaredCube/Yurui/motion"
@@ -9,69 +10,11 @@ import (
 
 // CheckboxEl is a custom fluent-builder checkbox supporting binary and mixed states.
 type CheckboxEl struct {
-	c        *ui.Context
-	el       ui.Element
-	box      ui.Element
-	labelEl  ui.Element
-	checked  *bool
-	state    *ui.CheckState
-	tok      theme.Tokens
-	size     ControlSize
-	disabled bool
-}
-
-// Checkbox creates a spring-animated checkbox bound to *checked.
-func Checkbox(c *ui.Context, checked *bool) *CheckboxEl {
-	tok := theme.Current(c)
-	el := ui.CheckboxBase(c, checked).
-		AlignItems(ui.Center).
-		Gap(tok.Space.SM).
-		FocusRing(false)
-
-	cb := &CheckboxEl{
-		c:       c,
-		el:      el,
-		checked: checked,
-		tok:     tok,
-		size:    SizeMD,
-	}
-	el.Children(func() {
-		cb.box = ui.Box(c).Shrink(0)
-	})
-	cb.sync()
-	return cb
-}
-
-// CheckboxState creates a tri-state checkbox (Off / On / Mixed) bound to *state.
-func CheckboxState(c *ui.Context, state *ui.CheckState) *CheckboxEl {
-	tok := theme.Current(c)
-	el := ui.CheckboxStateBase(c, state).
-		AlignItems(ui.Center).
-		Gap(tok.Space.SM).
-		FocusRing(false)
-
-	cb := &CheckboxEl{
-		c:     c,
-		el:    el,
-		state: state,
-		tok:   tok,
-		size:  SizeMD,
-	}
-	el.Children(func() {
-		cb.box = ui.Box(c).Shrink(0)
-	})
-	cb.sync()
-	return cb
-}
-
-func (cb *CheckboxEl) currentState() ui.CheckState {
-	if cb.state != nil {
-		return *cb.state
-	}
-	if cb.checked != nil && *cb.checked {
-		return ui.CheckOn
-	}
-	return ui.CheckOff
+	el         ui.Element
+	size       *ui.Signal[ControlSize]
+	disabledFn *ui.Signal[func() bool]
+	labelFn    *ui.Signal[func() string]
+	disabled   *ui.Memo[bool]
 }
 
 func checkboxDimension(size ControlSize) float32 {
@@ -85,143 +28,198 @@ func checkboxDimension(size ControlSize) float32 {
 	}
 }
 
-func (cb *CheckboxEl) sync() {
-	tok := cb.tok
-	d := checkboxDimension(cb.size)
-	st := cb.currentState()
-	active := st != ui.CheckOff
-
-	if cb.disabled {
-		cb.el.Cursor(ui.CursorDefault)
-	} else {
-		cb.el.Cursor(ui.CursorPointer)
-	}
-
-	targetBg := tok.BgSurface
-	border := tok.BorderStrong
-	if active {
-		targetBg = tok.Accent
-		border = tok.Accent
-		if !cb.disabled && cb.el.Hovered() {
-			targetBg = tok.AccentHover
-			border = tok.AccentHover
+// Checkbox creates a spring-animated checkbox bound to checked.
+func Checkbox[V ui.StringValue](checked *ui.Signal[bool], label V) *CheckboxEl {
+	el := ui.CheckboxBase(checked)
+	return newCheckbox(el, func() ui.CheckState {
+		if checked != nil && checked.Get() {
+			return ui.CheckOn
 		}
-	} else if !cb.disabled && cb.el.Hovered() {
-		targetBg = tok.BgHover
-		border = tok.Accent
-	}
-
-	if cb.disabled {
-		if active {
-			targetBg = tok.InactiveAccent
-			border = tok.InactiveAccent
-		} else {
-			targetBg = tok.BgMuted
-			border = tok.BorderSubtle
-		}
-	}
-
-	targetMark := float32(0)
-	if active {
-		targetMark = 1
-	}
-	mark := cb.box.AnimateTo("mark", targetMark, motion.Pop)
-
-	pressTarget := float32(1)
-	if cb.el.Pressed() && !cb.disabled {
-		pressTarget = 0.92
-	}
-	pressScale := cb.box.AnimateTo("press", pressTarget, motion.Press)
-	cb.box.TransformOrigin(0.5, 0.5).Transform(ui.Scaling(pressScale, pressScale))
-
-	focusVisible := cb.el.FocusVisible()
-	markColor := tok.AccentText
-	bg := targetBg
-
-	cb.box.Size(d, d).Radius(5).Draw(func(p *ui.Painter, r ui.Rect) {
-		p.Fill(r, bg, 5)
-		if !active || cb.disabled {
-			p.Stroke(r, border, 5, 1.25)
-		}
-
-		if mark > 0.02 {
-			s := mark
-			if s < 0 {
-				s = 0
-			}
-			cx := r.X + r.W/2
-			cy := r.Y + r.H/2
-			if st == ui.CheckMixed {
-				dashW := r.W * 0.52 * s
-				dashH := float32(2)
-				p.Fill(ui.Rect{
-					X: cx - dashW/2,
-					Y: cy - dashH/2,
-					W: dashW,
-					H: dashH,
-				}, markColor, 1)
-			} else {
-				// Crisp vector checkmark scaled around box center.
-				var path ui.Path
-				p0x := cx + (-0.25*r.W)*s
-				p0y := cy + (0.01*r.H)*s
-				p1x := cx + (-0.06*r.W)*s
-				p1y := cy + (0.20*r.H)*s
-				p2x := cx + (0.27*r.W)*s
-				p2y := cy + (-0.20*r.H)*s
-				path.MoveTo(p0x, p0y).LineTo(p1x, p1y).LineTo(p2x, p2y)
-				p.StrokePath(&path, 2.0, markColor)
-			}
-		}
-
-		if focusVisible {
-			ring := ui.Rect{X: r.X - 2, Y: r.Y - 2, W: r.W + 4, H: r.H + 4}
-			p.Stroke(ring, tok.FocusRing, 7, 2)
-		}
-	})
-
-	if cb.labelEl != (ui.Element{}) {
-		fg := tok.TextPrimary
-		if cb.disabled {
-			fg = tok.TextDisabled
-		}
-		cb.labelEl.FontSize(controlFontSize(tok, cb.size)).TextColor(fg)
-	}
+		return ui.CheckOff
+	}, stringGetter(label))
 }
 
-// Label attaches a single-line text label beside the checkbox and sets its a11y label.
-func (cb *CheckboxEl) Label(label string) *CheckboxEl {
-	cb.el.Label(label)
-	if label != "" && cb.labelEl == (ui.Element{}) {
-		cb.el.Children(func() {
-			cb.labelEl = ui.Text(cb.c, label).SingleLine()
-		})
+// CheckboxState creates a tri-state checkbox (Off / On / Mixed) bound to state.
+func CheckboxState[V ui.StringValue](state *ui.Signal[ui.CheckState], label V) *CheckboxEl {
+	el := ui.CheckboxStateBase(state)
+	return newCheckbox(el, func() ui.CheckState {
+		if state != nil {
+			return state.Get()
+		}
+		return ui.CheckOff
+	}, stringGetter(label))
+}
+
+func newCheckbox(el ui.Element, readState func() ui.CheckState, initialLabel func() string) *CheckboxEl {
+	cb := &CheckboxEl{
+		el:         el,
+		size:       ui.NewSignal(SizeMD).OwnedWrite(),
+		disabledFn: ui.NewSignalFunc(func() bool { return false }, nil).OwnedWrite(),
+		labelFn:    ui.NewSignalFunc(initialLabel, nil).OwnedWrite(),
 	}
-	cb.sync()
+	cb.disabled = ui.NewMemo(func() bool { return cb.disabledFn.Get()() })
+	hovered := ui.NewSignal(false)
+	stateMemo := ui.NewMemo(readState)
+	markAnim := ui.AnimateTo(func() float32 {
+		if stateMemo.Get() != ui.CheckOff {
+			return 1
+		}
+		return 0
+	}, motion.Pop)
+
+	el.Group().
+		FocusRing(false).
+		Disabled(cb.disabled).
+		Label(func() string { return cb.labelFn.Get()() }).
+		OnHover(func(h bool) { hovered.Set(h) }).
+		Style(s.Dynamic(func() s.Attr {
+			tok := theme.Current()
+			cur := s.CursorPointer
+			if cb.disabled.Get() {
+				cur = s.CursorDefault
+			}
+			return s.Of(s.Align(s.Center), s.Gap(tok.Space.SM), s.Cursor(cur))
+		})).
+		Children(func() {
+			box := ui.Box().
+				Style(
+					s.NoShrink(true),
+					s.Radius(5),
+					s.Origin(0.5, 0.5),
+					ui.Animate(&ui.Transition{Animation: motion.Press, Pose: true}),
+					s.Dynamic(func() s.Attr {
+						d := checkboxDimension(cb.size.Get())
+						if cb.disabled.Get() {
+							return s.Of(s.Width(d), s.Height(d), s.Scale(1))
+						}
+						return s.Of(s.Width(d), s.Height(d), s.GroupPressed(s.Scale(0.92)))
+					}),
+				).
+				Draw(func(p *ui.Painter, r ui.Rect) {
+					tok := theme.Peek()
+					st := stateMemo.Peek()
+					active := st != ui.CheckOff
+					dis := cb.disabled.Peek()
+					hov := hovered.Peek()
+
+					targetBg := tok.BgSurface
+					border := tok.BorderStrong
+					if active {
+						targetBg = tok.Accent
+						border = tok.Accent
+						if !dis && hov {
+							targetBg = tok.AccentHover
+							border = tok.AccentHover
+						}
+					} else if !dis && hov {
+						targetBg = tok.BgHover
+						border = tok.Accent
+					}
+
+					if dis {
+						if active {
+							targetBg = tok.InactiveAccent
+							border = tok.InactiveAccent
+						} else {
+							targetBg = tok.BgMuted
+							border = tok.BorderSubtle
+						}
+					}
+
+					p.Fill(r, targetBg, 5)
+					if !active || dis {
+						p.Border(r, border, 1.25, 5)
+					}
+
+					mark := markAnim.Peek()
+					if mark > 0.02 {
+						sc := mark
+						if sc < 0 {
+							sc = 0
+						}
+						cx := r.X + r.W/2
+						cy := r.Y + r.H/2
+						markColor := tok.AccentText
+						if st == ui.CheckMixed {
+							dashW := r.W * 0.52 * sc
+							dashH := float32(2)
+							p.Fill(ui.Rect{
+								X: cx - dashW/2,
+								Y: cy - dashH/2,
+								W: dashW,
+								H: dashH,
+							}, markColor, 1)
+						} else {
+							var path ui.Path
+							p0x := cx + (-0.25*r.W)*sc
+							p0y := cy + (0.01*r.H)*sc
+							p1x := cx + (-0.06*r.W)*sc
+							p1y := cy + (0.20*r.H)*sc
+							p2x := cx + (0.27*r.W)*sc
+							p2y := cy + (-0.20*r.H)*sc
+							path.MoveTo(p0x, p0y).LineTo(p1x, p1y).LineTo(p2x, p2y)
+							p.StrokePath(&path, 2.0, markColor)
+						}
+					}
+
+					if el.FocusVisible() {
+						ring := ui.Rect{X: r.X - 2, Y: r.Y - 2, W: r.W + 4, H: r.H + 4}
+						p.Border(ring, tok.FocusRing, 2, 7)
+					}
+				})
+
+			ui.Effect(func() {
+				theme.Current()
+				stateMemo.Get()
+				markAnim.Get()
+				cb.disabled.Get()
+				hovered.Get()
+				el.FocusVisible()
+				box.Repaint()
+			})
+
+			ui.Show(func() bool { return cb.labelFn.Get()() != "" }, func() {
+				ui.Text(func() string { return cb.labelFn.Get()() }).Style(
+					s.SingleLine(true),
+					s.Dynamic(func() s.Attr {
+						tok := theme.Current()
+						fg := tok.TextPrimary
+						if cb.disabled.Get() {
+							fg = tok.TextDisabled
+						}
+						return s.Of(s.FontSize(controlFontSize(tok, cb.size.Get())), s.TextColor(fg))
+					}),
+				)
+			})
+		})
+
+	return cb
+}
+
+// Label updates the text label beside the checkbox and its a11y label.
+// Accepts string, func() string, or ui.Reader[string].
+func (cb *CheckboxEl) Label(label any) *CheckboxEl {
+	cb.labelFn.Set(anyStringGetter(label))
 	return cb
 }
 
 // Size sets the checkbox indicator size and label font size.
-func (cb *CheckboxEl) Size(s ControlSize) *CheckboxEl {
-	cb.size = s
-	cb.sync()
+func (cb *CheckboxEl) Size(sz ControlSize) *CheckboxEl {
+	cb.size.Set(sz)
 	return cb
 }
 
 // Disabled disables pointer/keyboard toggling.
-func (cb *CheckboxEl) Disabled(d bool) *CheckboxEl {
-	cb.disabled = d
-	cb.el.Disabled(d)
-	cb.sync()
+// Accepts bool, func() bool, or ui.Reader[bool].
+func (cb *CheckboxEl) Disabled(d any) *CheckboxEl {
+	cb.disabledFn.Set(anyBoolGetter(d))
 	return cb
 }
 
-// Changed reports whether the checkbox changed on the current frame.
-func (cb *CheckboxEl) Changed() bool {
-	if cb.disabled {
-		return false
-	}
-	return cb.el.Changed()
+// OnChange registers a callback invoked when the user toggles the checkbox.
+func (cb *CheckboxEl) OnChange(fn func()) *CheckboxEl {
+	cb.el.OnChange(fn)
+	return cb
 }
 
 // Element returns the underlying ui.Element.

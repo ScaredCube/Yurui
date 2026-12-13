@@ -1,6 +1,7 @@
 package yui
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/ScaredCube/Yurui/motion"
@@ -9,151 +10,196 @@ import (
 
 // TextAreaEl is a fluent-builder multi-line text input matching yui.Input tokens.
 type TextAreaEl struct {
-	el       ui.Element
-	tok      theme.Tokens
-	invalid  bool
-	disabled bool
-	readOnly bool
-	mono     bool
+	ta            *ui.TextAreaElement
+	invalidFn     *ui.Signal[func() bool]
+	disabledFn    *ui.Signal[func() bool]
+	readOnlyFn    *ui.Signal[func() bool]
+	mono          *ui.Signal[bool]
+	placeholderFn *ui.Signal[func() string]
+	labelFn       *ui.Signal[func() string]
+	invalid       *ui.Memo[bool]
+	disabled      *ui.Memo[bool]
+	readOnly      *ui.Memo[bool]
 }
 
-// TextArea creates a multi-line text input bound to *value.
-func TextArea(c *ui.Context, value *string) *TextAreaEl {
-	tok := theme.Current(c)
-	el := ContainScroll(ui.TextAreaBase(c, value).
-		MinHeight(88).
-		Padding(8, 10).
-		FontSize(tok.Type.Body).
-		Radius(tok.Radius.Control).
-		FocusRing(true).
-		FocusRingOffset(1).
-		Transition(motion.ColorTransition()))
-
+// TextArea creates a multi-line text input bound to value.
+func TextArea(value *ui.Signal[string]) *TextAreaEl {
 	ta := &TextAreaEl{
-		el:  el,
-		tok: tok,
+		invalidFn:     ui.NewSignalFunc(func() bool { return false }, nil).OwnedWrite(),
+		disabledFn:    ui.NewSignalFunc(func() bool { return false }, nil).OwnedWrite(),
+		readOnlyFn:    ui.NewSignalFunc(func() bool { return false }, nil).OwnedWrite(),
+		mono:          ui.NewSignal(false).OwnedWrite(),
+		placeholderFn: ui.NewSignalFunc(func() string { return "" }, nil).OwnedWrite(),
+		labelFn:       ui.NewSignalFunc(func() string { return "" }, nil).OwnedWrite(),
 	}
-	ta.sync()
+	ta.invalid = ui.NewMemo(func() bool { return ta.invalidFn.Get()() })
+	ta.disabled = ui.NewMemo(func() bool { return ta.disabledFn.Get()() })
+	ta.readOnly = ui.NewMemo(func() bool { return ta.readOnlyFn.Get()() })
+
+	// Do NOT wrap TextAreaBase in ContainScroll: Element.OnScroll overwrites TextAreaBase's internal scroll handler.
+	el := ui.TextAreaBase(value).
+		Placeholder(func() string { return ta.placeholderFn.Get()() }).
+		ReadOnly(ta.readOnly)
+	ta.ta = el
+
+	ringColor := ui.NewMemo(func() s.Color {
+		tok := theme.Current()
+		if ta.invalid.Get() && !ta.disabled.Get() {
+			return tok.Danger.Alpha(0.40)
+		}
+		return tok.FocusRing
+	})
+
+	el.FocusRing(true).
+		FocusRingOffset(1).
+		Disabled(ta.disabled).
+		Label(func() string { return ta.labelFn.Get()() }).
+		Style(
+			s.MinHeight(88),
+			s.Padding(8, 10),
+			s.BorderWidth(1),
+			motion.ColorTransition(),
+			s.Dynamic(func() s.Attr {
+				tok := theme.Current()
+				dis := ta.disabled.Get()
+				inv := ta.invalid.Get()
+				ro := ta.readOnly.Get()
+
+				bg := tok.BgSurface
+				fg := tok.TextPrimary
+				border := tok.BorderSubtle
+				if dis {
+					bg = tok.BgMuted
+					fg = tok.TextDisabled
+				} else if inv {
+					border = tok.Danger
+				}
+				if ro && !dis {
+					bg = cachedMixOklab(tok.BgMuted, tok.BgSurface, 0.55)
+				}
+
+				font := ""
+				if ta.mono.Get() {
+					font = "monospace"
+				}
+
+				base := s.Of(
+					s.FontSize(tok.Type.Body),
+					s.Radius(tok.Radius.Control),
+					s.Background(bg),
+					s.TextColor(fg),
+					s.PlaceholderColor(tok.TextDisabled),
+					s.BorderColor(border),
+					s.Font(font),
+				)
+				if dis || inv {
+					return base
+				}
+				return s.Of(
+					base,
+					s.Hover(s.BorderColor(tok.BorderStrong)),
+					s.Focused(s.BorderColor(tok.Accent)),
+				)
+			}),
+		)
+
+	ui.Effect(func() {
+		el.FocusRingColor(ringColor.Get())
+	})
+
 	return ta
 }
 
-func (ta *TextAreaEl) sync() {
-	tok := ta.tok
-	bg := tok.BgSurface
-	fg := tok.TextPrimary
-	border := tok.BorderSubtle
-	ring := tok.FocusRing
-
-	if ta.disabled {
-		bg = tok.BgMuted
-		fg = tok.TextDisabled
-	} else if ta.invalid {
-		border = tok.Danger
-		ring = tok.Danger.Alpha(0.40)
-	} else if ta.el.Focused() {
-		border = tok.Accent
-	} else if ta.el.Hovered() {
-		border = tok.BorderStrong
-	}
-
-	if ta.readOnly && !ta.disabled {
-		bg = cachedMixOklab(tok.BgMuted, tok.BgSurface, 0.55)
-	}
-
-	ta.el.Background(bg).
-		TextColor(fg).
-		PlaceholderColor(tok.TextDisabled).
-		Border(1, border).
-		FocusRingColor(ring)
-	if ta.mono {
-		ta.el.Font("monospace")
-	}
-}
-
 // Placeholder sets the placeholder text shown when empty.
-func (ta *TextAreaEl) Placeholder(s string) *TextAreaEl {
-	ta.el.Placeholder(s)
+// Accepts string, func() string, or ui.Reader[string].
+func (ta *TextAreaEl) Placeholder(p any) *TextAreaEl {
+	ta.placeholderFn.Set(anyStringGetter(p))
 	return ta
 }
 
 // Label sets the accessibility label of the text area.
-func (ta *TextAreaEl) Label(s string) *TextAreaEl {
-	ta.el.Label(s)
+// Accepts string, func() string, or ui.Reader[string].
+func (ta *TextAreaEl) Label(l any) *TextAreaEl {
+	ta.labelFn.Set(anyStringGetter(l))
 	return ta
 }
 
 // Invalid marks the text area with an error border and danger focus ring.
-func (ta *TextAreaEl) Invalid(bad bool) *TextAreaEl {
-	ta.invalid = bad
-	ta.sync()
+// Accepts bool, func() bool, or ui.Reader[bool].
+func (ta *TextAreaEl) Invalid(bad any) *TextAreaEl {
+	ta.invalidFn.Set(anyBoolGetter(bad))
 	return ta
 }
 
 // Disabled disables editing and dims the surface.
-func (ta *TextAreaEl) Disabled(d bool) *TextAreaEl {
-	ta.disabled = d
-	ta.el.Disabled(d)
-	ta.sync()
+// Accepts bool, func() bool, or ui.Reader[bool].
+func (ta *TextAreaEl) Disabled(d any) *TextAreaEl {
+	ta.disabledFn.Set(anyBoolGetter(d))
 	return ta
 }
 
 // MinHeight sets the minimum height in DIPs.
 func (ta *TextAreaEl) MinHeight(h float32) *TextAreaEl {
-	ta.el.MinHeight(h)
+	ta.ta.Style(s.MinHeight(h))
 	return ta
 }
 
 // Height fixes the height in DIPs.
 func (ta *TextAreaEl) Height(h float32) *TextAreaEl {
-	ta.el.Height(h)
+	ta.ta.Style(s.Height(h))
 	return ta
 }
 
 // Width fixes the width in DIPs.
 func (ta *TextAreaEl) Width(w float32) *TextAreaEl {
-	ta.el.Width(w)
+	ta.ta.Style(s.Width(w))
 	return ta
 }
 
 // FillWidth stretches the text area to fill its parent's width.
 func (ta *TextAreaEl) FillWidth() *TextAreaEl {
-	ta.el.FillWidth()
+	ta.ta.Style(s.Width(s.Fill))
 	return ta
 }
 
 // Grow sets the flex grow factor of the text area.
 func (ta *TextAreaEl) Grow(f float32) *TextAreaEl {
-	ta.el.Grow(f)
+	ta.ta.Style(s.Grow(f))
 	return ta
 }
 
 // Monospace switches the text area to a monospace font (ideal for JSON/code).
 func (ta *TextAreaEl) Monospace() *TextAreaEl {
-	ta.mono = true
-	ta.sync()
+	ta.mono.Set(true)
 	return ta
 }
 
 // ReadOnly makes the text area non-editable while preserving full contrast and copy/scroll.
-func (ta *TextAreaEl) ReadOnly(ro bool) *TextAreaEl {
-	ta.readOnly = ro
-	ta.el.ReadOnly(ro)
-	ta.sync()
+// Accepts bool, func() bool, or ui.Reader[bool].
+func (ta *TextAreaEl) ReadOnly(ro any) *TextAreaEl {
+	ta.readOnlyFn.Set(anyBoolGetter(ro))
 	return ta
 }
 
 // Fill stretches the text area to fill both width and height of its parent.
 func (ta *TextAreaEl) Fill() *TextAreaEl {
-	ta.el.Fill()
+	ta.ta.Style(s.Width(s.Fill), s.Height(s.Fill))
 	return ta
 }
 
-// Changed reports whether the value changed on the current frame.
-func (ta *TextAreaEl) Changed() bool {
-	return ta.el.Changed()
+// OnChange registers a callback invoked whenever the text area value changes.
+func (ta *TextAreaEl) OnChange(fn func()) *TextAreaEl {
+	ta.ta.OnChange(fn)
+	return ta
+}
+
+// OnSubmit registers a callback invoked on Cmd/Ctrl+Enter.
+func (ta *TextAreaEl) OnSubmit(fn func()) *TextAreaEl {
+	ta.ta.OnSubmit(fn)
+	return ta
 }
 
 // Element returns the underlying ui.Element.
 func (ta *TextAreaEl) Element() ui.Element {
-	return ta.el
+	return ta.ta.Element
 }

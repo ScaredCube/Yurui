@@ -3,6 +3,7 @@ package yui
 import (
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/ScaredCube/Yurui/motion"
@@ -26,81 +27,35 @@ const (
 // ButtonEl is a custom fluent-builder button with spring press scaling and
 // optional leading/trailing SVG icons.
 type ButtonEl struct {
-	c            *ui.Context
-	el           ui.Element
-	face         ui.Element
-	spinEl       ui.Element
-	leadingSlot  ui.Element
-	leadIconEl   ui.Element
-	textEl       ui.Element
-	trailingSlot ui.Element
-	trailIconEl  ui.Element
-	tok          theme.Tokens
-	variant      ButtonVariant
-	size         ControlSize
-	disabled     bool
-	loading      bool
-	leadIcon     *ui.SVG
-	trailIcon    *ui.SVG
+	el          ui.Element
+	variant     *ui.Signal[ButtonVariant]
+	size        *ui.Signal[ControlSize]
+	disabledFn  *ui.Signal[func() bool]
+	loadingFn   *ui.Signal[func() bool]
+	leadIconFn  *ui.Signal[func() *ui.SVG]
+	trailIconFn *ui.Signal[func() *ui.SVG]
+	inactive    *ui.Memo[bool]
+	clickFn     func()
 }
 
 // Button creates a secondary button with tactile 0.97 press scaling.
-func Button(c *ui.Context, label string) *ButtonEl {
-	return newButton(c, label, VariantSecondary)
+func Button[V ui.StringValue](label V) *ButtonEl {
+	return newButton(label, VariantSecondary)
 }
 
 // PrimaryButton creates a primary accent button.
-func PrimaryButton(c *ui.Context, label string) *ButtonEl {
-	return newButton(c, label, VariantPrimary)
+func PrimaryButton[V ui.StringValue](label V) *ButtonEl {
+	return newButton(label, VariantPrimary)
 }
 
 // GhostButton creates a low-noise ghost button.
-func GhostButton(c *ui.Context, label string) *ButtonEl {
-	return newButton(c, label, VariantGhost)
+func GhostButton[V ui.StringValue](label V) *ButtonEl {
+	return newButton(label, VariantGhost)
 }
 
 // DangerButton creates a destructive action button.
-func DangerButton(c *ui.Context, label string) *ButtonEl {
-	return newButton(c, label, VariantDanger)
-}
-
-func newButton(c *ui.Context, label string, variant ButtonVariant) *ButtonEl {
-	tok := theme.Current(c)
-	el := ui.ButtonBase(c).
-		Radius(tok.Radius.Control).
-		FocusRing(true).
-		FocusRingColor(tok.FocusRing).
-		FocusRingOffset(1)
-
-	var face, spinEl, leadingSlot, textEl, trailingSlot ui.Element
-	el.Children(func() {
-		face = ui.Row(c).
-			Grow(1).
-			Center().
-			Radius(tok.Radius.Control).
-			Transition(motion.ColorTransition())
-		face.Children(func() {
-			spinEl = ui.Box(c).Shrink(0)
-			leadingSlot = ui.Row(c).AlignItems(ui.Center).Shrink(0)
-			textEl = ui.Text(c, label).SingleLine().FontWeight(500)
-			trailingSlot = ui.Row(c).AlignItems(ui.Center).Shrink(0)
-		})
-	})
-
-	b := &ButtonEl{
-		c:            c,
-		el:           el,
-		face:         face,
-		spinEl:       spinEl,
-		leadingSlot:  leadingSlot,
-		textEl:       textEl,
-		trailingSlot: trailingSlot,
-		tok:          tok,
-		variant:      variant,
-		size:         SizeMD,
-	}
-	b.sync()
-	return b
+func DangerButton[V ui.StringValue](label V) *ButtonEl {
+	return newButton(label, VariantDanger)
 }
 
 func buttonIconDim(size ControlSize) (iconDim, gap float32) {
@@ -114,231 +69,306 @@ func buttonIconDim(size ControlSize) (iconDim, gap float32) {
 	}
 }
 
-func (b *ButtonEl) sync() {
-	tok := b.tok
-	h := controlHeight(tok, b.size)
-	px := controlPaddingX(b.size)
-	fs := controlFontSize(tok, b.size)
-	iconDim, iconGap := buttonIconDim(b.size)
-
-	b.el.Height(h).Radius(tok.Radius.Control)
-	b.face.Height(h).PaddingX(px).Radius(tok.Radius.Control)
-	if b.textEl != (ui.Element{}) {
-		b.textEl.FontSize(fs)
-	}
-
-	inactive := b.disabled || b.loading
-	if inactive {
-		b.el.Cursor(ui.CursorDefault)
-	} else {
-		b.el.Cursor(ui.CursorPointer)
-	}
-
-	var bg, border, fg ui.Color
-	var bw float32
-
-	hovered := !inactive && b.el.Hovered()
-	pressed := !inactive && b.el.Pressed()
-
-	switch b.variant {
-	case VariantPrimary:
-		bg = tok.Accent
-		fg = tok.AccentText
-		if pressed {
-			bg = tok.AccentPressed
-		} else if hovered {
-			bg = tok.AccentHover
-		}
-	case VariantGhost:
-		bg = ui.Transparent
-		fg = tok.TextSecondary
-		if pressed {
-			bg = tok.BgPressed
-			fg = tok.TextPrimary
-		} else if hovered {
-			bg = tok.BgHover
-			fg = tok.TextPrimary
-		}
-	case VariantDanger:
-		bg = tok.Danger
-		fg = tok.DangerText
-		if fg == (ui.Color{}) {
-			fg = ui.Hex("#FFFFFF")
-		}
-		if fg == ui.Hex("#FFFFFF") {
-			if pressed {
-				bg = cachedMixOklab(tok.Danger, ui.Hex("#000000"), 0.22)
-			} else if hovered {
-				bg = cachedMixOklab(tok.Danger, ui.Hex("#000000"), 0.12)
-			}
-		} else {
-			if pressed {
-				bg = cachedMixOklab(tok.Danger, fg, 0.14)
-			} else if hovered {
-				bg = cachedMixOklab(tok.Danger, ui.Hex("#FFFFFF"), 0.12)
-			}
-		}
-	default: // VariantSecondary
-		bg = tok.BgMuted
-		fg = tok.TextPrimary
-		bw = 1
-		border = tok.BorderSubtle
-		if pressed {
-			bg = tok.BgPressed
-			border = tok.BorderStrong
-		} else if hovered {
-			bg = tok.BgHover
-			border = tok.BorderStrong
-		}
-	}
-
-	if b.disabled {
-		fg = tok.TextDisabled
-		switch b.variant {
-		case VariantGhost:
-			bg = ui.Transparent
-		default:
-			bg = tok.BgMuted
-		}
-		if bw > 0 {
-			border = tok.BorderSubtle
-		}
-	}
-
-	b.face.Background(bg)
-	if bw > 0 {
-		b.face.Border(bw, border)
-	} else {
-		b.face.Border(0, ui.Transparent)
-	}
-	if b.textEl != (ui.Element{}) {
-		b.textEl.TextColor(fg)
-	}
-
-	showSpin := b.loading && !b.disabled && b.spinEl != (ui.Element{})
-	if showSpin {
-		spinD := float32(14)
-		if b.size == SizeSM {
-			spinD = 12
-		}
-		t := b.spinEl.Loop("spin", 1400*time.Millisecond, ui.Linear)
-		startDeg, spanDeg := motion.SpinnerArc(t)
-		spinColor := fg
-		b.spinEl.Size(spinD, spinD).MarginRight(8).Opacity(1).Draw(func(p *ui.Painter, r ui.Rect) {
-			paintSpinnerArc(p, r, startDeg, spanDeg, 1.8, spinColor)
-		})
-	} else if b.spinEl != (ui.Element{}) {
-		b.spinEl.Size(0, 0).MarginRight(0).Opacity(0).Draw(nil)
-	}
-
-	if b.leadIcon != nil && !showSpin && b.leadIconEl != (ui.Element{}) {
-		b.leadIconEl.Size(iconDim, iconDim).Opacity(1).TextColor(fg)
-		if b.leadingSlot != (ui.Element{}) {
-			b.leadingSlot.Size(iconDim, iconDim).MarginRight(iconGap)
-		}
-	} else {
-		if b.leadIconEl != (ui.Element{}) {
-			b.leadIconEl.Size(0, 0).Opacity(0)
-		}
-		if b.leadingSlot != (ui.Element{}) {
-			b.leadingSlot.Size(0, 0).MarginRight(0)
-		}
-	}
-
-	if b.trailIcon != nil && b.trailIconEl != (ui.Element{}) {
-		b.trailIconEl.Size(iconDim, iconDim).TextColor(fg)
-		if b.trailingSlot != (ui.Element{}) {
-			b.trailingSlot.Size(iconDim, iconDim).MarginLeft(iconGap)
-		}
-	} else if b.trailingSlot != (ui.Element{}) {
-		b.trailingSlot.Size(0, 0).MarginLeft(0)
-	}
-
-	scale := b.el.AnimateTo("press", motion.PressScale(b.el.Pressed(), inactive), motion.Press)
-	b.face.TransformOrigin(0.5, 0.5).Transform(ui.Scaling(scale, scale))
+type buttonPalette struct {
+	bg, border, fg                  s.Color
+	hoverBg, hoverBorder, hoverFg   s.Color
+	pressBg, pressBorder, pressFg   s.Color
+	bw                              float32
 }
 
-// Icon mounts a leading SVG icon before the button label. Passing nil clears it.
-// While Loading(true) is active, the spinner temporarily replaces the leading icon.
-func (b *ButtonEl) Icon(icon *ui.SVG) *ButtonEl {
-	if b.leadIconEl != (ui.Element{}) {
-		b.leadIconEl.Size(0, 0).Opacity(0)
-		b.leadIconEl = ui.Element{}
+func resolveButtonPalette(tok theme.Tokens, variant ButtonVariant, disabled bool) buttonPalette {
+	var pal buttonPalette
+	switch variant {
+	case VariantPrimary:
+		pal.bg = tok.Accent
+		pal.fg = tok.AccentText
+		pal.hoverBg, pal.hoverFg = tok.AccentHover, tok.AccentText
+		pal.pressBg, pal.pressFg = tok.AccentPressed, tok.AccentText
+	case VariantGhost:
+		pal.bg = s.Transparent
+		pal.fg = tok.TextSecondary
+		pal.hoverBg, pal.hoverFg = tok.BgHover, tok.TextPrimary
+		pal.pressBg, pal.pressFg = tok.BgPressed, tok.TextPrimary
+	case VariantDanger:
+		pal.bg = tok.Danger
+		pal.fg = tok.DangerText
+		if !pal.fg.IsSet() {
+			pal.fg = s.Hex("#FFFFFF")
+		}
+		pal.hoverFg, pal.pressFg = pal.fg, pal.fg
+		if pal.fg == s.Hex("#FFFFFF") {
+			pal.hoverBg = cachedMixOklab(tok.Danger, s.Hex("#000000"), 0.12)
+			pal.pressBg = cachedMixOklab(tok.Danger, s.Hex("#000000"), 0.22)
+		} else {
+			pal.hoverBg = cachedMixOklab(tok.Danger, s.Hex("#FFFFFF"), 0.12)
+			pal.pressBg = cachedMixOklab(tok.Danger, pal.fg, 0.14)
+		}
+	default: // VariantSecondary
+		pal.bg = tok.BgMuted
+		pal.fg = tok.TextPrimary
+		pal.bw = 1
+		pal.border = tok.BorderSubtle
+		pal.hoverBg, pal.hoverBorder, pal.hoverFg = tok.BgHover, tok.BorderStrong, tok.TextPrimary
+		pal.pressBg, pal.pressBorder, pal.pressFg = tok.BgPressed, tok.BorderStrong, tok.TextPrimary
 	}
-	b.leadIcon = icon
-	if icon != nil && b.leadingSlot != (ui.Element{}) {
-		b.leadingSlot.Children(func() {
-			b.leadIconEl = ui.Icon(b.c, icon).Shrink(0)
+
+	if disabled {
+		pal.fg = tok.TextDisabled
+		if variant == VariantGhost {
+			pal.bg = s.Transparent
+		} else {
+			pal.bg = tok.BgMuted
+		}
+		if pal.bw > 0 {
+			pal.border = tok.BorderSubtle
+		}
+		pal.hoverBg, pal.hoverBorder, pal.hoverFg = pal.bg, pal.border, pal.fg
+		pal.pressBg, pal.pressBorder, pal.pressFg = pal.bg, pal.border, pal.fg
+	}
+	return pal
+}
+
+func newButton[V ui.StringValue](label V, variant ButtonVariant) *ButtonEl {
+	b := &ButtonEl{
+		variant:     ui.NewSignal(variant).OwnedWrite(),
+		size:        ui.NewSignal(SizeMD).OwnedWrite(),
+		disabledFn:  ui.NewSignalFunc(func() bool { return false }, nil).OwnedWrite(),
+		loadingFn:   ui.NewSignalFunc(func() bool { return false }, nil).OwnedWrite(),
+		leadIconFn:  ui.NewSignalFunc(func() *ui.SVG { return nil }, nil).OwnedWrite(),
+		trailIconFn: ui.NewSignalFunc(func() *ui.SVG { return nil }, nil).OwnedWrite(),
+	}
+	b.inactive = ui.NewMemo(func() bool {
+		return b.disabledFn.Get()() || b.loadingFn.Get()()
+	})
+	showSpin := ui.NewMemo(func() bool {
+		return b.loadingFn.Get()() && !b.disabledFn.Get()()
+	})
+	palette := ui.NewMemo(func() buttonPalette {
+		return resolveButtonPalette(theme.Current(), b.variant.Get(), b.disabledFn.Get()())
+	})
+
+	b.el = ui.ButtonBase().
+		Group().
+		FocusRing(true).
+		FocusRingOffset(1).
+		Disabled(b.inactive).
+		Style(s.Dynamic(func() s.Attr {
+			tok := theme.Current()
+			h := controlHeight(tok, b.size.Get())
+			cur := s.CursorPointer
+			if b.inactive.Get() {
+				cur = s.CursorDefault
+			}
+			return s.Of(s.Height(h), s.Radius(tok.Radius.Control), s.Cursor(cur))
+		})).
+		OnClick(func() {
+			if b.clickFn != nil && !b.inactive.Peek() {
+				b.clickFn()
+			}
+		}).
+		Children(func() {
+			ui.Row().
+				Style(
+					s.Grow(1),
+					s.Align(s.Center),
+					s.Justify(s.Center),
+					s.Origin(0.5, 0.5),
+					ui.Animate(&ui.Transition{
+						Animation: motion.Press,
+						Pose:      true,
+						Colors:    true,
+					}),
+					s.Dynamic(func() s.Attr {
+						tok := theme.Current()
+						sz := b.size.Get()
+						h := controlHeight(tok, sz)
+						px := controlPaddingX(sz)
+						pal := palette.Get()
+						bc := pal.border
+						hoverBC := pal.hoverBorder
+						pressBC := pal.pressBorder
+						if pal.bw == 0 {
+							bc = s.Transparent
+							hoverBC = s.Transparent
+							pressBC = s.Transparent
+						}
+						base := s.Of(
+							s.Height(h),
+							s.PaddingX(px),
+							s.Radius(tok.Radius.Control),
+							s.Background(pal.bg),
+							s.BorderWidth(pal.bw),
+							s.BorderColor(bc),
+							s.Scale(1),
+						)
+						if b.inactive.Get() {
+							return base
+						}
+						return s.Of(
+							base,
+							s.GroupHover(s.Background(pal.hoverBg), s.BorderColor(hoverBC)),
+							s.GroupPressed(s.Background(pal.pressBg), s.BorderColor(pressBC), s.Scale(0.97)),
+						)
+					}),
+				).
+				Children(func() {
+					ui.Show(showSpin, func() {
+						var spinStart time.Time
+						spin := ui.Box().
+							Style(
+								s.NoShrink(true),
+								s.MarginRight(8),
+								s.Dynamic(func() s.Attr {
+									spinD := float32(14)
+									if b.size.Get() == SizeSM {
+										spinD = 12
+									}
+									return s.Of(s.Width(spinD), s.Height(spinD))
+								}),
+							).
+							Draw(func(p *ui.Painter, r ui.Rect) {
+								now := p.Now()
+								if spinStart.IsZero() {
+									spinStart = now
+								}
+								t := float32(now.Sub(spinStart).Seconds() / 1.4)
+								t -= float32(int(t))
+								startDeg, spanDeg := motion.SpinnerArc(t)
+								paintSpinnerArc(p, r, startDeg, spanDeg, 1.8, palette.Peek().fg)
+								p.AnimationFrame()
+							})
+						ui.Effect(func() {
+							palette.Get()
+							spin.Repaint()
+						})
+					})
+
+					ui.Show(func() bool { return !showSpin.Get() && b.leadIconFn.Get()() != nil }, func() {
+						ui.Icon(func() *ui.SVG { return b.leadIconFn.Get()() }).Style(
+							s.NoShrink(true),
+							s.Dynamic(func() s.Attr {
+								iconDim, iconGap := buttonIconDim(b.size.Get())
+								pal := palette.Get()
+								fgAttr := s.TextColor(pal.fg)
+								if b.inactive.Get() {
+									return s.Of(s.Width(iconDim), s.Height(iconDim), s.MarginRight(iconGap), fgAttr)
+								}
+								return s.Of(
+									s.Width(iconDim),
+									s.Height(iconDim),
+									s.MarginRight(iconGap),
+									fgAttr,
+									s.GroupHover(s.TextColor(pal.hoverFg)),
+									s.GroupPressed(s.TextColor(pal.pressFg)),
+								)
+							}),
+						)
+					})
+
+					ui.Text(label).Style(
+						s.SingleLine(true),
+						s.FontWeight(500),
+						s.Dynamic(func() s.Attr {
+							tok := theme.Current()
+							fs := controlFontSize(tok, b.size.Get())
+							pal := palette.Get()
+							attrs := s.Of(s.FontSize(fs), s.TextColor(pal.fg))
+							if b.inactive.Get() {
+								return attrs
+							}
+							return s.Of(
+								attrs,
+								s.GroupHover(s.TextColor(pal.hoverFg)),
+								s.GroupPressed(s.TextColor(pal.pressFg)),
+							)
+						}),
+					)
+
+					ui.Show(func() bool { return b.trailIconFn.Get()() != nil }, func() {
+						ui.Icon(func() *ui.SVG { return b.trailIconFn.Get()() }).Style(
+							s.NoShrink(true),
+							s.Dynamic(func() s.Attr {
+								iconDim, iconGap := buttonIconDim(b.size.Get())
+								pal := palette.Get()
+								fgAttr := s.TextColor(pal.fg)
+								if b.inactive.Get() {
+									return s.Of(s.Width(iconDim), s.Height(iconDim), s.MarginLeft(iconGap), fgAttr)
+								}
+								return s.Of(
+									s.Width(iconDim),
+									s.Height(iconDim),
+									s.MarginLeft(iconGap),
+									fgAttr,
+									s.GroupHover(s.TextColor(pal.hoverFg)),
+									s.GroupPressed(s.TextColor(pal.pressFg)),
+								)
+							}),
+						)
+					})
+				})
 		})
-	}
-	b.sync()
+
 	return b
 }
 
-// TrailingIcon mounts a trailing SVG icon after the button label. Passing nil clears it.
-func (b *ButtonEl) TrailingIcon(icon *ui.SVG) *ButtonEl {
-	if b.trailIconEl != (ui.Element{}) {
-		b.trailIconEl.Size(0, 0).Opacity(0)
-		b.trailIconEl = ui.Element{}
-	}
-	b.trailIcon = icon
-	if icon != nil && b.trailingSlot != (ui.Element{}) {
-		b.trailingSlot.Children(func() {
-			b.trailIconEl = ui.Icon(b.c, icon).Shrink(0)
-		})
-	}
-	b.sync()
+// Icon mounts a leading SVG icon before the button label.
+// Accepts *ui.SVG, func() *ui.SVG, or ui.Reader[*ui.SVG] (nil clears).
+// While Loading(true) is active, the spinner temporarily replaces the leading icon.
+func (b *ButtonEl) Icon(icon any) *ButtonEl {
+	b.leadIconFn.Set(svgGetter(icon))
+	return b
+}
+
+// TrailingIcon mounts a trailing SVG icon after the button label.
+// Accepts *ui.SVG, func() *ui.SVG, or ui.Reader[*ui.SVG] (nil clears).
+func (b *ButtonEl) TrailingIcon(icon any) *ButtonEl {
+	b.trailIconFn.Set(svgGetter(icon))
 	return b
 }
 
 // Variant changes the button visual variant.
 func (b *ButtonEl) Variant(v ButtonVariant) *ButtonEl {
-	b.variant = v
-	b.sync()
+	b.variant.Set(v)
 	return b
 }
 
 // Size sets the button height and typography preset.
-func (b *ButtonEl) Size(s ControlSize) *ButtonEl {
-	b.size = s
-	b.sync()
+func (b *ButtonEl) Size(sz ControlSize) *ButtonEl {
+	b.size.Set(sz)
 	return b
 }
 
 // Disabled disables pointer/keyboard activation and dims the button cleanly.
-func (b *ButtonEl) Disabled(d bool) *ButtonEl {
-	b.disabled = d
-	b.el.Disabled(b.disabled || b.loading)
-	b.sync()
+// Accepts bool, func() bool, or ui.Reader[bool].
+func (b *ButtonEl) Disabled(d any) *ButtonEl {
+	b.disabledFn.Set(anyBoolGetter(d))
 	return b
 }
 
 // Loading displays an inline spinner and locks activation without dimming.
-func (b *ButtonEl) Loading(l bool) *ButtonEl {
-	b.loading = l
-	b.el.Disabled(b.disabled || b.loading)
-	b.sync()
+// Accepts bool, func() bool, or ui.Reader[bool].
+func (b *ButtonEl) Loading(l any) *ButtonEl {
+	b.loadingFn.Set(anyBoolGetter(l))
 	return b
 }
 
 // Width fixes the button width in DIPs.
 func (b *ButtonEl) Width(w float32) *ButtonEl {
-	b.el.Width(w)
+	b.el.Style(s.Width(w))
 	return b
 }
 
 // FillWidth stretches the button to fill its parent's width.
 func (b *ButtonEl) FillWidth() *ButtonEl {
-	b.el.FillWidth()
+	b.el.Style(s.Width(s.Fill))
 	return b
 }
 
-// Clicked reports whether the button was clicked or activated with Enter/Space.
-func (b *ButtonEl) Clicked() bool {
-	if b.disabled || b.loading {
-		return false
-	}
-	return b.el.Clicked()
+// OnClick registers the activation callback invoked on click, Enter, or Space
+// when the button is neither disabled nor loading.
+func (b *ButtonEl) OnClick(fn func()) *ButtonEl {
+	b.clickFn = fn
+	return b
 }
 
 // Element returns the underlying ui.Element.

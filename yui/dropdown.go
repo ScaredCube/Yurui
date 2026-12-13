@@ -1,361 +1,361 @@
 package yui
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/ScaredCube/Yurui/motion"
 	"github.com/ScaredCube/Yurui/theme"
 )
 
-type dropdownStateKey struct{}
-
-type dropdownState struct {
-	open        bool
-	placeholder string
-}
-
-// DropdownEl is a fluent-builder select dropdown built on ui.MenuBase + ui.Overlay.
+// DropdownEl is a fluent-builder select dropdown built on ui.SelectBaseOpen.
 type DropdownEl struct {
-	c             *ui.Context
 	host          ui.Element
-	trigger       ui.Element
-	panel         ui.Element
-	iconSlot      ui.Element
-	iconEl        ui.Element
-	labelEl       ui.Element
-	chevronEl     ui.Element
-	optionTextEls []ui.Element
-	state         *dropdownState
-	selected      *int
-	options       []string
-	tok           theme.Tokens
-	size          ControlSize
-	width         float32
-	fillWidth     bool
-	disabled      bool
-	changed       bool
-	mono          bool
-	textColor     ui.Color
-	hasTextColor  bool
-	optionColor   func(int) ui.Color
-	icon          *ui.SVG
+	sel           *ui.SelectParts[int]
+	open          *ui.Signal[bool]
+	size          *ui.Signal[ControlSize]
+	width         *ui.Signal[float32]
+	fillWidth     *ui.Signal[bool]
+	disabledFn    *ui.Signal[func() bool]
+	placeholderFn *ui.Signal[func() string]
+	mono          *ui.Signal[bool]
+	textColor     *ui.Signal[s.Color]
+	hasTextColor  *ui.Signal[bool]
+	optionColorFn *ui.Signal[func(int) s.Color]
+	iconFn        *ui.Signal[func() *ui.SVG]
+	disabled      *ui.Memo[bool]
 }
 
-// Dropdown creates a select dropdown bound to *selected over options.
-func Dropdown(c *ui.Context, selected *int, options []string) *DropdownEl {
-	tok := theme.Current(c)
-	host := ui.Box(c).Shrink(0)
-	st := ui.Local(host, dropdownStateKey{}, func() dropdownState {
-		return dropdownState{placeholder: "Select..."}
-	})
-	if st == nil {
-		st = &dropdownState{placeholder: "Select..."}
-	}
-
+// Dropdown creates a select dropdown bound to selected over options.
+func Dropdown(selected *ui.Signal[int], options []string) *DropdownEl {
+	open := ui.NewSignal(false)
 	d := &DropdownEl{
-		c:        c,
-		host:     host,
-		state:    st,
-		selected: selected,
-		options:  options,
-		tok:      tok,
-		size:     SizeMD,
+		open:          open,
+		size:          ui.NewSignal(SizeMD).OwnedWrite(),
+		width:         ui.NewSignal(float32(0)).OwnedWrite(),
+		fillWidth:     ui.NewSignal(false).OwnedWrite(),
+		disabledFn:    ui.NewSignalFunc(func() bool { return false }, nil).OwnedWrite(),
+		placeholderFn: ui.NewSignalFunc(func() string { return "Select..." }, nil).OwnedWrite(),
+		mono:          ui.NewSignal(false).OwnedWrite(),
+		textColor:     ui.NewSignal(s.Color{}).OwnedWrite(),
+		hasTextColor:  ui.NewSignal(false).OwnedWrite(),
+		optionColorFn: ui.NewSignalFunc(func(int) s.Color { return s.Color{} }, nil).OwnedWrite(),
+		iconFn:        ui.NewSignalFunc(func() *ui.SVG { return nil }, nil).OwnedWrite(),
+	}
+	d.disabled = ui.NewMemo(func() bool { return d.disabledFn.Get()() })
+
+	ui.Watch(d.disabled.Get, func(dis, _ bool) {
+		if dis && open.Peek() {
+			open.Set(false)
+		}
+	})
+
+	dropdownMetrics := func(sz ControlSize) (h, fs, px, iconDim float32) {
+		tok := theme.Current()
+		h = controlHeight(tok, sz)
+		fs = controlFontSize(tok, sz)
+		px, iconDim = 10, 14
+		switch sz {
+		case SizeSM:
+			px, iconDim = 8, 13
+		case SizeLG:
+			px, iconDim = 12, 16
+		}
+		return h, fs, px, iconDim
 	}
 
-	sel := -1
-	if selected != nil {
-		sel = *selected
-	}
+	d.host = ui.Box().
+		Style(
+			s.NoShrink(true),
+			s.Dynamic(func() s.Attr {
+				if w := d.width.Get(); w > 0 {
+					return s.Width(w)
+				}
+				if d.fillWidth.Get() {
+					return s.Width(s.Fill)
+				}
+				return s.Attr{}
+			}),
+		).
+		Children(func() {
+			sel := ui.SelectBaseOpen(selected, open)
+			d.sel = sel
+			tr := sel.Trigger
 
-	display := st.placeholder
-	hasSel := sel >= 0 && sel < len(options)
-	if hasSel {
-		display = options[sel]
-	}
-
-	var menu ui.MenuParts
-	host.Children(func() {
-		menu = ui.MenuBase(c, &st.open)
-		d.trigger = menu.Trigger
-		d.trigger.
-			Justify(ui.SpaceBetween).
-			AlignItems(ui.Center).
-			Gap(tok.Space.SM).
-			Radius(tok.Radius.Control).
-			FocusRing(true).
-			FocusRingColor(tok.FocusRing).
-			FocusRingOffset(1).
-			Transition(motion.ColorTransition())
-
-		d.trigger.Children(func() {
-			ui.Row(c).Grow(1).AlignItems(ui.Center).MinWidth(0).Children(func() {
-				d.iconSlot = ui.Row(c).AlignItems(ui.Center).Shrink(0)
-				d.labelEl = ui.Text(c, display).SingleLine()
+			hasSelection := ui.NewMemo(func() bool {
+				if selected == nil {
+					return false
+				}
+				idx := selected.Get()
+				return idx >= 0 && idx < len(options)
 			})
-			d.chevronEl = ui.Icon(c, IconChevronDown()).Size(14, 14).Shrink(0)
-		})
-
-		d.panel = menu.Popup(func(panel ui.Element) {
-			minW := d.trigger.Bounds().W
-			if minW < 160 {
-				minW = 160
-			}
-			panel.Background(tok.BgElevated).
-				Border(1, tok.BorderSubtle).
-				Radius(tok.Radius.Container).
-				Padding(4).
-				Gap(2).
-				MinWidth(minW).
-				Shadow(0, 6, 16, 0, tok.ShadowOverlay).
-				Transition(motion.OverlayTransition())
-
-			for i, opt := range options {
-				idx := i
-				isChosen := idx == sel
-				item := menu.RadioItem(isChosen)
-				item.Height(28).
-					PaddingX(8).
-					Radius(tok.Radius.Control).
-					Justify(ui.SpaceBetween).
-					AlignItems(ui.Center).
-					Gap(tok.Space.MD).
-					Cursor(ui.CursorPointer)
-
-				fg := tok.TextPrimary
-				if item.Highlighted() {
-					item.Background(tok.BgHover)
+			displayText := ui.NewMemo(func() string {
+				if hasSelection.Get() && selected != nil {
+					return options[selected.Get()]
 				}
-				fw := 400
-				if isChosen {
-					fw = 600
-				}
+				return d.placeholderFn.Get()()
+			})
 
-				item.Children(func() {
-					optText := ui.Text(c, opt).
-						SingleLine().
-						FontSize(tok.Type.Body).
-						FontWeight(fw).
-						TextColor(fg)
-					d.optionTextEls = append(d.optionTextEls, optText)
-					if isChosen {
-						ui.Icon(c, IconCheck()).
-							Size(14, 14).
-							Shrink(0).
-							TextColor(tok.Accent)
-					}
+			tr.FocusRing(true).
+				FocusRingOffset(1).
+				Disabled(d.disabled).
+				Label(displayText).
+				Style(
+					s.Justify(s.SpaceBetween),
+					s.Align(s.Center),
+					s.BorderWidth(1),
+					s.Origin(0.5, 0.5),
+					ui.Animate(&ui.Transition{Animation: motion.Press, Pose: true, Colors: true}),
+					s.Dynamic(func() s.Attr {
+						tok := theme.Current()
+						h, _, px, _ := dropdownMetrics(d.size.Get())
+						dis := d.disabled.Get()
+
+						bg := tok.BgSurface
+						border := tok.BorderSubtle
+						cur := s.CursorPointer
+						if dis {
+							bg = tok.BgMuted
+							cur = s.CursorDefault
+						} else if open.Get() {
+							border = tok.Accent
+						}
+
+						attrs := s.Of(
+							s.Height(h),
+							s.PaddingX(px),
+							s.Gap(tok.Space.SM),
+							s.Radius(tok.Radius.Control),
+							s.Background(bg),
+							s.BorderColor(border),
+							s.Cursor(cur),
+							s.Scale(1),
+						)
+						if d.width.Get() > 0 || d.fillWidth.Get() {
+							attrs = s.Of(attrs, s.Width(s.Fill))
+						}
+						if dis {
+							return attrs
+						}
+						hoverAttr := s.Hover(s.BorderColor(tok.BorderStrong))
+						if open.Get() {
+							hoverAttr = s.Attr{}
+						}
+						return s.Of(
+							attrs,
+							hoverAttr,
+							s.Pressed(s.Scale(0.985)),
+						)
+					}),
+				).
+				Children(func() {
+					ui.Row().Style(s.Grow(1), s.Align(s.Center), s.MinWidth(0)).Children(func() {
+						ui.Show(func() bool { return d.iconFn.Get()() != nil }, func() {
+							ui.Icon(func() *ui.SVG { return d.iconFn.Get()() }).Style(
+								s.NoShrink(true),
+								s.MarginRight(6),
+								s.Dynamic(func() s.Attr {
+									tok := theme.Current()
+									_, _, _, iconDim := dropdownMetrics(d.size.Get())
+									fg := tok.TextSecondary
+									if d.disabled.Get() {
+										fg = tok.TextDisabled
+									}
+									return s.Of(s.Width(iconDim), s.Height(iconDim), s.TextColor(fg))
+								}),
+							)
+						})
+
+						ui.Text(displayText).Style(
+							s.SingleLine(true),
+							s.Dynamic(func() s.Attr {
+								tok := theme.Current()
+								_, fs, _, _ := dropdownMetrics(d.size.Get())
+								fg := tok.TextPrimary
+								fw := s.Regular
+								if !hasSelection.Get() || d.disabled.Get() {
+									fg = tok.TextDisabled
+								} else if d.hasTextColor.Get() {
+									fg = d.textColor.Get()
+								} else if fn := d.optionColorFn.Get(); fn != nil && selected != nil {
+									if col := fn(selected.Get()); col.IsSet() {
+										fg = col
+										fw = s.Semibold
+									}
+								}
+								font := ""
+								if d.mono.Get() {
+									font = "monospace"
+								}
+								return s.Of(s.FontSize(fs), s.TextColor(fg), s.FontWeight(fw), s.Font(font))
+							}),
+						)
+					})
+
+					ui.Icon(IconChevronDown()).Style(
+						s.Width(14),
+						s.Height(14),
+						s.NoShrink(true),
+						s.Dynamic(func() s.Attr {
+							tok := theme.Current()
+							fg := tok.TextSecondary
+							if d.disabled.Get() {
+								fg = tok.TextDisabled
+							}
+							return s.TextColor(fg)
+						}),
+					)
 				})
 
-				if item.Clicked() && selected != nil {
-					if *selected != idx {
-						*selected = idx
-						d.changed = true
-					}
-				}
-			}
-		})
-	})
+			sel.Popup(func(panel ui.Element) {
+				panel.Style(
+					s.Padding(4),
+					s.Gap(2),
+					s.BorderWidth(1),
+					motion.OverlayTransition(),
+					s.Dynamic(func() s.Attr {
+						tok := theme.Current()
+						minW := float32(160)
+						if w := d.width.Get(); w > minW {
+							minW = w
+						}
+						return s.Of(
+							s.MinWidth(minW),
+							s.Background(tok.BgElevated),
+							s.BorderColor(tok.BorderSubtle),
+							s.Radius(tok.Radius.Container),
+							s.Shadow(s.BoxShadow{Y: 6, Blur: 16, Color: tok.ShadowOverlay}),
+						)
+					}),
+				)
 
-	d.sync(hasSel)
+				for i, opt := range options {
+					idx := i
+					item := sel.Item(idx)
+					// Do NOT overwrite OnFocus on item; SelectParts tracks highlight via OnFocus.
+					item.Label(opt).Style(
+						s.Height(28),
+						s.PaddingX(8),
+						s.Justify(s.SpaceBetween),
+						s.Align(s.Center),
+						s.Cursor(s.CursorPointer),
+						s.Dynamic(func() s.Attr {
+							tok := theme.Current()
+							return s.Of(
+								s.Gap(tok.Space.MD),
+								s.Radius(tok.Radius.Control),
+								s.Focused(s.Background(tok.BgHover)),
+							)
+						}),
+					).Children(func() {
+						ui.Text(opt).Style(
+							s.SingleLine(true),
+							s.Dynamic(func() s.Attr {
+								tok := theme.Current()
+								fg := tok.TextPrimary
+								fw := s.Regular
+								if selected != nil && selected.Get() == idx {
+									fw = s.Semibold
+								}
+								if fn := d.optionColorFn.Get(); fn != nil {
+									if col := fn(idx); col.IsSet() {
+										fg = col
+										fw = s.Semibold
+									}
+								}
+								font := ""
+								if d.mono.Get() {
+									font = "monospace"
+								}
+								return s.Of(s.FontSize(tok.Type.Body), s.TextColor(fg), s.FontWeight(fw), s.Font(font))
+							}),
+						)
+						ui.Show(func() bool { return selected != nil && selected.Get() == idx }, func() {
+							ui.Icon(IconCheck()).Style(
+								s.Width(14),
+								s.Height(14),
+								s.NoShrink(true),
+								s.Dynamic(func() s.Attr { return s.TextColor(theme.Current().Accent) }),
+							)
+						})
+					})
+				}
+			})
+		})
+
 	return d
 }
 
-func (d *DropdownEl) sync(hasSel bool) {
-	tok := d.tok
-	h := controlHeight(tok, d.size)
-	fs := controlFontSize(tok, d.size)
-
-	px := float32(10)
-	switch d.size {
-	case SizeSM:
-		px = 8
-	case SizeLG:
-		px = 12
-	}
-
-	bg := tok.BgSurface
-	border := tok.BorderSubtle
-	fg := tok.TextPrimary
-	if !hasSel {
-		fg = tok.TextDisabled
-	}
-	chevFg := tok.TextSecondary
-
-	if d.disabled {
-		bg = tok.BgMuted
-		fg = tok.TextDisabled
-		chevFg = tok.TextDisabled
-		d.trigger.Cursor(ui.CursorDefault)
-	} else {
-		d.trigger.Cursor(ui.CursorPointer)
-		if d.state.open {
-			border = tok.Accent
-		} else if d.trigger.Hovered() {
-			border = tok.BorderStrong
-		}
-	}
-
-	d.trigger.Height(h).
-		PaddingX(px).
-		Radius(tok.Radius.Control).
-		Background(bg).
-		Border(1, border)
-
-	if d.width > 0 {
-		d.host.Width(d.width)
-		d.trigger.FillWidth()
-		if d.panel != (ui.Element{}) && d.width > 160 {
-			d.panel.MinWidth(d.width)
-		}
-	} else if d.fillWidth {
-		d.host.FillWidth()
-		d.trigger.FillWidth()
-	}
-
-	if d.labelEl != (ui.Element{}) {
-		labelFg := fg
-		if !d.disabled {
-			if d.hasTextColor {
-				labelFg = d.textColor
-			} else if d.optionColor != nil && hasSel && d.selected != nil {
-				if col := d.optionColor(*d.selected); col != (ui.Color{}) {
-					labelFg = col
-					d.labelEl.FontWeight(600)
-				}
-			}
-		}
-		d.labelEl.FontSize(fs).TextColor(labelFg)
-		if d.mono {
-			d.labelEl.Font("monospace")
-		}
-	}
-	for i, optEl := range d.optionTextEls {
-		if optEl == (ui.Element{}) {
-			continue
-		}
-		if d.mono {
-			optEl.Font("monospace")
-		}
-		if d.optionColor != nil {
-			if col := d.optionColor(i); col != (ui.Color{}) {
-				optEl.TextColor(col).FontWeight(600)
-			}
-		}
-	}
-	if d.icon != nil && d.iconEl != (ui.Element{}) {
-		iconDim := float32(14)
-		if d.size == SizeSM {
-			iconDim = 13
-		} else if d.size == SizeLG {
-			iconDim = 16
-		}
-		d.iconEl.Size(iconDim, iconDim).TextColor(chevFg)
-		if d.iconSlot != (ui.Element{}) {
-			d.iconSlot.Size(iconDim, iconDim).MarginRight(6)
-		}
-	} else if d.iconSlot != (ui.Element{}) {
-		d.iconSlot.Size(0, 0).MarginRight(0)
-	}
-	if d.chevronEl != (ui.Element{}) {
-		d.chevronEl.TextColor(chevFg)
-	}
-
-	scale := d.trigger.AnimateTo("press", motion.SubtlePressScale(d.trigger.Pressed(), d.disabled), motion.Press)
-	d.trigger.TransformOrigin(0.5, 0.5).Transform(ui.Scaling(scale, scale))
-}
-
-func (d *DropdownEl) hasSelection() bool {
-	return d.selected != nil && *d.selected >= 0 && *d.selected < len(d.options)
-}
-
 // Icon mounts a leading SVG icon on the dropdown trigger before the label.
-// Passing nil clears it.
-func (d *DropdownEl) Icon(icon *ui.SVG) *DropdownEl {
-	if d.iconEl != (ui.Element{}) {
-		d.iconEl.Size(0, 0).Opacity(0)
-		d.iconEl = ui.Element{}
-	}
-	d.icon = icon
-	if icon != nil && d.iconSlot != (ui.Element{}) {
-		d.iconSlot.Children(func() {
-			d.iconEl = ui.Icon(d.c, icon).Shrink(0)
-		})
-	}
-	d.sync(d.hasSelection())
+// Accepts *ui.SVG, func() *ui.SVG, or ui.Reader[*ui.SVG] (nil clears).
+func (d *DropdownEl) Icon(icon any) *DropdownEl {
+	d.iconFn.Set(svgGetter(icon))
 	return d
 }
 
 // Size sets the dropdown trigger height and font size.
-func (d *DropdownEl) Size(s ControlSize) *DropdownEl {
-	d.size = s
-	d.sync(d.hasSelection())
+func (d *DropdownEl) Size(sz ControlSize) *DropdownEl {
+	d.size.Set(sz)
 	return d
 }
 
 // Width fixes the dropdown trigger width in DIPs.
 func (d *DropdownEl) Width(w float32) *DropdownEl {
-	d.width = w
-	d.sync(d.hasSelection())
+	d.width.Set(w)
 	return d
 }
 
 // FillWidth stretches the dropdown to fill its parent's width.
 func (d *DropdownEl) FillWidth() *DropdownEl {
-	d.fillWidth = true
-	d.sync(d.hasSelection())
+	d.fillWidth.Set(true)
 	return d
 }
 
-// Placeholder sets the placeholder shown when *selected is outside [0, len(options)).
-func (d *DropdownEl) Placeholder(p string) *DropdownEl {
-	if d.state != nil {
-		d.state.placeholder = p
-	}
-	d.trigger.Label(p)
+// Placeholder sets the placeholder shown when selected is outside [0, len(options)).
+// Accepts string, func() string, or ui.Reader[string].
+func (d *DropdownEl) Placeholder(p any) *DropdownEl {
+	d.placeholderFn.Set(anyStringGetter(p))
 	return d
 }
 
 // Mono renders the dropdown trigger and options in a monospace font.
 func (d *DropdownEl) Mono() *DropdownEl {
-	d.mono = true
-	d.sync(d.hasSelection())
+	d.mono.Set(true)
 	return d
 }
 
 // TextColor overrides the trigger display label color when enabled.
-func (d *DropdownEl) TextColor(c ui.Color) *DropdownEl {
-	d.textColor = c
-	d.hasTextColor = true
-	d.sync(d.hasSelection())
+func (d *DropdownEl) TextColor(c s.Color) *DropdownEl {
+	d.textColor.Set(c)
+	d.hasTextColor.Set(c.IsSet())
 	return d
 }
 
 // OptionColor assigns a per-index semantic color to both the popup menu items
 // and the selected trigger label (unless overridden by TextColor).
-func (d *DropdownEl) OptionColor(fn func(int) ui.Color) *DropdownEl {
-	d.optionColor = fn
-	d.sync(d.hasSelection())
+func (d *DropdownEl) OptionColor(fn func(int) s.Color) *DropdownEl {
+	d.optionColorFn.Set(fn)
 	return d
 }
 
 // Disabled disables opening the dropdown menu.
-func (d *DropdownEl) Disabled(dis bool) *DropdownEl {
-	d.disabled = dis
-	d.trigger.Disabled(dis)
-	if dis && d.state != nil {
-		d.state.open = false
-	}
-	d.sync(d.hasSelection())
+// Accepts bool, func() bool, or ui.Reader[bool].
+func (d *DropdownEl) Disabled(dis any) *DropdownEl {
+	d.disabledFn.Set(anyBoolGetter(dis))
 	return d
 }
 
-// Changed reports whether the user selected a new option on the current frame.
-func (d *DropdownEl) Changed() bool {
-	return d.changed
+// OnChange registers a callback invoked when the user selects a new option.
+func (d *DropdownEl) OnChange(fn func()) *DropdownEl {
+	if d.sel != nil {
+		d.sel.Trigger.OnChange(fn)
+	}
+	return d
 }
 
 // Open reports whether the dropdown menu is currently open.
 func (d *DropdownEl) Open() bool {
-	return d.state != nil && d.state.open
+	return d.open.Get()
 }
 
 // Element returns the underlying trigger host ui.Element.
