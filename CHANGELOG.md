@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased (MyGo v1.0 Migration)
+## v0.4.0 (2026-12-14)
 
 ### Breaking Changes
 - **MyGo v1.0 Retained Signal Architecture**: Upgraded `github.com/egoist/mygo` from `v0.11.1` to `v1.0.0-beta.13`. Removed explicit `*ui.Context` parameters from `theme` and `yui` constructors, migrated pointer bindings (`*string`, `*bool`, `*int`, `*float64`) to `*ui.Signal[T]` / `ui.Reader[T]` / generic value constraints (`ui.StringValue`, `ui.BoolValue`, `ui.ListValue[T]`), and switched immediate-mode polling (`.Clicked()`, `.Hovered()`, `.Pressed()`) to event callbacks (`OnClick`, `OnChange`, `OnSubmit`) and `style` attributes.
