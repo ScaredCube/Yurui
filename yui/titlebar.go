@@ -260,6 +260,7 @@ func TitleBar[T, S ui.StringValue](title T, subtitle S, win WindowController) *T
 							paintWindowMinimize(p, r, captionGlyph(p, theme.Peek()))
 						})
 
+					var lastMax bool
 					maxBtn := ui.ButtonBase().
 						MaximizeButton().
 						Label(func() string {
@@ -283,7 +284,7 @@ func TitleBar[T, S ui.StringValue](title T, subtitle S, win WindowController) *T
 						).
 						OnClick(win.ToggleMaximize).
 						Draw(func(p *ui.Painter, r ui.Rect) {
-							paintWindowMaximize(p, r, isMaximized.Peek(), captionGlyph(p, theme.Peek()))
+							paintWindowMaximize(p, r, lastMax, captionGlyph(p, theme.Peek()))
 						})
 
 					closeBtn := ui.ButtonBase().
@@ -313,7 +314,7 @@ func TitleBar[T, S ui.StringValue](title T, subtitle S, win WindowController) *T
 					ui.Effect(func() {
 						theme.Current()
 						activeReader.Get()
-						isMaximized.Get()
+						lastMax = isMaximized.Get()
 						minBtn.Repaint()
 						maxBtn.Repaint()
 						closeBtn.Repaint()

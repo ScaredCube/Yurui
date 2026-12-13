@@ -41,6 +41,7 @@ func TextArea(value *ui.Signal[string]) *TextAreaEl {
 		Placeholder(func() string { return ta.placeholderFn.Get()() }).
 		ReadOnly(ta.readOnly)
 	ta.ta = el
+	el.OnPressInside(clearActiveScrollOwner)
 
 	ringColor := ui.NewMemo(func() s.Color {
 		tok := theme.Current()

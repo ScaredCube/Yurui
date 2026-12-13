@@ -73,7 +73,7 @@ func CodeEditor(value *ui.Signal[string], lang CodeLang) *CodeEditorEl {
 // CodeView creates a read-only syntax-highlighted code viewer with Copy support.
 func CodeView[V ui.StringValue](code V, lang CodeLang) *CodeEditorEl {
 	getCode := stringGetter(code)
-	val := ui.NewSignal(getCode()).OwnedWrite()
+	val := ui.NewSignal(ui.Untrack(getCode)).OwnedWrite()
 	ui.Effect(func() {
 		val.Set(getCode())
 	})
@@ -123,7 +123,9 @@ func newCodeEditor(value *ui.Signal[string], lang CodeLang, defaultReadOnly bool
 	var handlingUserChange bool
 	prevRunes := []rune(value.Peek())
 
-	ce.root = ui.Column().
+	ce.root = ui.Column()
+	ce.root.
+		OnPressInside(clearActiveScrollOwner).
 		Style(
 			s.Width(s.Fill),
 			s.MinHeight(120),
@@ -135,6 +137,7 @@ func newCodeEditor(value *ui.Signal[string], lang CodeLang, defaultReadOnly bool
 				dis := ce.disabled.Get()
 				inv := ce.invalid.Get()
 				ro := ce.readOnly.Get()
+				foc := ce.root.FocusWithin()
 
 				bg := tok.BgSurface
 				border := tok.BorderSubtle
@@ -142,6 +145,8 @@ func newCodeEditor(value *ui.Signal[string], lang CodeLang, defaultReadOnly bool
 					bg = tok.BgMuted
 				} else if inv {
 					border = tok.Danger
+				} else if foc {
+					border = tok.Accent
 				}
 				if ro && !dis {
 					bg = cachedMixOklab(tok.BgMuted, tok.BgSurface, 0.35)
@@ -151,13 +156,12 @@ func newCodeEditor(value *ui.Signal[string], lang CodeLang, defaultReadOnly bool
 					s.Background(bg),
 					s.BorderColor(border),
 				)
-				if dis || inv {
+				if dis || inv || foc {
 					return attrs
 				}
 				return s.Of(
 					attrs,
 					s.Hover(s.BorderColor(tok.BorderStrong)),
-					s.FocusWithin(s.BorderColor(tok.Accent)),
 				)
 			}),
 		).

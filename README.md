@@ -66,6 +66,8 @@ func main() {
 ```sh
 go run ./cmd/lab
 go run ./cmd/postman
+go build -trimpath -ldflags="-s -w -H windowsgui" -o bin/lab.exe ./cmd/lab
+go build -trimpath -ldflags="-s -w -H windowsgui" -o bin/postman.exe ./cmd/postman
 go test -v ./...
 go run github.com/egoist/mygo/cmd/mygo@v1.0.0-beta.12 vet ./yui
 ```

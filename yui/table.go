@@ -441,6 +441,7 @@ func Table[T any, K comparable, V ui.ListValue[T]](items V, key func(T) K, cols 
 			})
 		})
 
+	containScrollGuard(t.root, t.list.Element)
 	return t
 }
 

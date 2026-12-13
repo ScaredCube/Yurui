@@ -41,7 +41,6 @@ func newSlider(value *ui.Signal[float64], lo, hi, step float64, opts ...ui.Slide
 
 	hovered := ui.NewSignal(false)
 	held := ui.NewSignal(false)
-	dragging := ui.NewSignal(false)
 
 	targetFrac := ui.NewMemo(func() float32 {
 		if value == nil || hi <= lo {
@@ -58,7 +57,7 @@ func newSlider(value *ui.Signal[float64], lo, hi, step float64, opts ...ui.Slide
 	})
 
 	heldAnim := ui.AnimateTo(func() float32 {
-		if !sl.disabled.Get() && (held.Get() || dragging.Get()) {
+		if !sl.disabled.Get() && held.Get() {
 			return 1
 		}
 		return 0
@@ -75,8 +74,6 @@ func newSlider(value *ui.Signal[float64], lo, hi, step float64, opts ...ui.Slide
 	ui.Watch(targetFrac.Get, func(f, _ float32) {
 		if step > 0 {
 			fracAnim.Animate(f, motion.SliderSnap)
-		} else if dragging.Peek() && !sl.disabled.Peek() {
-			fracAnim.Jump(f)
 		} else {
 			fracAnim.Animate(f, motion.SliderTrack)
 		}
@@ -90,6 +87,7 @@ func newSlider(value *ui.Signal[float64], lo, hi, step float64, opts ...ui.Slide
 		}
 	}
 
+	var lastDis bool
 	sl.el.
 		FocusRing(false).
 		Disabled(sl.disabled).
@@ -100,13 +98,8 @@ func newSlider(value *ui.Signal[float64], lo, hi, step float64, opts ...ui.Slide
 				if ev.Button == 0 {
 					held.Set(true)
 				}
-			case ui.PointerMove:
-				if held.Peek() {
-					dragging.Set(true)
-				}
 			case ui.PointerRelease, ui.PointerCancel:
 				held.Set(false)
-				dragging.Set(false)
 			}
 		}).
 		Style(
@@ -122,7 +115,7 @@ func newSlider(value *ui.Signal[float64], lo, hi, step float64, opts ...ui.Slide
 		).
 		Draw(func(p *ui.Painter, r ui.Rect) {
 			tok := theme.Peek()
-			dis := sl.disabled.Peek()
+			dis := lastDis
 			displayFrac := fracAnim.Peek()
 			heldVal := heldAnim.Peek()
 			hoveredVal := hoverAnim.Peek()
@@ -202,7 +195,7 @@ func newSlider(value *ui.Signal[float64], lo, hi, step float64, opts ...ui.Slide
 
 	ui.Effect(func() {
 		theme.Current()
-		sl.disabled.Get()
+		lastDis = sl.disabled.Get()
 		heldAnim.Get()
 		hoverAnim.Get()
 		fracAnim.Get()

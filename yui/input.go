@@ -69,7 +69,8 @@ func Input(value *ui.Signal[string]) *InputEl {
 		return tok.TextSecondary
 	})
 
-	in.box = ui.Row().
+	in.box = ui.Row()
+	in.box.
 		Disabled(in.disabled).
 		Style(
 			s.Align(s.Center),
@@ -83,6 +84,7 @@ func Input(value *ui.Signal[string]) *InputEl {
 				dis := in.disabled.Get()
 				inv := in.invalid.Get()
 				ro := in.readOnly.Get()
+				foc := in.box.FocusWithin()
 
 				bg := tok.BgSurface
 				border := tok.BorderSubtle
@@ -93,6 +95,8 @@ func Input(value *ui.Signal[string]) *InputEl {
 					cur = s.CursorDefault
 				} else if inv {
 					border = tok.Danger
+				} else if foc {
+					border = tok.Accent
 				}
 				if ro && !dis {
 					bg = cachedMixOklab(tok.BgMuted, tok.BgSurface, 0.55)
@@ -106,13 +110,12 @@ func Input(value *ui.Signal[string]) *InputEl {
 					s.BorderColor(border),
 					s.Cursor(cur),
 				)
-				if dis || inv {
+				if dis || inv || foc {
 					return base
 				}
 				return s.Of(
 					base,
 					s.Hover(s.BorderColor(tok.BorderStrong)),
-					s.FocusWithin(s.BorderColor(tok.Accent)),
 				)
 			}),
 		).
@@ -211,13 +214,14 @@ func Input(value *ui.Signal[string]) *InputEl {
 			})
 		})
 
+	var lastDis, lastInv bool
 	in.box.DrawOver(func(p *ui.Painter, r ui.Rect) {
-		if in.ti == nil || !in.ti.FocusVisible() || in.disabled.Peek() {
+		if in.ti == nil || !in.ti.FocusVisible() || lastDis {
 			return
 		}
 		tok := theme.Peek()
 		ring := tok.FocusRing
-		if in.invalid.Peek() {
+		if lastInv {
 			ring = tok.Danger.Alpha(0.40)
 		}
 		ringRad := tok.Radius.Control + 2
@@ -226,8 +230,8 @@ func Input(value *ui.Signal[string]) *InputEl {
 
 	ui.Effect(func() {
 		theme.Current()
-		in.disabled.Get()
-		in.invalid.Get()
+		lastDis = in.disabled.Get()
+		lastInv = in.invalid.Get()
 		if in.ti != nil {
 			in.ti.FocusVisible()
 		}

@@ -147,20 +147,24 @@ func TabPageExitAttr(dir, distance float32) s.Attr {
 	return s.Of(s.X(-distance*dir), s.Opacity(0))
 }
 
-// ToastTransition returns a stacked spring entrance and crisp fade-down exit
-// transition for toast notifications.
+// ToastTransition returns a stacked spring entrance and crisp collapse-fade exit
+// transition for toast notifications anchored in a bottom viewport.
 func ToastTransition() s.Attr {
 	return s.Of(
 		ui.Animate(&ui.Transition{
-			Animation:    TabPageSlide,
-			ExitDuration: 150 * time.Millisecond,
+			Animation: ui.Animation{
+				Spring: ui.SpringOptions{
+					Duration: 220 * time.Millisecond,
+					Bounce:   0,
+				},
+			},
+			ExitDuration: 160 * time.Millisecond,
 			ExitEase:     ui.EaseIn,
-			Position:     true,
 			Opacity:      true,
 			Pose:         true,
 		}),
-		s.Enter(s.Y(12), s.Opacity(0)),
-		s.Exit(s.Y(6), s.Opacity(0)),
+		s.Enter(s.Collapse(true), s.Y(8), s.Opacity(0)),
+		s.Exit(s.Collapse(true), s.Y(4), s.Opacity(0)),
 	)
 }
 

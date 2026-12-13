@@ -108,6 +108,7 @@ func Radio[T comparable, V ui.StringValue](selected *ui.Signal[T], value T, labe
 			return s.Of(s.Align(s.Center), s.Gap(tok.Space.SM), s.Cursor(cur))
 		})).
 		Children(func() {
+			var lastOn, lastDis bool
 			ring := ui.Box().
 				Style(
 					s.NoShrink(true),
@@ -124,8 +125,8 @@ func Radio[T comparable, V ui.StringValue](selected *ui.Signal[T], value T, labe
 				).
 				Draw(func(p *ui.Painter, rect ui.Rect) {
 					tok := theme.Peek()
-					on := isOn.Peek()
-					dis := r.disabled.Peek()
+					on := lastOn
+					dis := lastDis
 					hov := hovered.Peek()
 
 					targetBg := tok.BgSurface
@@ -180,9 +181,9 @@ func Radio[T comparable, V ui.StringValue](selected *ui.Signal[T], value T, labe
 
 			ui.Effect(func() {
 				theme.Current()
-				isOn.Get()
+				lastOn = isOn.Get()
 				dotAnim.Get()
-				r.disabled.Get()
+				lastDis = r.disabled.Get()
 				hovered.Get()
 				r.el.FocusVisible()
 				ring.Repaint()

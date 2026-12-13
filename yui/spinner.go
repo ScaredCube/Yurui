@@ -181,6 +181,7 @@ func Progress[V ui.FloatValue](value V) *ProgressEl {
 	}
 
 	var indetStart time.Time
+	var lastIndet bool
 	pr.el = ui.Box().
 		Role(ui.RoleProgress).
 		Style(
@@ -202,7 +203,7 @@ func Progress[V ui.FloatValue](value V) *ProgressEl {
 			painter.Fill(r, tok.BgMuted, r.H/2)
 			painter.Border(r, tok.BorderSubtle, 1, r.H/2)
 
-			if isIndet.Peek() {
+			if lastIndet {
 				now := painter.Now()
 				if indetStart.IsZero() {
 					indetStart = now
@@ -259,7 +260,7 @@ func Progress[V ui.FloatValue](value V) *ProgressEl {
 		theme.Current()
 		pr.tone.Get()
 		pr.size.Get()
-		isIndet.Get()
+		lastIndet = isIndet.Get()
 		fracAnim.Get()
 		pr.el.Repaint()
 	})

@@ -68,6 +68,7 @@ func Switch[V ui.StringValue](on *ui.Signal[bool], label V) *SwitchEl {
 			return s.Of(s.Align(s.Center), s.Gap(tok.Space.SM), s.Cursor(cur))
 		})).
 		Children(func() {
+			var lastDis bool
 			track := ui.Box().
 				Style(
 					s.NoShrink(true),
@@ -81,7 +82,7 @@ func Switch[V ui.StringValue](on *ui.Signal[bool], label V) *SwitchEl {
 					_, h, pad := switchDimensions(sw.size.Peek())
 					thumbD := h - pad*2
 					isOn := on != nil && on.Peek()
-					dis := sw.disabled.Peek()
+					dis := lastDis
 					hov := hovered.Peek()
 
 					trackBg := tok.BgMuted
@@ -159,7 +160,7 @@ func Switch[V ui.StringValue](on *ui.Signal[bool], label V) *SwitchEl {
 				}
 				posAnim.Get()
 				stretchAnim.Get()
-				sw.disabled.Get()
+				lastDis = sw.disabled.Get()
 				hovered.Get()
 				sw.el.FocusVisible()
 				track.Repaint()

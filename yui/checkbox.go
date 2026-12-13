@@ -81,6 +81,8 @@ func newCheckbox(el ui.Element, readState func() ui.CheckState, initialLabel fun
 			return s.Of(s.Align(s.Center), s.Gap(tok.Space.SM), s.Cursor(cur))
 		})).
 		Children(func() {
+			var lastState ui.CheckState
+			var lastDis bool
 			box := ui.Box().
 				Style(
 					s.NoShrink(true),
@@ -97,9 +99,9 @@ func newCheckbox(el ui.Element, readState func() ui.CheckState, initialLabel fun
 				).
 				Draw(func(p *ui.Painter, r ui.Rect) {
 					tok := theme.Peek()
-					st := stateMemo.Peek()
+					st := lastState
 					active := st != ui.CheckOff
-					dis := cb.disabled.Peek()
+					dis := lastDis
 					hov := hovered.Peek()
 
 					targetBg := tok.BgSurface
@@ -170,9 +172,9 @@ func newCheckbox(el ui.Element, readState func() ui.CheckState, initialLabel fun
 
 			ui.Effect(func() {
 				theme.Current()
-				stateMemo.Get()
+				lastState = stateMemo.Get()
 				markAnim.Get()
-				cb.disabled.Get()
+				lastDis = cb.disabled.Get()
 				hovered.Get()
 				el.FocusVisible()
 				box.Repaint()

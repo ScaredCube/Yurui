@@ -215,6 +215,7 @@ func newButton[V ui.StringValue](label V, variant ButtonVariant) *ButtonEl {
 				Children(func() {
 					ui.Show(showSpin, func() {
 						var spinStart time.Time
+						var lastFg s.Color
 						spin := ui.Box().
 							Style(
 								s.NoShrink(true),
@@ -235,11 +236,11 @@ func newButton[V ui.StringValue](label V, variant ButtonVariant) *ButtonEl {
 								t := float32(now.Sub(spinStart).Seconds() / 1.4)
 								t -= float32(int(t))
 								startDeg, spanDeg := motion.SpinnerArc(t)
-								paintSpinnerArc(p, r, startDeg, spanDeg, 1.8, palette.Peek().fg)
+								paintSpinnerArc(p, r, startDeg, spanDeg, 1.8, lastFg)
 								p.AnimationFrame()
 							})
 						ui.Effect(func() {
-							palette.Get()
+							lastFg = palette.Get().fg
 							spin.Repaint()
 						})
 					})

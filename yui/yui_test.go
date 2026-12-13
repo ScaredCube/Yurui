@@ -1,6 +1,7 @@
 package yui_test
 
 import (
+	"fmt"
 	"testing"
 	"time"
 
@@ -32,6 +33,9 @@ func assertCleanReactiveGraph(t *testing.T, tt *ui.Tester) {
 	}
 	if ow := tt.OwnedWrites(); len(ow) > 0 {
 		t.Fatalf("expected 0 OwnedWrites, got: %v", ow)
+	}
+	if dm := tt.DisposedMemos(); len(dm) > 0 {
+		t.Fatalf("expected 0 DisposedMemos peeks, got: %v", dm)
 	}
 }
 
@@ -464,6 +468,227 @@ func TestEditTableGenericRows(t *testing.T) {
 	tt.Frame()
 	if got := len(rows.Peek()); got != 1 {
 		t.Fatalf("expected 1 row after Delete row, got %d", got)
+	}
+
+	assertCleanReactiveGraph(t, tt)
+}
+
+func TestTabPanelsExitDisposedMemosClean(t *testing.T) {
+	tab := ui.NewSignal(0)
+	sw := ui.NewSignal(true)
+	cb := ui.NewSignal(true)
+	rad := ui.NewSignal("a")
+	sl := ui.NewSignal(0.4)
+	inVal := ui.NewSignal("abc")
+	codeVal := ui.NewSignal(`{"a":1}`)
+
+	tt := ui.NewTester(func() {
+		theme.Apply(theme.Dark(theme.PresetLavender))
+		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(12), s.Gap(8)).Children(func() {
+			yui.Tabs(tab, "Controls", "Empty")
+			yui.TabPanels(tab, func(idx int) {
+				if idx == 0 {
+					ui.Column().Style(s.Width(s.Fill), s.Gap(8)).Children(func() {
+						yui.Switch(sw, "Toggle")
+						yui.Checkbox(cb, "Check")
+						yui.RadioGroup(func() {
+							yui.Radio(rad, "a", "Opt A")
+							yui.Radio(rad, "b", "Opt B")
+						})
+						yui.Slider(sl, 0, 1).Width(180)
+						yui.Progress(-1.0).Width(180)
+						yui.Input(inVal).Label("Field").Width(180)
+						yui.CodeView(codeVal, yui.LangJSON).Height(100).FillWidth()
+					})
+				} else {
+					ui.Text("Switched Away")
+				}
+			}).Fill()
+		})
+	}, 640, 480)
+	defer tt.Close()
+
+	tt.Frame()
+	if err := tt.Click("Empty"); err != nil {
+		t.Fatalf("click Empty tab: %v", err)
+	}
+	// Step mid-exit frames so Draw callbacks paint while outgoing TabPanel controls are exiting.
+	for _, dt := range []time.Duration{25 * time.Millisecond, 40 * time.Millisecond, 60 * time.Millisecond, 100 * time.Millisecond, 200 * time.Millisecond} {
+		tt.Advance(dt)
+		tt.Frame()
+	}
+	if !tt.HasText("Switched Away") {
+		t.Fatalf("expected Switched Away tab content")
+	}
+	assertCleanReactiveGraph(t, tt)
+}
+
+func TestStackedToastsEnterExitClean(t *testing.T) {
+	count := ui.NewSignal(0)
+	tt := ui.NewTester(func() {
+		theme.Apply(theme.Dark(theme.PresetLavender))
+		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(16)).Children(func() {
+			yui.PrimaryButton("Queue Toast").OnClick(func() {
+				n := count.Peek() + 1
+				count.Set(n)
+				yui.ShowToast(fmt.Sprintf("Toast %d", n), "Stacked update", yui.ToneAccent)
+			})
+			yui.ToastViewport()
+		})
+	}, 640, 480)
+	defer tt.Close()
+
+	tt.Frame()
+	for i := 0; i < 4; i++ {
+		if err := tt.Click("Queue Toast"); err != nil {
+			t.Fatalf("click Queue Toast (%d): %v", i, err)
+		}
+		tt.Advance(40 * time.Millisecond)
+		tt.Frame()
+	}
+	// MyGo displays the newest 3 toasts.
+	if tt.HasText("Toast 1") || !tt.HasText("Toast 2") || !tt.HasText("Toast 4") {
+		t.Fatalf("expected newest 3 toasts (2..4), got texts: %v", tt.Texts())
+	}
+
+	for range 14 {
+		tt.Advance(400 * time.Millisecond)
+		tt.Frame()
+	}
+	if tt.HasText("Toast 4") {
+		t.Fatalf("expected stacked toasts to dismiss cleanly")
+	}
+	assertCleanReactiveGraph(t, tt)
+}
+
+func TestInputFocusedHoverRetainsFocusBorder(t *testing.T) {
+	val := ui.NewSignal("studio")
+	tt := ui.NewTester(func() {
+		theme.Apply(theme.Dark(theme.PresetLavender))
+		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(20)).Children(func() {
+			yui.Input(val).Label("Workspace Label").Width(240)
+		})
+	}, 400, 200)
+	defer tt.Close()
+
+	tt.Frame()
+	r, ok := tt.Find("Workspace Label")
+	if !ok {
+		t.Fatalf("could not find Workspace Label input")
+	}
+	// Sample top border stroke inside Input wrapper (parent row sits ~1px above TextInput inner rect).
+	sampleBorder := func() [4]uint8 {
+		img := tt.Image()
+		bg := theme.Dark(theme.PresetLavender).BgCanvas
+		pxX := int(r.X + r.W/2)
+		for y := int(r.Y) - 6; y <= int(r.Y)+4; y++ {
+			if y < 0 || y >= img.Bounds().Dy() {
+				continue
+			}
+			c := img.RGBAAt(pxX, y)
+			if c.R != bg.R || c.G != bg.G || c.B != bg.B {
+				return [4]uint8{c.R, c.G, c.B, c.A}
+			}
+		}
+		return [4]uint8{}
+	}
+
+	// 1. Focus the input while pointer is away.
+	if err := tt.Click("Workspace Label"); err != nil {
+		t.Fatalf("click Workspace Label: %v", err)
+	}
+	tt.MoveTo(ui.Point{X: 380, Y: 180})
+	tt.Advance(200 * time.Millisecond)
+	tt.Frame()
+	if !tt.Focused("Workspace Label") {
+		t.Fatalf("expected Workspace Label to be focused")
+	}
+	focusedAwayBorder := sampleBorder()
+
+	// 2. Hover over the focused input: border color should stay focused Accent (not revert to BorderStrong).
+	if err := tt.Hover("Workspace Label"); err != nil {
+		t.Fatalf("hover Workspace Label: %v", err)
+	}
+	tt.Advance(200 * time.Millisecond)
+	tt.Frame()
+	if !tt.Focused("Workspace Label") {
+		t.Fatalf("expected Workspace Label to remain focused while hovered")
+	}
+	focusedHoverBorder := sampleBorder()
+
+	if focusedAwayBorder != focusedHoverBorder {
+		t.Fatalf("expected focused border color to remain unchanged on hover: away=%v hover=%v", focusedAwayBorder, focusedHoverBorder)
+	}
+	assertCleanReactiveGraph(t, tt)
+}
+
+func TestNestedScrollContainScroll(t *testing.T) {
+	rows := make([]testRow, 30)
+	for i := range rows {
+		rows[i] = testRow{ID: i + 1, Name: fmt.Sprintf("Row %02d", i+1)}
+	}
+	rowSig := ui.NewSignalFunc(rows, nil)
+	outerScroll := ui.NewScrollState()
+
+	tt := ui.NewTester(func() {
+		theme.Apply(theme.Dark(theme.PresetLavender))
+		yui.Scroll().
+			TrackScroll(outerScroll).
+			Style(s.Width(s.Fill), s.Height(s.Fill)).
+			Children(func() {
+				ui.Column().Style(s.Width(s.Fill), s.Padding(16), s.Gap(16)).Children(func() {
+					ui.Box().Style(s.Width(s.Fill), s.Height(180))
+					yui.Table(rowSig, func(r testRow) int { return r.ID }, []ui.TableColumn{
+						{Title: "Item", Width: 200},
+					}, func(r testRow, _ int) {
+						ui.Text(r.Name)
+					}).Height(180).FillWidth()
+					ui.Box().Style(s.Width(s.Fill), s.Height(800))
+				})
+			})
+	}, 500, 420)
+	defer tt.Close()
+
+	tt.Frame()
+	tblRect, ok := tt.Find("Row 01")
+	if !ok {
+		t.Fatalf("expected Row 01 in inner table")
+	}
+	innerPt := ui.Point{X: tblRect.X + tblRect.W/2, Y: tblRect.Y + 40}
+	outerPt := ui.Point{X: 250, Y: 60}
+
+	// 1. Scroll inner table downward past its bottom in one gesture (防滚穿): outer must stay at 0.
+	tt.MoveTo(innerPt)
+	tt.Frame()
+	for range 16 {
+		tt.Wheel(innerPt, 0, 120, false, 0)
+		tt.Advance(60 * time.Millisecond)
+		tt.Frame()
+	}
+	if outerScroll.Y() > 1 {
+		t.Fatalf("anti-overscroll (防滚穿) failed: outer ScrollView moved to Y=%v while scrolling inner Table", outerScroll.Y())
+	}
+
+	// Wait out gesture window, then scroll outer container and drift pointer onto inner Table (防滚入).
+	tt.Advance(600 * time.Millisecond)
+	tt.MoveTo(outerPt)
+	tt.Frame()
+	tt.Wheel(outerPt, 0, 120, false, 0)
+	tt.Advance(80 * time.Millisecond)
+	tt.Frame()
+	yBeforeRollIn := outerScroll.Y()
+	if yBeforeRollIn <= 1 {
+		t.Fatalf("expected outer ScrollView to scroll initially, got Y=%v", yBeforeRollIn)
+	}
+
+	// Drift over inner Table within gesture window -> should continue scrolling outer (防滚入).
+	tt.MoveTo(innerPt)
+	tt.Frame()
+	tt.Wheel(innerPt, 0, 120, false, 0)
+	tt.Advance(180 * time.Millisecond)
+	tt.Frame()
+	if outerScroll.Y() <= yBeforeRollIn+5 {
+		t.Fatalf("anti-roll-in (防滚入) failed: outer Y stayed %v -> %v", yBeforeRollIn, outerScroll.Y())
 	}
 
 	assertCleanReactiveGraph(t, tt)
