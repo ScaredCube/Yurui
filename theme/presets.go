@@ -1,6 +1,6 @@
 package theme
 
-import "github.com/egoist/mygo/ui"
+import "github.com/egoist/mygo/style"
 
 type schemeSpec struct {
 	primary                 string
@@ -53,15 +53,15 @@ func (ps presetSchemes) pick(dark bool, contrast ContrastLevel) schemeSpec {
 func buildFromScheme(preset Preset, ps presetSchemes, dark bool, contrast ContrastLevel) Tokens {
 	s := ps.pick(dark, contrast)
 
-	surface := ui.Hex(s.surface)
-	onSurface := ui.Hex(s.onSurface)
-	onSurfaceVariant := ui.Hex(s.onSurfaceVariant)
-	primary := ui.Hex(s.primary)
-	onPrimary := ui.Hex(s.onPrimary)
-	errColor := ui.Hex(s.err)
-	onErr := ui.Hex(s.onErr)
-	outline := ui.Hex(s.outline)
-	outlineVariant := ui.Hex(s.outlineVariant)
+	surface := style.Hex(s.surface)
+	onSurface := style.Hex(s.onSurface)
+	onSurfaceVariant := style.Hex(s.onSurfaceVariant)
+	primary := style.Hex(s.primary)
+	onPrimary := style.Hex(s.onPrimary)
+	errColor := style.Hex(s.err)
+	onErr := style.Hex(s.onErr)
+	outline := style.Hex(s.outline)
+	outlineVariant := style.Hex(s.outlineVariant)
 
 	borderSubtleAlpha := float32(0.55)
 	borderStrongAlpha := float32(0.65)
@@ -93,29 +93,29 @@ func buildFromScheme(preset Preset, ps presetSchemes, dark bool, contrast Contra
 			IsDark:         true,
 			Preset:         preset,
 			BgCanvas:       surface,
-			BgSurface:      ui.Hex(s.surfaceContainerLow),
-			BgMuted:        ui.Hex(s.surfaceContainer),
-			BgElevated:     ui.Hex(s.surfaceContainerHigh),
-			BgHover:        ui.Hex(s.surfaceContainerHigh),
-			BgPressed:      ui.Hex(s.surfaceContainerHighest),
+			BgSurface:      style.Hex(s.surfaceContainerLow),
+			BgMuted:        style.Hex(s.surfaceContainer),
+			BgElevated:     style.Hex(s.surfaceContainerHigh),
+			BgHover:        style.Hex(s.surfaceContainerHigh),
+			BgPressed:      style.Hex(s.surfaceContainerHighest),
 			BorderSubtle:   outlineVariant.Alpha(borderSubtleAlpha),
 			BorderStrong:   outline.Alpha(borderStrongAlpha),
 			TextPrimary:    onSurface,
 			TextSecondary:  onSurfaceVariant,
 			TextDisabled:   onSurfaceVariant.MixOklab(surface, 0.45),
 			Accent:         primary,
-			AccentHover:    primary.MixOklab(ui.Hex("#FFFFFF"), 0.14),
+			AccentHover:    primary.MixOklab(style.Hex("#FFFFFF"), 0.14),
 			AccentPressed:  primary.MixOklab(onPrimary, 0.16),
 			AccentText:     onPrimary,
 			InactiveAccent: primary.MixOklab(surface, 0.45),
 			Danger:         errColor,
 			DangerText:     onErr,
-			Warning:        ui.Hex("#E3A23B"),
-			Success:        ui.Hex("#3FB950"),
+			Warning:        style.Hex("#E3A23B"),
+			Success:        style.Hex("#3FB950"),
 			FocusRing:      primary.Alpha(0.45),
 			Selection:      primary.Alpha(0.28),
-			ShadowOverlay:  ui.RGBA(0, 0, 0, 0.34),
-			ShadowSubtle:   ui.RGBA(0, 0, 0, 0.22),
+			ShadowOverlay:  style.RGBA(0, 0, 0, 0.34),
+			ShadowSubtle:   style.RGBA(0, 0, 0, 0.22),
 			Space:          defaultSpacing,
 			Radius:         defaultRadius,
 			Height:         defaultHeights,
@@ -127,30 +127,30 @@ func buildFromScheme(preset Preset, ps presetSchemes, dark bool, contrast Contra
 		Name:           preset.String(),
 		IsDark:         false,
 		Preset:         preset,
-		BgCanvas:       ui.Hex(s.surfaceContainerLow),
-		BgSurface:      ui.Hex(s.surfaceContainerLowest),
-		BgElevated:     ui.Hex(s.surfaceBright),
-		BgMuted:        ui.Hex(s.surfaceContainer),
-		BgHover:        ui.Hex(s.surfaceContainerHigh),
-		BgPressed:      ui.Hex(s.surfaceContainerHighest),
+		BgCanvas:       style.Hex(s.surfaceContainerLow),
+		BgSurface:      style.Hex(s.surfaceContainerLowest),
+		BgElevated:     style.Hex(s.surfaceBright),
+		BgMuted:        style.Hex(s.surfaceContainer),
+		BgHover:        style.Hex(s.surfaceContainerHigh),
+		BgPressed:      style.Hex(s.surfaceContainerHighest),
 		BorderSubtle:   outlineVariant.Alpha(borderSubtleAlpha),
 		BorderStrong:   outline.Alpha(borderStrongAlpha),
 		TextPrimary:    onSurface,
 		TextSecondary:  onSurfaceVariant,
 		TextDisabled:   onSurfaceVariant.MixOklab(surface, 0.48),
 		Accent:         primary,
-		AccentHover:    primary.MixOklab(ui.Hex("#000000"), 0.10),
-		AccentPressed:  primary.MixOklab(ui.Hex("#000000"), 0.20),
+		AccentHover:    primary.MixOklab(style.Hex("#000000"), 0.10),
+		AccentPressed:  primary.MixOklab(style.Hex("#000000"), 0.20),
 		AccentText:     onPrimary,
 		InactiveAccent: primary.MixOklab(surface, 0.45),
 		Danger:         errColor,
 		DangerText:     onErr,
-		Warning:        ui.Hex("#B86E00"),
-		Success:        ui.Hex("#1F883D"),
+		Warning:        style.Hex("#B86E00"),
+		Success:        style.Hex("#1F883D"),
 		FocusRing:      primary.Alpha(0.45),
 		Selection:      primary.Alpha(0.20),
-		ShadowOverlay:  ui.RGBA(28, 25, 23, 0.09),
-		ShadowSubtle:   ui.RGBA(28, 25, 23, 0.05),
+		ShadowOverlay:  style.RGBA(28, 25, 23, 0.09),
+		ShadowSubtle:   style.RGBA(28, 25, 23, 0.05),
 		Space:          defaultSpacing,
 		Radius:         defaultRadius,
 		Height:         defaultHeights,
@@ -160,45 +160,45 @@ func buildFromScheme(preset Preset, ps presetSchemes, dark bool, contrast Contra
 
 func buildInk(dark bool, contrast ContrastLevel) Tokens {
 	if dark {
-		subtle := ui.RGBA(255, 255, 255, 0.08)
-		strong := ui.RGBA(255, 255, 255, 0.16)
+		subtle := style.RGBA(255, 255, 255, 0.08)
+		strong := style.RGBA(255, 255, 255, 0.16)
 		switch contrast {
 		case ContrastMedium:
-			subtle = ui.RGBA(255, 255, 255, 0.16)
-			strong = ui.RGBA(255, 255, 255, 0.26)
+			subtle = style.RGBA(255, 255, 255, 0.16)
+			strong = style.RGBA(255, 255, 255, 0.26)
 		case ContrastHigh:
-			subtle = ui.RGBA(255, 255, 255, 0.26)
-			strong = ui.RGBA(255, 255, 255, 0.40)
+			subtle = style.RGBA(255, 255, 255, 0.26)
+			strong = style.RGBA(255, 255, 255, 0.40)
 		}
-		accent := ui.Hex("#F2F1ED")
+		accent := style.Hex("#F2F1ED")
 		return Tokens{
 			Name:           PresetInk.String(),
 			IsDark:         true,
 			Preset:         PresetInk,
-			BgCanvas:       ui.Hex("#141413"),
-			BgSurface:      ui.Hex("#1C1C1A"),
-			BgElevated:     ui.Hex("#242422"),
-			BgMuted:        ui.Hex("#232320"),
-			BgHover:        ui.Hex("#2B2B28"),
-			BgPressed:      ui.Hex("#32322E"),
+			BgCanvas:       style.Hex("#141413"),
+			BgSurface:      style.Hex("#1C1C1A"),
+			BgElevated:     style.Hex("#242422"),
+			BgMuted:        style.Hex("#232320"),
+			BgHover:        style.Hex("#2B2B28"),
+			BgPressed:      style.Hex("#32322E"),
 			BorderSubtle:   subtle,
 			BorderStrong:   strong,
-			TextPrimary:    ui.Hex("#F2F1ED"),
-			TextSecondary:  ui.Hex("#A6A49D"),
-			TextDisabled:   ui.Hex("#63615B"),
+			TextPrimary:    style.Hex("#F2F1ED"),
+			TextSecondary:  style.Hex("#A6A49D"),
+			TextDisabled:   style.Hex("#63615B"),
 			Accent:         accent,
-			AccentHover:    ui.Hex("#E2E0DA"),
-			AccentPressed:  ui.Hex("#D1CFC7"),
-			AccentText:     ui.Hex("#141413"),
-			InactiveAccent: ui.Hex("#9B9991"),
-			Danger:         ui.Hex("#CF3B33"),
-			DangerText:     ui.Hex("#FFFFFF"),
-			Warning:        ui.Hex("#E3A23B"),
-			Success:        ui.Hex("#3FB950"),
+			AccentHover:    style.Hex("#E2E0DA"),
+			AccentPressed:  style.Hex("#D1CFC7"),
+			AccentText:     style.Hex("#141413"),
+			InactiveAccent: style.Hex("#9B9991"),
+			Danger:         style.Hex("#CF3B33"),
+			DangerText:     style.Hex("#FFFFFF"),
+			Warning:        style.Hex("#E3A23B"),
+			Success:        style.Hex("#3FB950"),
 			FocusRing:      accent.Alpha(0.45),
 			Selection:      accent.Alpha(0.28),
-			ShadowOverlay:  ui.RGBA(0, 0, 0, 0.32),
-			ShadowSubtle:   ui.RGBA(0, 0, 0, 0.20),
+			ShadowOverlay:  style.RGBA(0, 0, 0, 0.32),
+			ShadowSubtle:   style.RGBA(0, 0, 0, 0.20),
 			Space:          defaultSpacing,
 			Radius:         defaultRadius,
 			Height:         defaultHeights,
@@ -206,45 +206,45 @@ func buildInk(dark bool, contrast ContrastLevel) Tokens {
 		}
 	}
 
-	subtle := ui.RGBA(28, 25, 23, 0.09)
-	strong := ui.RGBA(28, 25, 23, 0.18)
+	subtle := style.RGBA(28, 25, 23, 0.09)
+	strong := style.RGBA(28, 25, 23, 0.18)
 	switch contrast {
 	case ContrastMedium:
-		subtle = ui.RGBA(28, 25, 23, 0.18)
-		strong = ui.RGBA(28, 25, 23, 0.28)
+		subtle = style.RGBA(28, 25, 23, 0.18)
+		strong = style.RGBA(28, 25, 23, 0.28)
 	case ContrastHigh:
-		subtle = ui.RGBA(28, 25, 23, 0.28)
-		strong = ui.RGBA(28, 25, 23, 0.44)
+		subtle = style.RGBA(28, 25, 23, 0.28)
+		strong = style.RGBA(28, 25, 23, 0.44)
 	}
-	accent := ui.Hex("#1C1B18")
+	accent := style.Hex("#1C1B18")
 	return Tokens{
 		Name:           PresetInk.String(),
 		IsDark:         false,
 		Preset:         PresetInk,
-		BgCanvas:       ui.Hex("#F7F6F3"),
-		BgSurface:      ui.Hex("#FFFFFF"),
-		BgElevated:     ui.Hex("#FDFCFA"),
-		BgMuted:        ui.Hex("#EFEDE8"),
-		BgHover:        ui.Hex("#E6E3DC"),
-		BgPressed:      ui.Hex("#DDD9D0"),
+		BgCanvas:       style.Hex("#F7F6F3"),
+		BgSurface:      style.Hex("#FFFFFF"),
+		BgElevated:     style.Hex("#FDFCFA"),
+		BgMuted:        style.Hex("#EFEDE8"),
+		BgHover:        style.Hex("#E6E3DC"),
+		BgPressed:      style.Hex("#DDD9D0"),
 		BorderSubtle:   subtle,
 		BorderStrong:   strong,
-		TextPrimary:    ui.Hex("#1C1B18"),
-		TextSecondary:  ui.Hex("#636058"),
-		TextDisabled:   ui.Hex("#A8A49B"),
+		TextPrimary:    style.Hex("#1C1B18"),
+		TextSecondary:  style.Hex("#636058"),
+		TextDisabled:   style.Hex("#A8A49B"),
 		Accent:         accent,
-		AccentHover:    ui.Hex("#2E2C28"),
-		AccentPressed:  ui.Hex("#3E3B36"),
-		AccentText:     ui.Hex("#F7F6F3"),
-		InactiveAccent: ui.Hex("#78756E"),
-		Danger:         ui.Hex("#C9372C"),
-		DangerText:     ui.Hex("#FFFFFF"),
-		Warning:        ui.Hex("#B86E00"),
-		Success:        ui.Hex("#1F883D"),
+		AccentHover:    style.Hex("#2E2C28"),
+		AccentPressed:  style.Hex("#3E3B36"),
+		AccentText:     style.Hex("#F7F6F3"),
+		InactiveAccent: style.Hex("#78756E"),
+		Danger:         style.Hex("#C9372C"),
+		DangerText:     style.Hex("#FFFFFF"),
+		Warning:        style.Hex("#B86E00"),
+		Success:        style.Hex("#1F883D"),
 		FocusRing:      accent.Alpha(0.45),
 		Selection:      accent.Alpha(0.20),
-		ShadowOverlay:  ui.RGBA(28, 25, 23, 0.09),
-		ShadowSubtle:   ui.RGBA(28, 25, 23, 0.05),
+		ShadowOverlay:  style.RGBA(28, 25, 23, 0.09),
+		ShadowSubtle:   style.RGBA(28, 25, 23, 0.05),
 		Space:          defaultSpacing,
 		Radius:         defaultRadius,
 		Height:         defaultHeights,

@@ -5,6 +5,7 @@ package motion
 import (
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -82,132 +83,162 @@ var (
 	}
 )
 
-// ColorTransition returns an ElementTransition that smoothly fades background
-// and border color changes across hover, active, and focus states.
-func ColorTransition() ui.ElementTransition {
-	return ui.ElementTransition{
-		Duration: 120 * time.Millisecond,
-		Ease:     ui.EaseOut,
-		Colors:   true,
-	}
+// ColorTransition returns a style attribute that smoothly fades background,
+// border, and text color changes across hover, active, and focus states.
+func ColorTransition() s.Attr {
+	return ui.Animate(&ui.Transition{
+		Animation: ColorFade,
+		Colors:    true,
+	})
 }
 
 // OverlayTransition returns a crisp 140ms 4px slide + fade entrance/exit
 // transition for anchored dropdowns and popovers.
-func OverlayTransition() ui.ElementTransition {
-	return ui.ElementTransition{
-		Duration:     140 * time.Millisecond,
-		Ease:         ui.EaseOut,
-		ExitDuration: 100 * time.Millisecond,
-		ExitEase:     ui.EaseIn,
-		Enter:        &ui.Motion{Y: -4, Opacity: 0, Flip: true},
-		Exit:         &ui.Motion{Y: -4, Opacity: 0, Flip: true},
-	}
+func OverlayTransition() s.Attr {
+	return s.Of(
+		ui.Animate(&ui.Transition{
+			Animation: ui.Animation{
+				Duration: 140 * time.Millisecond,
+				Ease:     ui.EaseOut,
+			},
+			ExitDuration: 100 * time.Millisecond,
+			ExitEase:     ui.EaseIn,
+			Opacity:      true,
+			Pose:         true,
+			Flip:         true,
+		}),
+		s.Enter(s.Y(-4), s.Opacity(0)),
+		s.Exit(s.Y(-4), s.Opacity(0)),
+	)
 }
 
 // TabPageTransition returns a directional horizontal slide + fade transition
 // for tab content panels. dir > 0 slides forward (right-to-left); dir < 0
 // reverses direction.
-func TabPageTransition(dir, distance float32) ui.ElementTransition {
+func TabPageTransition(dir, distance float32) s.Attr {
 	if distance <= 0 {
 		distance = 24
 	}
 	if dir == 0 {
 		dir = 1
 	}
-	slide := TabPageSlide
-	return ui.ElementTransition{
-		Animation:    &slide,
-		ExitDuration: 150 * time.Millisecond,
-		ExitEase:     ui.EaseOut,
-		Enter:        &ui.Motion{X: distance * dir, Opacity: 0},
-		Exit:         &ui.Motion{X: -distance * dir, Opacity: 0},
-	}
+	return s.Of(
+		ui.Animate(&ui.Transition{
+			Animation:    TabPageSlide,
+			ExitDuration: 150 * time.Millisecond,
+			ExitEase:     ui.EaseOut,
+			Opacity:      true,
+			Pose:         true,
+		}),
+		s.Enter(s.X(distance*dir), s.Opacity(0)),
+		s.Exit(s.X(-distance*dir), s.Opacity(0)),
+	)
 }
 
-// TabPageExitMotion returns the matching ChildExit motion so the departing page
+// TabPageExitAttr returns the matching ChildExit style attribute so the departing page
 // slides opposite to the incoming page's entrance direction.
-func TabPageExitMotion(dir, distance float32) ui.Motion {
+func TabPageExitAttr(dir, distance float32) s.Attr {
 	if distance <= 0 {
 		distance = 24
 	}
 	if dir == 0 {
 		dir = 1
 	}
-	return ui.Motion{X: -distance * dir, Opacity: 0}
+	return s.Of(s.X(-distance*dir), s.Opacity(0))
 }
 
 // ToastTransition returns a stacked spring entrance and crisp fade-down exit
 // transition for toast notifications.
-func ToastTransition() ui.ElementTransition {
-	slide := TabPageSlide
-	return ui.ElementTransition{
-		Animation:    &slide,
-		ExitDuration: 150 * time.Millisecond,
-		ExitEase:     ui.EaseIn,
-		Position:     true,
-		Enter:        &ui.Motion{Y: 12, Opacity: 0},
-		Exit:         &ui.Motion{Y: 6, Opacity: 0},
-	}
+func ToastTransition() s.Attr {
+	return s.Of(
+		ui.Animate(&ui.Transition{
+			Animation:    TabPageSlide,
+			ExitDuration: 150 * time.Millisecond,
+			ExitEase:     ui.EaseIn,
+			Position:     true,
+			Opacity:      true,
+			Pose:         true,
+		}),
+		s.Enter(s.Y(12), s.Opacity(0)),
+		s.Exit(s.Y(6), s.Opacity(0)),
+	)
 }
 
 // DialogPanelTransition returns a subtle spring scale + rise entrance for modal dialogs.
-func DialogPanelTransition() ui.ElementTransition {
-	spring := ui.Animation{
-		Spring: ui.SpringOptions{
-			Duration: 220 * time.Millisecond,
-			Bounce:   0.12,
-		},
-	}
-	return ui.ElementTransition{
-		Animation:    &spring,
-		ExitDuration: 120 * time.Millisecond,
-		ExitEase:     ui.EaseIn,
-		Enter:        &ui.Motion{Scale: 0.96, Y: 6, Opacity: 0},
-		Exit:         &ui.Motion{Scale: 0.97, Y: 4, Opacity: 0},
-	}
+func DialogPanelTransition() s.Attr {
+	return s.Of(
+		ui.Animate(&ui.Transition{
+			Animation: ui.Animation{
+				Spring: ui.SpringOptions{
+					Duration: 220 * time.Millisecond,
+					Bounce:   0.12,
+				},
+			},
+			ExitDuration: 120 * time.Millisecond,
+			ExitEase:     ui.EaseIn,
+			Opacity:      true,
+			Pose:         true,
+		}),
+		s.Enter(s.Scale(0.96), s.Y(6), s.Opacity(0)),
+		s.Exit(s.Scale(0.97), s.Y(4), s.Opacity(0)),
+	)
 }
 
 // DialogBackdropTransition returns a clean opacity fade for dialog scrims.
-func DialogBackdropTransition() ui.ElementTransition {
-	return ui.ElementTransition{
-		Duration:     160 * time.Millisecond,
-		Ease:         ui.EaseOut,
-		ExitDuration: 120 * time.Millisecond,
-		ExitEase:     ui.EaseIn,
-		Enter:        &ui.Motion{Opacity: 0},
-		Exit:         &ui.Motion{Opacity: 0},
-	}
+func DialogBackdropTransition() s.Attr {
+	return s.Of(
+		ui.Animate(&ui.Transition{
+			Animation: ui.Animation{
+				Duration: 160 * time.Millisecond,
+				Ease:     ui.EaseOut,
+			},
+			ExitDuration: 120 * time.Millisecond,
+			ExitEase:     ui.EaseIn,
+			Opacity:      true,
+		}),
+		s.Enter(s.Opacity(0)),
+		s.Exit(s.Opacity(0)),
+	)
 }
 
 // TooltipTransition returns a fast micro-slide fade for hover tooltips.
-func TooltipTransition() ui.ElementTransition {
-	return ui.ElementTransition{
-		Duration:     110 * time.Millisecond,
-		Ease:         ui.EaseOut,
-		ExitDuration: 80 * time.Millisecond,
-		ExitEase:     ui.EaseIn,
-		Enter:        &ui.Motion{Y: 3, Opacity: 0, Flip: true},
-		Exit:         &ui.Motion{Y: 2, Opacity: 0, Flip: true},
-	}
+func TooltipTransition() s.Attr {
+	return s.Of(
+		ui.Animate(&ui.Transition{
+			Animation: ui.Animation{
+				Duration: 110 * time.Millisecond,
+				Ease:     ui.EaseOut,
+			},
+			ExitDuration: 80 * time.Millisecond,
+			ExitEase:     ui.EaseIn,
+			Opacity:      true,
+			Pose:         true,
+			Flip:         true,
+		}),
+		s.Enter(s.Y(3), s.Opacity(0)),
+		s.Exit(s.Y(2), s.Opacity(0)),
+	)
 }
 
 // ListItemTransition animates insertion, removal, and reordering of list rows.
-func ListItemTransition() ui.ElementTransition {
-	spring := ui.Animation{
-		Spring: ui.SpringOptions{
-			Duration: 220 * time.Millisecond,
-			Bounce:   0.12,
-		},
-	}
-	return ui.ElementTransition{
-		Animation:    &spring,
-		ExitDuration: 130 * time.Millisecond,
-		ExitEase:     ui.EaseIn,
-		Position:     true,
-		Enter:        &ui.Motion{Y: -6, Opacity: 0},
-		Exit:         &ui.Motion{X: -10, Opacity: 0},
-	}
+func ListItemTransition() s.Attr {
+	return s.Of(
+		ui.Animate(&ui.Transition{
+			Animation: ui.Animation{
+				Spring: ui.SpringOptions{
+					Duration: 220 * time.Millisecond,
+					Bounce:   0.12,
+				},
+			},
+			ExitDuration: 130 * time.Millisecond,
+			ExitEase:     ui.EaseIn,
+			Position:     true,
+			Opacity:      true,
+			Pose:         true,
+		}),
+		s.Enter(s.Y(-6), s.Opacity(0)),
+		s.Exit(s.X(-10), s.Opacity(0)),
+	)
 }
 
 // PressScale returns the target scale for interactive buttons.
