@@ -36,6 +36,7 @@ func Switch[V ui.StringValue](on *ui.Signal[bool], label V) *SwitchEl {
 		disabledFn: ui.NewSignalFunc(func() bool { return false }, nil).OwnedWrite(),
 		labelFn:    ui.NewSignalFunc(stringGetter(label), nil).OwnedWrite(),
 	}
+	tokSig := theme.Signal()
 	sw.disabled = ui.NewMemo(func() bool { return sw.disabledFn.Get()() })
 	hovered := ui.NewSignal(false)
 	pressed := ui.NewSignal(false)
@@ -60,7 +61,7 @@ func Switch[V ui.StringValue](on *ui.Signal[bool], label V) *SwitchEl {
 		OnHover(func(h bool) { hovered.Set(h) }).
 		OnPress(func(p bool) { pressed.Set(p) }).
 		Style(s.Dynamic(func() s.Attr {
-			tok := theme.Current()
+			tok := tokSig.Get()
 			cur := s.CursorPointer
 			if sw.disabled.Get() {
 				cur = s.CursorDefault
@@ -78,7 +79,7 @@ func Switch[V ui.StringValue](on *ui.Signal[bool], label V) *SwitchEl {
 					}),
 				).
 				Draw(func(p *ui.Painter, r ui.Rect) {
-					tok := theme.Peek()
+					tok := tokSig.Peek()
 					_, h, pad := switchDimensions(sw.size.Peek())
 					thumbD := h - pad*2
 					isOn := on != nil && on.Peek()
@@ -154,7 +155,7 @@ func Switch[V ui.StringValue](on *ui.Signal[bool], label V) *SwitchEl {
 				})
 
 			ui.Effect(func() {
-				theme.Current()
+				tokSig.Get()
 				if on != nil {
 					on.Get()
 				}
@@ -170,7 +171,7 @@ func Switch[V ui.StringValue](on *ui.Signal[bool], label V) *SwitchEl {
 				ui.Text(func() string { return sw.labelFn.Get()() }).Style(
 					s.SingleLine(true),
 					s.Dynamic(func() s.Attr {
-						tok := theme.Current()
+						tok := tokSig.Get()
 						fg := tok.TextPrimary
 						if sw.disabled.Get() {
 							fg = tok.TextDisabled

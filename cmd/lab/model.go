@@ -78,6 +78,7 @@ type labApp struct {
 
 	// Window & system appearance sync
 	win         *mygo.Window
+	winRef      *windowRef
 	maximized   *ui.Signal[bool]
 	themeSynced bool
 	lastDark    bool
@@ -121,6 +122,35 @@ type labApp struct {
 	accSec1       *ui.Signal[bool]
 	accSec2       *ui.Signal[bool]
 	accSec3       *ui.Signal[bool]
+}
+
+type windowRef struct {
+	win *mygo.Window
+}
+
+func (w *windowRef) Minimize() {
+	if w != nil && w.win != nil {
+		w.win.Minimize()
+	}
+}
+
+func (w *windowRef) ToggleMaximize() {
+	if w != nil && w.win != nil {
+		w.win.ToggleMaximize()
+	}
+}
+
+func (w *windowRef) IsMaximized() bool {
+	if w != nil && w.win != nil {
+		return w.win.IsMaximized()
+	}
+	return false
+}
+
+func (w *windowRef) Close() {
+	if w != nil && w.win != nil {
+		w.win.Close()
+	}
 }
 
 func newLabParam(id int, enabled bool, key, val, desc string) labParam {
@@ -323,6 +353,9 @@ func (a *labApp) computeTokens() theme.Tokens {
 }
 
 func (a *labApp) syncWindowTheme(tok theme.Tokens) {
+	if a.win == nil {
+		return
+	}
 	if !a.themeSynced || a.lastDark != tok.IsDark {
 		a.lastDark = tok.IsDark
 		if tok.IsDark {
@@ -333,7 +366,7 @@ func (a *labApp) syncWindowTheme(tok theme.Tokens) {
 	}
 
 	bgHex := fmt.Sprintf("#%02X%02X%02X", tok.BgCanvas.R, tok.BgCanvas.G, tok.BgCanvas.B)
-	if a.win != nil && (!a.themeSynced || a.lastBgHex != bgHex) {
+	if !a.themeSynced || a.lastBgHex != bgHex {
 		a.lastBgHex = bgHex
 		_ = a.win.SetBackgroundColor(bgHex)
 	}

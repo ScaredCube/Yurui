@@ -47,6 +47,7 @@ func DatePicker(date *ui.Signal[time.Time]) *DatePickerEl {
 		disabledFn: ui.NewSignalFunc(func() bool { return false }, nil).OwnedWrite(),
 	}
 	dp.disabled = ui.NewMemo(func() bool { return dp.disabledFn.Get()() })
+	tokSig := theme.Signal()
 
 	ui.Watch(dp.disabled.Get, func(dis, _ bool) {
 		if dis && dp.open.Peek() {
@@ -69,7 +70,7 @@ func DatePicker(date *ui.Signal[time.Time]) *DatePickerEl {
 	})
 
 	dpMetrics := func(sz ControlSize) (h, fs, px float32) {
-		tok := theme.Current()
+		tok := tokSig.Get()
 		h = controlHeight(tok, sz)
 		fs = controlFontSize(tok, sz)
 		px = 10
@@ -109,7 +110,7 @@ func DatePicker(date *ui.Signal[time.Time]) *DatePickerEl {
 					s.Origin(0.5, 0.5),
 					ui.Animate(&ui.Transition{Animation: motion.Press, Pose: true, Colors: true}),
 					s.Dynamic(func() s.Attr {
-						tok := theme.Current()
+						tok := tokSig.Get()
 						h, _, px := dpMetrics(dp.size.Get())
 						dis := dp.disabled.Get()
 
@@ -152,7 +153,7 @@ func DatePicker(date *ui.Signal[time.Time]) *DatePickerEl {
 					ui.Text(display).Style(
 						s.SingleLine(true),
 						s.Dynamic(func() s.Attr {
-							tok := theme.Current()
+							tok := tokSig.Get()
 							_, fs, _ := dpMetrics(dp.size.Get())
 							fg := tok.TextPrimary
 							if !hasDate.Get() || dp.disabled.Get() {
@@ -181,7 +182,7 @@ func DatePicker(date *ui.Signal[time.Time]) *DatePickerEl {
 									s.Radius(4),
 									s.Cursor(s.CursorPointer),
 									s.Dynamic(func() s.Attr {
-										tok := theme.Current()
+										tok := tokSig.Get()
 										return s.Of(
 											s.Background(s.Transparent),
 											s.Hover(s.Background(tok.BgHover)),
@@ -203,7 +204,7 @@ func DatePicker(date *ui.Signal[time.Time]) *DatePickerEl {
 										s.Width(12),
 										s.Height(12),
 										s.Dynamic(func() s.Attr {
-											tok := theme.Current()
+											tok := tokSig.Get()
 											return s.Of(
 												s.TextColor(tok.TextSecondary),
 												s.GroupHover(s.TextColor(tok.TextPrimary)),
@@ -219,7 +220,7 @@ func DatePicker(date *ui.Signal[time.Time]) *DatePickerEl {
 							s.Height(14),
 							s.NoShrink(true),
 							s.Dynamic(func() s.Attr {
-								tok := theme.Current()
+								tok := tokSig.Get()
 								fg := tok.TextSecondary
 								if dp.disabled.Get() {
 									fg = tok.TextDisabled
@@ -377,6 +378,7 @@ func TimePicker(value *ui.Signal[time.Time]) *TimePickerEl {
 		disabledFn:  ui.NewSignalFunc(func() bool { return false }, nil).OwnedWrite(),
 	}
 	tp.disabled = ui.NewMemo(func() bool { return tp.disabledFn.Get()() })
+	tpTokSig := theme.Signal()
 
 	ui.Watch(tp.disabled.Get, func(dis, _ bool) {
 		if dis && tp.open.Peek() {
@@ -401,7 +403,7 @@ func TimePicker(value *ui.Signal[time.Time]) *TimePickerEl {
 	})
 
 	tpMetrics := func(sz ControlSize) (h, fs, px float32) {
-		tok := theme.Current()
+		tok := tpTokSig.Get()
 		h = controlHeight(tok, sz)
 		fs = controlFontSize(tok, sz)
 		px = 10
@@ -455,7 +457,7 @@ func TimePicker(value *ui.Signal[time.Time]) *TimePickerEl {
 					s.Origin(0.5, 0.5),
 					ui.Animate(&ui.Transition{Animation: motion.Press, Pose: true, Colors: true}),
 					s.Dynamic(func() s.Attr {
-						tok := theme.Current()
+						tok := tpTokSig.Get()
 						h, _, px := tpMetrics(tp.size.Get())
 						dis := tp.disabled.Get()
 
@@ -499,7 +501,7 @@ func TimePicker(value *ui.Signal[time.Time]) *TimePickerEl {
 						s.SingleLine(true),
 						s.Font("monospace"),
 						s.Dynamic(func() s.Attr {
-							tok := theme.Current()
+							tok := tpTokSig.Get()
 							_, fs, _ := tpMetrics(tp.size.Get())
 							fg := tok.TextPrimary
 							if tp.disabled.Get() {
@@ -513,7 +515,7 @@ func TimePicker(value *ui.Signal[time.Time]) *TimePickerEl {
 						s.Height(14),
 						s.NoShrink(true),
 						s.Dynamic(func() s.Attr {
-							tok := theme.Current()
+							tok := tpTokSig.Get()
 							fg := tok.TextSecondary
 							if tp.disabled.Get() {
 								fg = tok.TextDisabled
@@ -532,7 +534,7 @@ func TimePicker(value *ui.Signal[time.Time]) *TimePickerEl {
 						s.Font("monospace"),
 						s.FontWeight(s.Semibold),
 						s.Dynamic(func() s.Attr {
-							tok := theme.Current()
+							tok := tpTokSig.Get()
 							return s.Of(s.FontSize(tok.Type.Body), s.TextColor(tok.TextPrimary))
 						}),
 					)
@@ -555,7 +557,7 @@ func TimePicker(value *ui.Signal[time.Time]) *TimePickerEl {
 							s.FontSize(11),
 							s.FontWeight(s.Semibold),
 							s.PaddingX(6),
-							s.Dynamic(func() s.Attr { return s.TextColor(theme.Current().TextSecondary) }),
+							s.Dynamic(func() s.Attr { return s.TextColor(tpTokSig.Get().TextSecondary) }),
 						)
 						Scroll().Style(s.Width(s.Fill), s.Grow(1)).Children(func() {
 							ui.Column().Style(s.Width(s.Fill), s.Gap(2)).Children(func() {
@@ -573,7 +575,7 @@ func TimePicker(value *ui.Signal[time.Time]) *TimePickerEl {
 					ui.Box().Style(
 						s.Width(1),
 						s.Height(s.Fill),
-						s.Dynamic(func() s.Attr { return s.Background(theme.Current().BorderSubtle) }),
+						s.Dynamic(func() s.Attr { return s.Background(tpTokSig.Get().BorderSubtle) }),
 					)
 
 					// Minutes column (stepped by tp.stepMinutes)
@@ -582,7 +584,7 @@ func TimePicker(value *ui.Signal[time.Time]) *TimePickerEl {
 							s.FontSize(11),
 							s.FontWeight(s.Semibold),
 							s.PaddingX(6),
-							s.Dynamic(func() s.Attr { return s.TextColor(theme.Current().TextSecondary) }),
+							s.Dynamic(func() s.Attr { return s.TextColor(tpTokSig.Get().TextSecondary) }),
 						)
 						Scroll().Style(s.Width(s.Fill), s.Grow(1)).Children(func() {
 							ui.Column().Style(s.Width(s.Fill), s.Gap(2)).Children(func() {
@@ -610,6 +612,7 @@ func TimePicker(value *ui.Signal[time.Time]) *TimePickerEl {
 }
 
 func timeSlotItem(label string, selected ui.Reader[bool], onClick func()) ui.Element {
+	tokSig := theme.Signal()
 	btn := ui.ButtonBase().
 		Label(label).
 		Style(
@@ -621,7 +624,7 @@ func timeSlotItem(label string, selected ui.Reader[bool], onClick func()) ui.Ele
 			s.Cursor(s.CursorPointer),
 			motion.ColorTransition(),
 			s.Dynamic(func() s.Attr {
-				tok := theme.Current()
+				tok := tokSig.Get()
 				if selected.Get() {
 					return s.Background(cachedMixOklab(tok.Accent, tok.BgElevated, 0.80))
 				}
@@ -641,7 +644,7 @@ func timeSlotItem(label string, selected ui.Reader[bool], onClick func()) ui.Ele
 			s.Font("monospace"),
 			s.FontSize(12),
 			s.Dynamic(func() s.Attr {
-				tok := theme.Current()
+				tok := tokSig.Get()
 				if selected.Get() {
 					return s.Of(s.TextColor(tok.Accent), s.FontWeight(s.Semibold))
 				}

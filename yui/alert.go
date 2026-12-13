@@ -25,12 +25,13 @@ func Alert[T, D ui.StringValue](title T, description D) *AlertEl {
 		tone:   ui.NewSignal(ToneAccent).OwnedWrite(),
 		iconFn: ui.NewSignalFunc(func() *ui.SVG { return nil }, nil).OwnedWrite(),
 	}
+	tokSig := theme.Signal()
 
 	type alertPalette struct {
 		accent, tintBg, border, fg s.Color
 	}
 	palette := ui.NewMemo(func() alertPalette {
-		accent, tintBg, border, fg := toneColors(theme.Current(), a.tone.Get())
+		accent, tintBg, border, fg := toneColors(tokSig.Get(), a.tone.Get())
 		return alertPalette{accent: accent, tintBg: tintBg, border: border, fg: fg}
 	})
 
@@ -73,7 +74,7 @@ func Alert[T, D ui.StringValue](title T, description D) *AlertEl {
 						ui.Text(getTitle).Style(
 							s.FontWeight(600),
 							s.Dynamic(func() s.Attr {
-								tok := theme.Current()
+								tok := tokSig.Get()
 								return s.Of(s.FontSize(tok.Type.Body), s.TextColor(tok.TextPrimary))
 							}),
 						)
@@ -81,7 +82,7 @@ func Alert[T, D ui.StringValue](title T, description D) *AlertEl {
 					ui.Show(func() bool { return getDesc() != "" }, func() {
 						ui.Text(getDesc).Style(
 							s.Dynamic(func() s.Attr {
-								tok := theme.Current()
+								tok := tokSig.Get()
 								return s.Of(s.FontSize(tok.Type.Caption), s.TextColor(tok.TextSecondary))
 							}),
 						)
@@ -92,7 +93,7 @@ func Alert[T, D ui.StringValue](title T, description D) *AlertEl {
 				s.NoShrink(true),
 				s.Align(s.Center),
 				s.Dynamic(func() s.Attr {
-					return s.Gap(theme.Current().Space.SM)
+					return s.Gap(tokSig.Get().Space.SM)
 				}),
 			)
 		})

@@ -14,11 +14,13 @@ type PopoverScope struct {
 	panel   ui.Element
 	open    *ui.Signal[bool]
 	frosted *ui.Signal[bool]
+	tokSig  ui.Reader[theme.Tokens]
 }
 
 // Popover renders a floating panel anchored to anchor while open is true.
 // Clicking outside or pressing Escape closes the popover automatically.
 func Popover(anchor ui.Element, open *ui.Signal[bool], fn func(p *PopoverScope), place ...ui.Placement) {
+	tokSig := theme.Signal()
 	ui.PopoverBase(anchor, open, func(panel ui.Element) {
 		frosted := ui.NewSignal(false).OwnedWrite()
 
@@ -30,7 +32,7 @@ func Popover(anchor ui.Element, open *ui.Signal[bool], fn func(p *PopoverScope),
 			s.BorderWidth(1),
 			motion.OverlayTransition(),
 			s.Dynamic(func() s.Attr {
-				tok := theme.Current()
+				tok := tokSig.Get()
 				if frosted.Get() {
 					rim := tok.BorderSubtle
 					if tok.IsDark {
@@ -57,6 +59,7 @@ func Popover(anchor ui.Element, open *ui.Signal[bool], fn func(p *PopoverScope),
 				panel:   panel,
 				open:    open,
 				frosted: frosted,
+				tokSig:  tokSig,
 			})
 		}
 	}, place...)
@@ -83,7 +86,7 @@ func (p *PopoverScope) Frosted() *PopoverScope {
 		p.panel.
 			Material(glass.Blur{Radius: 14}).
 			Draw(func(painter *ui.Painter, r ui.Rect) {
-				tok := theme.Peek()
+				tok := p.tokSig.Peek()
 				tint := tok.BgSurface.Alpha(0.82)
 				if tok.IsDark {
 					tint = tok.BgElevated.Alpha(0.76)
@@ -91,7 +94,7 @@ func (p *PopoverScope) Frosted() *PopoverScope {
 				painter.Fill(r, tint, tok.Radius.Container)
 			})
 		ui.Effect(func() {
-			theme.Current()
+			p.tokSig.Get()
 			p.panel.Repaint()
 		})
 	}

@@ -74,9 +74,10 @@ func IconButton[L ui.StringValue](label L, icon any) *IconButtonEl {
 		activeFn:   ui.NewSignalFunc(func() bool { return false }, nil).OwnedWrite(),
 		iconFn:     ui.NewSignalFunc(svgGetter(icon), nil).OwnedWrite(),
 	}
+	tokSig := theme.Signal()
 	ib.disabled = ui.NewMemo(func() bool { return ib.disabledFn.Get()() })
 	palette := ui.NewMemo(func() buttonPalette {
-		return resolveIconButtonPalette(theme.Current(), ib.variant.Get(), ib.activeFn.Get()(), ib.disabled.Get())
+		return resolveIconButtonPalette(tokSig.Get(), ib.variant.Get(), ib.activeFn.Get()(), ib.disabled.Get())
 	})
 
 	ib.el = ui.ButtonBase().
@@ -86,7 +87,7 @@ func IconButton[L ui.StringValue](label L, icon any) *IconButtonEl {
 		FocusRingOffset(1).
 		Disabled(ib.disabled).
 		Style(s.Dynamic(func() s.Attr {
-			tok := theme.Current()
+			tok := tokSig.Get()
 			dim, _ := iconButtonDim(ib.size.Get())
 			cur := s.CursorPointer
 			if ib.disabled.Get() {
@@ -112,7 +113,7 @@ func IconButton[L ui.StringValue](label L, icon any) *IconButtonEl {
 						Colors:    true,
 					}),
 					s.Dynamic(func() s.Attr {
-						tok := theme.Current()
+						tok := tokSig.Get()
 						dim, _ := iconButtonDim(ib.size.Get())
 						pal := palette.Get()
 						bc, hoverBC, pressBC := pal.border, pal.hoverBorder, pal.pressBorder

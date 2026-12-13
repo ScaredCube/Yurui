@@ -19,6 +19,7 @@ type EmptyStateEl struct {
 
 // EmptyState creates a centered empty-state block with title and optional description.
 func EmptyState[T, D ui.StringValue](title T, description D) *EmptyStateEl {
+	tokSig := theme.Signal()
 	getTitle := stringGetter(title)
 	getDesc := stringGetter(description)
 
@@ -57,7 +58,7 @@ func EmptyState[T, D ui.StringValue](title T, description D) *EmptyStateEl {
 					s.SingleLine(true),
 					s.FontWeight(600),
 					s.Dynamic(func() s.Attr {
-						tok := theme.Current()
+						tok := tokSig.Get()
 						return s.Of(s.FontSize(tok.Type.Body), s.TextColor(tok.TextPrimary))
 					}),
 				)
@@ -67,7 +68,7 @@ func EmptyState[T, D ui.StringValue](title T, description D) *EmptyStateEl {
 					s.MaxWidth(340),
 					s.MarginTop(4),
 					s.Dynamic(func() s.Attr {
-						tok := theme.Current()
+						tok := tokSig.Get()
 						return s.Of(s.FontSize(tok.Type.Caption), s.TextColor(tok.TextSecondary))
 					}),
 				)
@@ -81,7 +82,7 @@ func EmptyState[T, D ui.StringValue](title T, description D) *EmptyStateEl {
 					if es.hasAction.Get() {
 						mt = 12
 					}
-					return s.Of(s.Gap(theme.Current().Space.SM), s.MarginTop(mt))
+					return s.Of(s.Gap(tokSig.Get().Space.SM), s.MarginTop(mt))
 				}),
 			)
 		})

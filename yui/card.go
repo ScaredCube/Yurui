@@ -16,11 +16,12 @@ type CardEl struct {
 
 // Card creates a Warm & Quiet surface card container.
 func Card() *CardEl {
+	tokSig := theme.Signal()
 	elevated := ui.NewSignal(false).OwnedWrite()
 	el := ui.Column().Style(
 		s.BorderWidth(1),
 		s.Dynamic(func() s.Attr {
-			tok := theme.Current()
+			tok := tokSig.Get()
 			bg := tok.BgSurface
 			border := tok.BorderSubtle
 			sh := s.BoxShadow{}
@@ -111,6 +112,7 @@ func (c *CardEl) Element() ui.Element {
 
 // CardHeader renders a compact title and optional muted subtitle block for a card.
 func CardHeader[T, S ui.StringValue](title T, subtitle S) ui.Element {
+	tokSig := theme.Signal()
 	getTitle := stringGetter(title)
 	getSub := stringGetter(subtitle)
 	return ui.Column().Style(s.Gap(2)).Children(func() {
@@ -118,7 +120,7 @@ func CardHeader[T, S ui.StringValue](title T, subtitle S) ui.Element {
 			ui.Text(getTitle).Style(
 				s.FontWeight(600),
 				s.Dynamic(func() s.Attr {
-					tok := theme.Current()
+					tok := tokSig.Get()
 					return s.Of(s.FontSize(tok.Type.Title), s.TextColor(tok.TextPrimary))
 				}),
 			)
@@ -126,7 +128,7 @@ func CardHeader[T, S ui.StringValue](title T, subtitle S) ui.Element {
 		ui.Show(func() bool { return getSub() != "" }, func() {
 			ui.Text(getSub).Style(
 				s.Dynamic(func() s.Attr {
-					tok := theme.Current()
+					tok := tokSig.Get()
 					return s.Of(s.FontSize(tok.Type.Caption), s.TextColor(tok.TextSecondary))
 				}),
 			)
@@ -136,12 +138,13 @@ func CardHeader[T, S ui.StringValue](title T, subtitle S) ui.Element {
 
 // Divider renders a crisp 1px horizontal divider using BorderSubtle.
 func Divider() ui.Element {
+	tokSig := theme.Signal()
 	return ui.Box().Style(
 		s.Height(1),
 		s.Width(s.Fill),
 		s.NoShrink(true),
 		s.Dynamic(func() s.Attr {
-			return s.Background(theme.Current().BorderSubtle)
+			return s.Background(tokSig.Get().BorderSubtle)
 		}),
 	)
 }

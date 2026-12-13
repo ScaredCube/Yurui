@@ -33,6 +33,7 @@ func StepSlider(value *ui.Signal[float64], lo, hi, step float64) *SliderEl {
 }
 
 func newSlider(value *ui.Signal[float64], lo, hi, step float64, opts ...ui.SliderOptions) *SliderEl {
+	tokSig := theme.Signal()
 	sl := &SliderEl{
 		el:         ui.SliderBase(value, lo, hi, opts...),
 		disabledFn: ui.NewSignalFunc(func() bool { return false }, nil).OwnedWrite(),
@@ -114,7 +115,7 @@ func newSlider(value *ui.Signal[float64], lo, hi, step float64, opts ...ui.Slide
 			}),
 		).
 		Draw(func(p *ui.Painter, r ui.Rect) {
-			tok := theme.Peek()
+			tok := tokSig.Peek()
 			dis := lastDis
 			displayFrac := fracAnim.Peek()
 			heldVal := heldAnim.Peek()
@@ -194,7 +195,7 @@ func newSlider(value *ui.Signal[float64], lo, hi, step float64, opts ...ui.Slide
 		})
 
 	ui.Effect(func() {
-		theme.Current()
+		tokSig.Get()
 		lastDis = sl.disabled.Get()
 		heldAnim.Get()
 		hoverAnim.Get()

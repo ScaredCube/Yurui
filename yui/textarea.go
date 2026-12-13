@@ -42,9 +42,10 @@ func TextArea(value *ui.Signal[string]) *TextAreaEl {
 		ReadOnly(ta.readOnly)
 	ta.ta = el
 	el.OnPressInside(clearActiveScrollOwner)
+	tokSig := theme.Signal()
 
 	ringColor := ui.NewMemo(func() s.Color {
-		tok := theme.Current()
+		tok := tokSig.Get()
 		if ta.invalid.Get() && !ta.disabled.Get() {
 			return tok.Danger.Alpha(0.40)
 		}
@@ -61,7 +62,7 @@ func TextArea(value *ui.Signal[string]) *TextAreaEl {
 			s.BorderWidth(1),
 			motion.ColorTransition(),
 			s.Dynamic(func() s.Attr {
-				tok := theme.Current()
+				tok := tokSig.Get()
 				dis := ta.disabled.Get()
 				inv := ta.invalid.Get()
 				ro := ta.readOnly.Get()

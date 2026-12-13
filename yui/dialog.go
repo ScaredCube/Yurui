@@ -10,20 +10,22 @@ import (
 
 // DialogScope exposes structured header/body/footer builders inside an open Dialog.
 type DialogScope struct {
-	panel ui.Element
-	open  *ui.Signal[bool]
+	panel  ui.Element
+	open   *ui.Signal[bool]
+	tokSig ui.Reader[theme.Tokens]
 }
 
 // Dialog renders a centered modal dialog over a dimmed scrim while open is true.
 // Clicking outside the panel or pressing Escape closes the dialog automatically.
 func Dialog(open *ui.Signal[bool], fn func(d *DialogScope)) {
+	tokSig := theme.Signal()
 	ui.DialogBase(open, func(backdrop, panel ui.Element) {
 		backdrop.Style(
 			s.Padding(24),
 			motion.DialogBackdropTransition(),
 			s.Dynamic(func() s.Attr {
 				scrim := s.RGBA(0, 0, 0, 0.34)
-				if theme.Current().IsDark {
+				if tokSig.Get().IsDark {
 					scrim = s.RGBA(0, 0, 0, 0.54)
 				}
 				return s.Background(scrim)
@@ -39,7 +41,7 @@ func Dialog(open *ui.Signal[bool], fn func(d *DialogScope)) {
 			s.BorderWidth(1),
 			motion.DialogPanelTransition(),
 			s.Dynamic(func() s.Attr {
-				tok := theme.Current()
+				tok := tokSig.Get()
 				return s.Of(
 					s.Background(tok.BgElevated),
 					s.BorderColor(tok.BorderSubtle),
@@ -50,8 +52,9 @@ func Dialog(open *ui.Signal[bool], fn func(d *DialogScope)) {
 
 		if fn != nil {
 			fn(&DialogScope{
-				panel: panel,
-				open:  open,
+				panel:  panel,
+				open:   open,
+				tokSig: tokSig,
 			})
 		}
 	})
@@ -76,14 +79,14 @@ func (d *DialogScope) Header(title, description string) {
 		s.Width(s.Fill),
 		s.Justify(s.SpaceBetween),
 		s.Align(s.Start),
-		s.Dynamic(func() s.Attr { return s.Gap(theme.Current().Space.MD) }),
+		s.Dynamic(func() s.Attr { return s.Gap(d.tokSig.Get().Space.MD) }),
 	).Children(func() {
 		ui.Column().Style(s.Grow(1), s.Gap(4)).Children(func() {
 			if title != "" {
 				ui.Text(title).Style(
 					s.FontWeight(600),
 					s.Dynamic(func() s.Attr {
-						tok := theme.Current()
+						tok := d.tokSig.Get()
 						return s.Of(s.FontSize(tok.Type.Title), s.TextColor(tok.TextPrimary))
 					}),
 				)
@@ -91,7 +94,7 @@ func (d *DialogScope) Header(title, description string) {
 			if description != "" {
 				ui.Text(description).Style(
 					s.Dynamic(func() s.Attr {
-						tok := theme.Current()
+						tok := d.tokSig.Get()
 						return s.Of(s.FontSize(tok.Type.Caption), s.TextColor(tok.TextSecondary))
 					}),
 				)
@@ -109,7 +112,7 @@ func (d *DialogScope) Body(fn func()) {
 	}
 	ui.Column().Style(
 		s.Width(s.Fill),
-		s.Dynamic(func() s.Attr { return s.Gap(theme.Current().Space.MD) }),
+		s.Dynamic(func() s.Attr { return s.Gap(d.tokSig.Get().Space.MD) }),
 	).Children(fn)
 }
 
@@ -122,6 +125,6 @@ func (d *DialogScope) Footer(fn func()) {
 		s.Width(s.Fill),
 		s.Justify(s.End),
 		s.Align(s.Center),
-		s.Dynamic(func() s.Attr { return s.Gap(theme.Current().Space.SM) }),
+		s.Dynamic(func() s.Attr { return s.Gap(d.tokSig.Get().Space.SM) }),
 	).Children(fn)
 }

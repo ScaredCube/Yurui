@@ -73,6 +73,7 @@ func ShowToastAction(title, description string, tone Tone, actionLabel string, o
 // ToastViewport renders active notifications in the bottom-right corner with a
 // translucent frosted-glass backdrop, whisper-thin border, and spring stack transitions.
 func ToastViewport() {
+	tokSig := theme.Signal()
 	ui.ToastViewportBase(func(viewport ui.Element) {
 		viewport.Style(
 			s.Position(s.Absolute),
@@ -96,7 +97,7 @@ func ToastViewport() {
 				s.BorderWidth(1),
 				motion.ToastTransition(),
 				s.Dynamic(func() s.Attr {
-					tok := theme.Current()
+					tok := tokSig.Get()
 					rim := tok.BorderSubtle
 					if tok.IsDark {
 						rim = s.RGBA(255, 255, 255, 0.10)
@@ -109,7 +110,7 @@ func ToastViewport() {
 				}),
 			).
 			Draw(func(p *ui.Painter, r ui.Rect) {
-				tok := theme.Peek()
+				tok := tokSig.Peek()
 				tint := tok.BgSurface.Alpha(0.80)
 				if tok.IsDark {
 					tint = tok.BgElevated.Alpha(0.74)
@@ -118,7 +119,7 @@ func ToastViewport() {
 			})
 
 		ui.Effect(func() {
-			theme.Current()
+			tokSig.Get()
 			t.Root.Repaint()
 		})
 
@@ -129,7 +130,7 @@ func ToastViewport() {
 			s.Radius(1.5),
 			s.NoShrink(true),
 			s.Dynamic(func() s.Attr {
-				accent, _, _, _ := toneColors(theme.Current(), tone)
+				accent, _, _, _ := toneColors(tokSig.Get(), tone)
 				return s.Background(accent)
 			}),
 		)
@@ -139,7 +140,7 @@ func ToastViewport() {
 				ui.Text(t.Title).Style(
 					s.FontWeight(600),
 					s.Dynamic(func() s.Attr {
-						tok := theme.Current()
+						tok := tokSig.Get()
 						return s.Of(s.FontSize(tok.Type.Body), s.TextColor(tok.TextPrimary))
 					}),
 				)
@@ -147,7 +148,7 @@ func ToastViewport() {
 			if t.Description != "" {
 				ui.Text(t.Description).Style(
 					s.Dynamic(func() s.Attr {
-						tok := theme.Current()
+						tok := tokSig.Get()
 						return s.Of(s.FontSize(tok.Type.Caption), s.TextColor(tok.TextSecondary))
 					}),
 				)
@@ -163,7 +164,7 @@ func ToastViewport() {
 					s.BorderWidth(1),
 					s.Cursor(s.CursorPointer),
 					s.Dynamic(func() s.Attr {
-						tok := theme.Current()
+						tok := tokSig.Get()
 						rim := tok.BorderSubtle
 						if tok.IsDark {
 							rim = s.RGBA(255, 255, 255, 0.10)
@@ -182,7 +183,7 @@ func ToastViewport() {
 						s.SingleLine(true),
 						s.FontWeight(500),
 						s.Dynamic(func() s.Attr {
-							tok := theme.Current()
+							tok := tokSig.Get()
 							return s.Of(s.FontSize(tok.Type.Caption), s.TextColor(tok.TextPrimary))
 						}),
 					)
@@ -199,7 +200,7 @@ func ToastViewport() {
 				s.Justify(s.Center),
 				s.Cursor(s.CursorPointer),
 				s.Dynamic(func() s.Attr {
-					tok := theme.Current()
+					tok := tokSig.Get()
 					return s.Of(
 						s.Radius(tok.Radius.Control),
 						s.Background(s.Transparent),
@@ -212,7 +213,7 @@ func ToastViewport() {
 				ui.Icon(IconClose()).Style(
 					s.Width(14),
 					s.Height(14),
-					s.Dynamic(func() s.Attr { return s.TextColor(theme.Current().TextSecondary) }),
+					s.Dynamic(func() s.Attr { return s.TextColor(tokSig.Get().TextSecondary) }),
 				)
 			})
 	})

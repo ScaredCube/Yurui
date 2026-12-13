@@ -178,6 +178,7 @@ func colResizeHandle(
 	held := ui.NewSignal(false)
 	hovered := ui.NewSignal(false)
 	var lastWinX float32
+	tokSig := theme.Signal()
 
 	handle := ui.Box().
 		Style(
@@ -215,7 +216,7 @@ func colResizeHandle(
 			}
 		}).
 		Draw(func(p *ui.Painter, r ui.Rect) {
-			tok := theme.Peek()
+			tok := tokSig.Peek()
 			lineCol := tok.BorderSubtle
 			if held.Peek() || hovered.Peek() {
 				lineCol = tok.Accent
@@ -229,7 +230,7 @@ func colResizeHandle(
 		})
 
 	ui.Effect(func() {
-		theme.Current()
+		tokSig.Get()
 		held.Get()
 		hovered.Get()
 		handle.Repaint()
@@ -262,6 +263,7 @@ func Table[T any, K comparable, V ui.ListValue[T]](items V, key func(T) K, cols 
 		bordered:     ui.NewSignal(true).OwnedWrite(),
 		rowMenu:      ui.NewSignalFunc[func(*MenuScope, T)](nil, nil).OwnedWrite(),
 	}
+	tokSig := theme.Signal()
 
 	specs := make([]colSpec, len(cols))
 	minWidths := make([]float32, len(cols))
@@ -288,7 +290,7 @@ func Table[T any, K comparable, V ui.ListValue[T]](items V, key func(T) K, cols 
 			s.Width(s.Fill),
 			s.Overflow(s.Clip),
 			s.Dynamic(func() s.Attr {
-				tok := theme.Current()
+				tok := tokSig.Get()
 				bw := float32(0)
 				bc := s.Transparent
 				if t.bordered.Get() {
@@ -317,7 +319,7 @@ func Table[T any, K comparable, V ui.ListValue[T]](items V, key func(T) K, cols 
 					s.Overflow(s.Clip),
 					s.BorderWidth(0, 0, 1, 0),
 					s.Dynamic(func() s.Attr {
-						tok := theme.Current()
+						tok := tokSig.Get()
 						return s.Of(
 							s.Background(cachedMixOklab(tok.BgMuted, tok.BgSurface, 0.45)),
 							s.BorderColor(tok.BorderSubtle),
@@ -358,7 +360,7 @@ func Table[T any, K comparable, V ui.ListValue[T]](items V, key func(T) K, cols 
 								s.SingleLine(true),
 								s.FontSize(11.5),
 								s.FontWeight(600),
-								s.Dynamic(func() s.Attr { return s.TextColor(theme.Current().TextSecondary) }),
+								s.Dynamic(func() s.Attr { return s.TextColor(tokSig.Get().TextSecondary) }),
 							)
 						})
 
@@ -379,7 +381,7 @@ func Table[T any, K comparable, V ui.ListValue[T]](items V, key func(T) K, cols 
 						s.Overflow(s.Clip),
 						s.BorderWidth(0, 0, 1, 0),
 						s.Dynamic(func() s.Attr {
-							return s.BorderColor(theme.Current().BorderSubtle.Alpha(0.55))
+							return s.BorderColor(tokSig.Get().BorderSubtle.Alpha(0.55))
 						}),
 					).
 					Children(func() {
@@ -414,16 +416,18 @@ func Table[T any, K comparable, V ui.ListValue[T]](items V, key func(T) K, cols 
 						}
 					})
 
-				rmOpen := ui.NewSignal(false)
-				ui.Watch(rmOpen.Get, func(open, _ bool) {
-					if open {
-						t.sel.Set(key(item))
-					}
-				})
-				ContextMenu(r.Element(), rmOpen, func(m *MenuScope) {
-					if fn := t.rowMenu.Peek(); fn != nil {
-						fn(m, item)
-					}
+				ui.Show(func() bool { return t.rowMenu.Get() != nil }, func() {
+					rmOpen := ui.NewSignal(false)
+					ui.Watch(rmOpen.Get, func(open, _ bool) {
+						if open && t.rowMenu.Peek() != nil {
+							t.sel.Set(key(item))
+						}
+					})
+					ContextMenu(r.Element(), rmOpen, func(m *MenuScope) {
+						if fn := t.rowMenu.Peek(); fn != nil {
+							fn(m, item)
+						}
+					})
 				})
 			}).
 				Select(t.sel).
@@ -432,7 +436,7 @@ func Table[T any, K comparable, V ui.ListValue[T]](items V, key func(T) K, cols 
 				Style(s.Width(s.Fill), s.Grow(1))
 
 			ui.Effect(func() {
-				tok := theme.Current()
+				tok := tokSig.Get()
 				selBg := cachedMixOklab(tok.Accent, tok.BgSurface, 0.85)
 				if t.hasCustomSel.Get() {
 					selBg = t.customSel.Get()

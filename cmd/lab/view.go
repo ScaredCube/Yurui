@@ -36,8 +36,8 @@ func (a *labApp) view() {
 		).
 		Children(func() {
 			var winCtrl yui.WindowController
-			if a.win != nil {
-				winCtrl = a.win
+			if a.winRef != nil {
+				winCtrl = a.winRef
 			}
 			yui.TitleBar("Yurui", subtitle, winCtrl).
 				Maximized(a.maximized).

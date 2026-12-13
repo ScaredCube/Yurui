@@ -38,6 +38,7 @@ func TabsWithIcons(active *ui.Signal[int], items ...TabItem) *TabsEl {
 	}
 
 	parts := ui.SegmentedBase(active)
+	tokSig := theme.Signal()
 	track := parts.Group
 	t.track = track
 
@@ -47,7 +48,7 @@ func TabsWithIcons(active *ui.Signal[int], items ...TabItem) *TabsEl {
 	initialized := false
 
 	tabMetrics := func(sz ControlSize) (h, fs, iconDim float32) {
-		tok := theme.Current()
+		tok := tokSig.Get()
 		h = controlHeight(tok, sz)
 		fs = controlFontSize(tok, sz)
 		iconDim = 14
@@ -66,7 +67,7 @@ func TabsWithIcons(active *ui.Signal[int], items ...TabItem) *TabsEl {
 		s.Padding(3),
 		s.Gap(2),
 		s.Dynamic(func() s.Attr {
-			tok := theme.Current()
+			tok := tokSig.Get()
 			h, _, _ := tabMetrics(t.size.Get())
 			if t.full.Get() {
 				return s.Of(
@@ -105,7 +106,7 @@ func TabsWithIcons(active *ui.Signal[int], items ...TabItem) *TabsEl {
 				s.PaddingX(12),
 				s.Cursor(s.CursorPointer),
 				s.Dynamic(func() s.Attr {
-					tok := theme.Current()
+					tok := tokSig.Get()
 					if t.full.Get() {
 						return s.Of(s.Radius(tok.Radius.Control), s.Width(0), s.Grow(1))
 					}
@@ -116,7 +117,7 @@ func TabsWithIcons(active *ui.Signal[int], items ...TabItem) *TabsEl {
 					ui.Icon(item.Icon).Style(
 						s.NoShrink(true),
 						s.Dynamic(func() s.Attr {
-							tok := theme.Current()
+							tok := tokSig.Get()
 							_, _, iconDim := tabMetrics(t.size.Get())
 							if isSel.Get() {
 								return s.Of(s.Width(iconDim), s.Height(iconDim), s.TextColor(tok.TextPrimary))
@@ -133,7 +134,7 @@ func TabsWithIcons(active *ui.Signal[int], items ...TabItem) *TabsEl {
 				ui.Text(item.Label).Style(
 					s.SingleLine(true),
 					s.Dynamic(func() s.Attr {
-						tok := theme.Current()
+						tok := tokSig.Get()
 						_, fs, _ := tabMetrics(t.size.Get())
 						if isSel.Get() {
 							return s.Of(s.FontSize(fs), s.FontWeight(600), s.TextColor(tok.TextPrimary))
@@ -155,7 +156,7 @@ func TabsWithIcons(active *ui.Signal[int], items ...TabItem) *TabsEl {
 		if n == 0 {
 			return
 		}
-		tok := theme.Peek()
+		tok := tokSig.Peek()
 		sel := 0
 		if active != nil {
 			sel = active.Peek()
@@ -201,7 +202,7 @@ func TabsWithIcons(active *ui.Signal[int], items ...TabItem) *TabsEl {
 	})
 
 	ui.Effect(func() {
-		theme.Current()
+		tokSig.Get()
 		if active != nil {
 			active.Get()
 		}

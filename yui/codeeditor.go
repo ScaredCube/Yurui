@@ -72,11 +72,13 @@ func CodeEditor(value *ui.Signal[string], lang CodeLang) *CodeEditorEl {
 
 // CodeView creates a read-only syntax-highlighted code viewer with Copy support.
 func CodeView[V ui.StringValue](code V, lang CodeLang) *CodeEditorEl {
-	getCode := stringGetter(code)
+	getCode, reactive := stringGetterReactive(code)
 	val := ui.NewSignal(ui.Untrack(getCode)).OwnedWrite()
-	ui.Effect(func() {
-		val.Set(getCode())
-	})
+	if reactive {
+		ui.Watch(getCode, func(v, _ string) {
+			val.Set(v)
+		})
+	}
 	return newCodeEditor(val, lang, true)
 }
 
@@ -91,6 +93,7 @@ func newCodeEditor(value *ui.Signal[string], lang CodeLang, defaultReadOnly bool
 		titleFn:    ui.NewSignalFunc(func() string { return "" }, nil).OwnedWrite(),
 		placeFn:    ui.NewSignalFunc(func() string { return "" }, nil).OwnedWrite(),
 	}
+	tokSig := theme.Signal()
 	ce.readOnly = ui.NewMemo(func() bool { return defaultReadOnly || ce.readOnlyFn.Get()() })
 	ce.disabled = ui.NewMemo(func() bool { return ce.disabledFn.Get()() })
 	ce.invalid = ui.NewMemo(func() bool { return ce.invalidFn.Get()() })
@@ -133,7 +136,7 @@ func newCodeEditor(value *ui.Signal[string], lang CodeLang, defaultReadOnly bool
 			s.Overflow(s.Clip),
 			motion.ColorTransition(),
 			s.Dynamic(func() s.Attr {
-				tok := theme.Current()
+				tok := tokSig.Get()
 				dis := ce.disabled.Get()
 				inv := ce.invalid.Get()
 				ro := ce.readOnly.Get()
@@ -178,7 +181,7 @@ func newCodeEditor(value *ui.Signal[string], lang CodeLang, defaultReadOnly bool
 						s.Align(s.Center),
 						s.Gap(8),
 						s.Dynamic(func() s.Attr {
-							tok := theme.Current()
+							tok := tokSig.Get()
 							return s.Of(
 								s.Background(cachedMixOklab(tok.BgMuted, tok.BgSurface, 0.45)),
 								s.BorderColor(tok.BorderSubtle),
@@ -195,7 +198,7 @@ func newCodeEditor(value *ui.Signal[string], lang CodeLang, defaultReadOnly bool
 									s.Font("monospace"),
 									s.FontSize(11.5),
 									s.FontWeight(s.Medium),
-									s.Dynamic(func() s.Attr { return s.TextColor(theme.Current().TextSecondary) }),
+									s.Dynamic(func() s.Attr { return s.TextColor(tokSig.Get().TextSecondary) }),
 								)
 							})
 
@@ -219,7 +222,7 @@ func newCodeEditor(value *ui.Signal[string], lang CodeLang, defaultReadOnly bool
 								s.MarginRight(4),
 								s.Font("monospace"),
 								s.FontSize(11),
-								s.Dynamic(func() s.Attr { return s.TextColor(theme.Current().TextSecondary) }),
+								s.Dynamic(func() s.Attr { return s.TextColor(tokSig.Get().TextSecondary) }),
 							)
 
 							if lang == LangJSON && !defaultReadOnly {
@@ -268,7 +271,7 @@ func newCodeEditor(value *ui.Signal[string], lang CodeLang, defaultReadOnly bool
 				Placeholder(func() string { return ce.placeFn.Get()() }).
 				ReadOnly(ce.readOnly).
 				TextRanges(func() []ui.TextRange {
-					return highlightCode(value.Get(), lang, theme.Current())
+					return highlightCode(value.Get(), lang, tokSig.Get())
 				})
 			ce.ed = ed
 
@@ -284,7 +287,7 @@ func newCodeEditor(value *ui.Signal[string], lang CodeLang, defaultReadOnly bool
 					s.LineHeight(1.55),
 					s.TabSize(2),
 					s.Dynamic(func() s.Attr {
-						tok := theme.Current()
+						tok := tokSig.Get()
 						fg := tok.TextPrimary
 						if ce.disabled.Get() {
 							fg = tok.TextDisabled
@@ -541,6 +544,7 @@ func (ce *CodeEditorEl) applyAutoPairOrSkip(prevRunes, curRunes []rune, selS, se
 
 func codeHeaderBtn[V ui.StringValue, D ui.BoolValue](label V, width float32, disabled D, onClick func()) ui.Element {
 	disFn := boolGetter(disabled)
+	tokSig := theme.Signal()
 	btn := ui.ButtonBase().
 		Group().
 		Label(label).
@@ -556,7 +560,7 @@ func codeHeaderBtn[V ui.StringValue, D ui.BoolValue](label V, width float32, dis
 			s.Radius(4),
 			motion.ColorTransition(),
 			s.Dynamic(func() s.Attr {
-				tok := theme.Current()
+				tok := tokSig.Get()
 				if disFn() {
 					return s.Of(s.Background(s.Transparent), s.Cursor(s.CursorDefault))
 				}
@@ -577,7 +581,7 @@ func codeHeaderBtn[V ui.StringValue, D ui.BoolValue](label V, width float32, dis
 			s.FontSize(11.5),
 			s.FontWeight(s.Medium),
 			s.Dynamic(func() s.Attr {
-				tok := theme.Current()
+				tok := tokSig.Get()
 				if disFn() {
 					return s.TextColor(tok.TextDisabled)
 				}

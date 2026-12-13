@@ -14,6 +14,7 @@ type KbdEl struct {
 
 // Kbd creates a compact keycap hint (e.g. "Ctrl+Enter").
 func Kbd[V ui.StringValue](keys V) *KbdEl {
+	tokSig := theme.Signal()
 	el := ui.Row().
 		Style(
 			s.NoShrink(true),
@@ -24,7 +25,7 @@ func Kbd[V ui.StringValue](keys V) *KbdEl {
 			s.Radius(4),
 			s.BorderWidth(1, 1, 2, 1),
 			s.Dynamic(func() s.Attr {
-				tok := theme.Current()
+				tok := tokSig.Get()
 				return s.Of(s.Background(tok.BgMuted), s.BorderColor(tok.BorderSubtle))
 			}),
 		).
@@ -35,7 +36,7 @@ func Kbd[V ui.StringValue](keys V) *KbdEl {
 				s.FontSize(11),
 				s.FontWeight(500),
 				s.Dynamic(func() s.Attr {
-					return s.TextColor(theme.Current().TextSecondary)
+					return s.TextColor(tokSig.Get().TextSecondary)
 				}),
 			)
 		})

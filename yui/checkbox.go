@@ -51,6 +51,7 @@ func CheckboxState[V ui.StringValue](state *ui.Signal[ui.CheckState], label V) *
 }
 
 func newCheckbox(el ui.Element, readState func() ui.CheckState, initialLabel func() string) *CheckboxEl {
+	tokSig := theme.Signal()
 	cb := &CheckboxEl{
 		el:         el,
 		size:       ui.NewSignal(SizeMD).OwnedWrite(),
@@ -73,7 +74,7 @@ func newCheckbox(el ui.Element, readState func() ui.CheckState, initialLabel fun
 		Label(func() string { return cb.labelFn.Get()() }).
 		OnHover(func(h bool) { hovered.Set(h) }).
 		Style(s.Dynamic(func() s.Attr {
-			tok := theme.Current()
+			tok := tokSig.Get()
 			cur := s.CursorPointer
 			if cb.disabled.Get() {
 				cur = s.CursorDefault
@@ -98,7 +99,7 @@ func newCheckbox(el ui.Element, readState func() ui.CheckState, initialLabel fun
 					}),
 				).
 				Draw(func(p *ui.Painter, r ui.Rect) {
-					tok := theme.Peek()
+					tok := tokSig.Peek()
 					st := lastState
 					active := st != ui.CheckOff
 					dis := lastDis
@@ -171,7 +172,7 @@ func newCheckbox(el ui.Element, readState func() ui.CheckState, initialLabel fun
 				})
 
 			ui.Effect(func() {
-				theme.Current()
+				tokSig.Get()
 				lastState = stateMemo.Get()
 				markAnim.Get()
 				lastDis = cb.disabled.Get()
@@ -184,7 +185,7 @@ func newCheckbox(el ui.Element, readState func() ui.CheckState, initialLabel fun
 				ui.Text(func() string { return cb.labelFn.Get()() }).Style(
 					s.SingleLine(true),
 					s.Dynamic(func() s.Attr {
-						tok := theme.Current()
+						tok := tokSig.Get()
 						fg := tok.TextPrimary
 						if cb.disabled.Get() {
 							fg = tok.TextDisabled

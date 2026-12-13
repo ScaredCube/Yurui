@@ -27,6 +27,7 @@ type CollapsibleEl struct {
 
 // Collapsible creates an expandable disclosure block bound to open.
 func Collapsible[V ui.StringValue](title V, open *ui.Signal[bool], content func()) *CollapsibleEl {
+	tokSig := theme.Signal()
 	col := &CollapsibleEl{
 		iconFn: ui.NewSignalFunc(func() *ui.SVG { return nil }, nil).OwnedWrite(),
 	}
@@ -46,7 +47,7 @@ func Collapsible[V ui.StringValue](title V, open *ui.Signal[bool], content func(
 				s.Align(s.Center),
 				s.Cursor(s.CursorPointer),
 				s.Dynamic(func() s.Attr {
-					tok := theme.Current()
+					tok := tokSig.Get()
 					return s.Of(
 						s.Radius(tok.Radius.Control),
 						s.Background(s.Transparent),
@@ -63,14 +64,14 @@ func Collapsible[V ui.StringValue](title V, open *ui.Signal[bool], content func(
 							s.Height(15),
 							s.NoShrink(true),
 							s.MarginRight(8),
-							s.Dynamic(func() s.Attr { return s.TextColor(theme.Current().TextSecondary) }),
+							s.Dynamic(func() s.Attr { return s.TextColor(tokSig.Get().TextSecondary) }),
 						)
 					})
 					ui.Text(title).Style(
 						s.SingleLine(true),
 						s.FontWeight(500),
 						s.Dynamic(func() s.Attr {
-							tok := theme.Current()
+							tok := tokSig.Get()
 							return s.Of(s.FontSize(tok.Type.Body), s.TextColor(tok.TextPrimary))
 						}),
 					)
@@ -83,7 +84,7 @@ func Collapsible[V ui.StringValue](title V, open *ui.Signal[bool], content func(
 					s.Rotate(0),
 					s.When(open, s.Rotate(90)),
 					collapsibleChevronTransition,
-					s.Dynamic(func() s.Attr { return s.TextColor(theme.Current().TextSecondary) }),
+					s.Dynamic(func() s.Attr { return s.TextColor(tokSig.Get().TextSecondary) }),
 				)
 			})
 
@@ -95,7 +96,7 @@ func Collapsible[V ui.StringValue](title V, open *ui.Signal[bool], content func(
 				collapsiblePanelTransition,
 				s.Enter(s.Collapse(true), s.Opacity(0)),
 				s.Exit(s.Collapse(true), s.Opacity(0)),
-				s.Dynamic(func() s.Attr { return s.Gap(theme.Current().Space.SM) }),
+				s.Dynamic(func() s.Attr { return s.Gap(tokSig.Get().Space.SM) }),
 			)
 			if content != nil {
 				content()
@@ -137,6 +138,7 @@ type AccordionScope struct {
 
 // Accordion creates a grouped accordion container.
 func Accordion(fn func(a *AccordionScope)) *AccordionEl {
+	tokSig := theme.Signal()
 	parts := ui.AccordionBase()
 	root := parts.Root
 	root.Style(
@@ -145,7 +147,7 @@ func Accordion(fn func(a *AccordionScope)) *AccordionEl {
 		s.BorderWidth(1),
 		s.Overflow(s.Clip),
 		s.Dynamic(func() s.Attr {
-			tok := theme.Current()
+			tok := tokSig.Get()
 			return s.Of(
 				s.Background(tok.BgSurface),
 				s.BorderColor(tok.BorderSubtle),
@@ -171,6 +173,7 @@ func (a *AccordionEl) Element() ui.Element {
 
 // Item adds an accordion section bound to open.
 func (a *AccordionScope) Item(title any, open *ui.Signal[bool], content func()) ui.Element {
+	tokSig := theme.Signal()
 	getTitle := anyStringGetter(title)
 	idx := a.count
 	a.count++
@@ -181,7 +184,7 @@ func (a *AccordionScope) Item(title any, open *ui.Signal[bool], content func()) 
 		s.NoShrink(true),
 		s.Dynamic(func() s.Attr {
 			if idx > 0 {
-				return s.Of(s.BorderWidth(1, 0, 0, 0), s.BorderColor(theme.Current().BorderSubtle))
+				return s.Of(s.BorderWidth(1, 0, 0, 0), s.BorderColor(tokSig.Get().BorderSubtle))
 			}
 			return s.BorderWidth(0)
 		}),
@@ -199,7 +202,7 @@ func (a *AccordionScope) Item(title any, open *ui.Signal[bool], content func()) 
 				s.Align(s.Center),
 				s.Cursor(s.CursorPointer),
 				s.Dynamic(func() s.Attr {
-					tok := theme.Current()
+					tok := tokSig.Get()
 					return s.Of(
 						s.Background(s.Transparent),
 						s.Hover(s.Background(tok.BgHover)),
@@ -212,7 +215,7 @@ func (a *AccordionScope) Item(title any, open *ui.Signal[bool], content func()) 
 					s.SingleLine(true),
 					s.FontWeight(500),
 					s.Dynamic(func() s.Attr {
-						tok := theme.Current()
+						tok := tokSig.Get()
 						return s.Of(s.FontSize(tok.Type.Body), s.TextColor(tok.TextPrimary))
 					}),
 				)
@@ -224,7 +227,7 @@ func (a *AccordionScope) Item(title any, open *ui.Signal[bool], content func()) 
 					s.Rotate(0),
 					s.When(open, s.Rotate(90)),
 					collapsibleChevronTransition,
-					s.Dynamic(func() s.Attr { return s.TextColor(theme.Current().TextSecondary) }),
+					s.Dynamic(func() s.Attr { return s.TextColor(tokSig.Get().TextSecondary) }),
 				)
 			})
 
@@ -236,7 +239,7 @@ func (a *AccordionScope) Item(title any, open *ui.Signal[bool], content func()) 
 				collapsiblePanelTransition,
 				s.Enter(s.Collapse(true), s.Opacity(0)),
 				s.Exit(s.Collapse(true), s.Opacity(0)),
-				s.Dynamic(func() s.Attr { return s.Gap(theme.Current().Space.SM) }),
+				s.Dynamic(func() s.Attr { return s.Gap(tokSig.Get().Space.SM) }),
 			)
 			if content != nil {
 				content()

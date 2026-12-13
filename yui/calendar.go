@@ -92,6 +92,7 @@ func buildCalendar(
 		navDir:    ui.NewSignal(float32(1)).OwnedWrite(),
 		date:      date,
 	}
+	tokSig := theme.Signal()
 
 	lastSel := cur
 	if date != nil {
@@ -168,7 +169,7 @@ func buildCalendar(
 			s.NoShrink(true),
 			s.BorderWidth(1),
 			s.Dynamic(func() s.Attr {
-				tok := theme.Current()
+				tok := tokSig.Get()
 				w := cal.width.Get()
 				if cal.bordered.Get() {
 					return s.Of(
@@ -196,7 +197,7 @@ func buildCalendar(
 					s.SingleLine(true),
 					s.FontWeight(s.Semibold),
 					s.Dynamic(func() s.Attr {
-						tok := theme.Current()
+						tok := tokSig.Get()
 						return s.Of(s.FontSize(tok.Type.Body), s.TextColor(tok.TextPrimary))
 					}),
 				)
@@ -217,7 +218,7 @@ func buildCalendar(
 							s.Cursor(s.CursorPointer),
 							motion.ColorTransition(),
 							s.Dynamic(func() s.Attr {
-								tok := theme.Current()
+								tok := tokSig.Get()
 								return s.Of(
 									s.Radius(tok.Radius.Control),
 									s.Background(s.Transparent),
@@ -247,7 +248,7 @@ func buildCalendar(
 								s.SingleLine(true),
 								s.FontSize(11),
 								s.FontWeight(s.Medium),
-								s.Dynamic(func() s.Attr { return s.TextColor(theme.Current().Accent) }),
+								s.Dynamic(func() s.Attr { return s.TextColor(tokSig.Get().Accent) }),
 							)
 						})
 
@@ -270,7 +271,7 @@ func buildCalendar(
 							s.SingleLine(true),
 							s.FontSize(11),
 							s.FontWeight(s.Medium),
-							s.Dynamic(func() s.Attr { return s.TextColor(theme.Current().TextSecondary) }),
+							s.Dynamic(func() s.Attr { return s.TextColor(tokSig.Get().TextSecondary) }),
 						)
 					})
 				}
@@ -337,7 +338,7 @@ func buildCalendar(
 												s.Radius(6),
 												motion.ColorTransition(),
 												s.Dynamic(func() s.Attr {
-													tok := theme.Current()
+													tok := tokSig.Get()
 													d := dis.Get()
 													sel := isSel.Get()
 
@@ -387,7 +388,7 @@ func buildCalendar(
 												s.SingleLine(true),
 												s.FontSize(12),
 												s.Dynamic(func() s.Attr {
-													tok := theme.Current()
+													tok := tokSig.Get()
 													fg := tok.TextPrimary
 													fw := s.Regular
 													if !inMonth {
@@ -419,7 +420,7 @@ func buildCalendar(
 																s.Height(4),
 																s.Radius(2),
 																s.Dynamic(func() s.Attr {
-																	tok := theme.Current()
+																	tok := tokSig.Get()
 																	dots := markerMapMemo.Get()[dk]
 																	if dotIdx >= len(dots) {
 																		return s.Background(s.Transparent)

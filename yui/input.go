@@ -61,8 +61,9 @@ func Input(value *ui.Signal[string]) *InputEl {
 	in.disabled = ui.NewMemo(func() bool { return in.disabledFn.Get()() })
 	in.readOnly = ui.NewMemo(func() bool { return in.readOnlyFn.Get()() })
 
+	tokSig := theme.Signal()
 	affixFg := ui.NewMemo(func() s.Color {
-		tok := theme.Current()
+		tok := tokSig.Get()
 		if in.disabled.Get() {
 			return tok.TextDisabled
 		}
@@ -77,7 +78,7 @@ func Input(value *ui.Signal[string]) *InputEl {
 			s.BorderWidth(1),
 			motion.ColorTransition(),
 			s.Dynamic(func() s.Attr {
-				tok := theme.Current()
+				tok := tokSig.Get()
 				sz := in.size.Get()
 				h := controlHeight(tok, sz)
 				px, _, _ := inputAffixMetrics(sz)
@@ -141,7 +142,7 @@ func Input(value *ui.Signal[string]) *InputEl {
 					s.FontWeight(500),
 					s.NoShrink(true),
 					s.Dynamic(func() s.Attr {
-						tok := theme.Current()
+						tok := tokSig.Get()
 						sz := in.size.Get()
 						_, _, gap := inputAffixMetrics(sz)
 						font := ""
@@ -166,7 +167,7 @@ func Input(value *ui.Signal[string]) *InputEl {
 					s.Height(s.Fill),
 					s.MinWidth(0),
 					s.Dynamic(func() s.Attr {
-						tok := theme.Current()
+						tok := tokSig.Get()
 						fs := controlFontSize(tok, in.size.Get())
 						fg := tok.TextPrimary
 						if in.disabled.Get() {
@@ -191,7 +192,7 @@ func Input(value *ui.Signal[string]) *InputEl {
 					s.FontWeight(500),
 					s.NoShrink(true),
 					s.Dynamic(func() s.Attr {
-						tok := theme.Current()
+						tok := tokSig.Get()
 						sz := in.size.Get()
 						_, _, gap := inputAffixMetrics(sz)
 						font := ""
@@ -219,7 +220,7 @@ func Input(value *ui.Signal[string]) *InputEl {
 		if in.ti == nil || !in.ti.FocusVisible() || lastDis {
 			return
 		}
-		tok := theme.Peek()
+		tok := tokSig.Peek()
 		ring := tok.FocusRing
 		if lastInv {
 			ring = tok.Danger.Alpha(0.40)
@@ -229,7 +230,7 @@ func Input(value *ui.Signal[string]) *InputEl {
 	})
 
 	ui.Effect(func() {
-		theme.Current()
+		tokSig.Get()
 		lastDis = in.disabled.Get()
 		lastInv = in.invalid.Get()
 		if in.ti != nil {

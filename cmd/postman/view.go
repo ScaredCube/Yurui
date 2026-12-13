@@ -55,8 +55,38 @@ func kvRowsToModel(rows []kvRowState) []KeyValueRow {
 	return out
 }
 
+type windowRef struct {
+	win *mygo.Window
+}
+
+func (w *windowRef) Minimize() {
+	if w != nil && w.win != nil {
+		w.win.Minimize()
+	}
+}
+
+func (w *windowRef) ToggleMaximize() {
+	if w != nil && w.win != nil {
+		w.win.ToggleMaximize()
+	}
+}
+
+func (w *windowRef) IsMaximized() bool {
+	if w != nil && w.win != nil {
+		return w.win.IsMaximized()
+	}
+	return false
+}
+
+func (w *windowRef) Close() {
+	if w != nil && w.win != nil {
+		w.win.Close()
+	}
+}
+
 type postmanApp struct {
 	win       *mygo.Window
+	winRef    *windowRef
 	maximized *ui.Signal[bool]
 
 	// Theme & preferences
@@ -510,8 +540,8 @@ func (a *postmanApp) renderTitleBar() {
 	})
 
 	var winCtrl yui.WindowController
-	if a.win != nil {
-		winCtrl = a.win
+	if a.winRef != nil {
+		winCtrl = a.winRef
 	}
 
 	yui.TitleBar("Postman", subtitle, winCtrl).

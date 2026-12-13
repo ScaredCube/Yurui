@@ -693,3 +693,198 @@ func TestNestedScrollContainScroll(t *testing.T) {
 
 	assertCleanReactiveGraph(t, tt)
 }
+
+func TestExternalSignalSetAndLiveThemeNonButton(t *testing.T) {
+	darkMode := ui.NewSignal(false)
+	disSig := ui.NewSignal(false)
+	cbSig := ui.NewSignal(false)
+	swSig := ui.NewSignal(true)
+	txtSig := ui.NewSignal("initial")
+	badgeSig := ui.NewSignal("v1")
+	sliderSig := ui.NewSignal(0.25)
+
+	tt := ui.NewTester(func() {
+		theme.Apply(theme.Dark(theme.PresetLavender))
+		ui.Watch(darkMode.Get, func(light, _ bool) {
+			if light {
+				theme.Apply(theme.Light(theme.PresetSakura))
+			} else {
+				theme.Apply(theme.Dark(theme.PresetLavender))
+			}
+		})
+		ui.Column().Style(s.Width(s.Fill), s.Padding(12), s.Gap(8)).Children(func() {
+			yui.Badge(badgeSig)
+			yui.Checkbox(cbSig, "Enable option").Disabled(disSig)
+			yui.Switch(swSig, "Live toggle").Disabled(disSig)
+			yui.Input(txtSig).Label("External text").Disabled(disSig).Width(220)
+			yui.Slider(sliderSig, 0, 1).Disabled(disSig).Width(220)
+			yui.Alert("Status", txtSig)
+		})
+	}, 480, 420)
+	defer tt.Close()
+
+	tt.Frame()
+
+	// Mutate signals outside any component/view scope, then re-frame.
+	disSig.Set(true)
+	cbSig.Set(true)
+	swSig.Set(false)
+	txtSig.Set("updated-externally")
+	badgeSig.Set("v2")
+	sliderSig.Set(0.75)
+	tt.Frame()
+
+	if !tt.HasText("v2") || !tt.HasText("updated-externally") {
+		t.Fatalf("expected external signal updates on non-button widgets to render")
+	}
+
+	// Switch theme live via external signal write and re-enable Checkbox.
+	darkMode.Set(true)
+	tt.Frame()
+
+	disSig.Set(false)
+	tt.Frame()
+	if err := tt.Click("Enable option"); err != nil {
+		t.Fatalf("click Checkbox after re-enabling externally: %v", err)
+	}
+	tt.Frame()
+	if cbSig.Peek() {
+		t.Fatalf("expected Checkbox click after re-enabling to toggle cbSig to false")
+	}
+
+	assertCleanReactiveGraph(t, tt)
+}
+
+func TestStaticCodeViewAndEditTableZeroStaticEffects(t *testing.T) {
+	staticRows := []testEditRow{
+		{ID: 1, Enabled: ui.NewSignal(true), Key: ui.NewSignal("ENV")},
+		{ID: 2, Enabled: ui.NewSignal(false), Key: ui.NewSignal("PORT")},
+	}
+
+	tt := ui.NewTester(func() {
+		theme.Apply(theme.Dark(theme.PresetLavender))
+		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(12), s.Gap(10)).Children(func() {
+			yui.CodeView("hello\nworld", yui.LangPlain).Title("Static").Height(100)
+			yui.EditTable(
+				staticRows,
+				func(r testEditRow) uint64 { return r.ID },
+				[]yui.EditColumn{{Title: "Key", Grow: 1, MinWidth: 120}},
+				func(r testEditRow) yui.EditRowMeta {
+					return yui.EditRowMeta{Key: r.ID, Enabled: r.Enabled}
+				},
+				func(r testEditRow, _ int) {
+					yui.InlineInput(r.Key).Label("Key")
+				},
+			)
+		})
+	}, 640, 420)
+	defer tt.Close()
+
+	tt.Frame()
+	assertCleanReactiveGraph(t, tt)
+}
+
+func TestTableRowMenuConditional(t *testing.T) {
+	rows := ui.NewSignalFunc([]testRow{
+		{ID: 1, Name: "Row 01"},
+		{ID: 2, Name: "Row 02"},
+	}, nil)
+
+	t.Run("without RowMenu", func(t *testing.T) {
+		sel := ui.NewSignal(0)
+		tt := ui.NewTester(func() {
+			theme.Apply(theme.Dark(theme.PresetLavender))
+			ui.Column().Style(s.Width(s.Fill), s.Height(200), s.Padding(8)).Children(func() {
+				yui.Table(
+					rows,
+					func(r testRow) int { return r.ID },
+					[]ui.TableColumn{{Title: "Name", Width: 200}},
+					func(r testRow, _ int) { ui.Text(r.Name) },
+				).Select(sel)
+			})
+		}, 400, 260)
+		defer tt.Close()
+
+		tt.Frame()
+		if err := tt.RightClick("Row 01"); err != nil {
+			t.Fatalf("right click Row 01: %v", err)
+		}
+		tt.Advance(120 * time.Millisecond)
+		tt.Frame()
+		if got := sel.Peek(); got != 0 {
+			t.Fatalf("expected right click without RowMenu not to select row, got sel=%d", got)
+		}
+		assertCleanReactiveGraph(t, tt)
+	})
+
+	t.Run("with RowMenu", func(t *testing.T) {
+		sel := ui.NewSignal(0)
+		clicked := 0
+		tt := ui.NewTester(func() {
+			theme.Apply(theme.Dark(theme.PresetLavender))
+			ui.Column().Style(s.Width(s.Fill), s.Height(200), s.Padding(8)).Children(func() {
+				yui.Table(
+					rows,
+					func(r testRow) int { return r.ID },
+					[]ui.TableColumn{{Title: "Name", Width: 200}},
+					func(r testRow, _ int) { ui.Text(r.Name) },
+				).Select(sel).RowMenu(func(m *yui.MenuScope, item testRow) {
+					m.Item("Inspect "+item.Name, func() { clicked = item.ID })
+				})
+			})
+		}, 400, 260)
+		defer tt.Close()
+
+		tt.Frame()
+		if err := tt.RightClick("Row 01"); err != nil {
+			t.Fatalf("right click Row 01: %v", err)
+		}
+		tt.Advance(150 * time.Millisecond)
+		tt.Frame()
+		if got := sel.Peek(); got != 1 {
+			t.Fatalf("expected right click with RowMenu to select row 1, got %d", got)
+		}
+		if err := tt.Click("Inspect Row 01"); err != nil {
+			t.Fatalf("click RowMenu item: %v", err)
+		}
+		tt.Advance(120 * time.Millisecond)
+		tt.Frame()
+		if clicked != 1 {
+			t.Fatalf("expected RowMenu item click to set clicked=1, got %d", clicked)
+		}
+		assertCleanReactiveGraph(t, tt)
+	})
+}
+
+func TestTypedNilGetterSafety(t *testing.T) {
+	var nilStrSig *ui.Signal[string]
+	var nilBoolSig *ui.Signal[bool]
+	var nilFloatSig *ui.Signal[float64]
+	var nilIconSig *ui.Signal[*ui.SVG]
+	var nilStrFn func() string
+	var nilRowsSig *ui.Signal[[]yui.ScheduleEvent]
+	txt := ui.NewSignal("ok")
+	selDate := ui.NewSignal(time.Date(2026, 6, 15, 0, 0, 0, 0, time.UTC))
+
+	tt := ui.NewTester(func() {
+		theme.Apply(theme.Dark(theme.PresetLavender))
+		ui.Column().Style(s.Width(s.Fill), s.Padding(12), s.Gap(8)).Children(func() {
+			yui.Button("Btn").Icon(nilIconSig).Disabled(nilBoolSig)
+			yui.Badge("Tag").Icon(nilIconSig)
+			yui.Input(txt).Placeholder(nilStrSig).Prefix(nilStrFn).Disabled(nilBoolSig).Width(200)
+			yui.Progress(nilFloatSig)
+			yui.CodeView(nilStrSig, yui.LangPlain).Height(64)
+			yui.Field(nilStrSig, nilStrFn, nilBoolSig, func() {
+				ui.Text("Inside field")
+			})
+			yui.Schedule(selDate, nilRowsSig)
+		})
+	}, 640, 520)
+	defer tt.Close()
+
+	tt.Frame()
+	if !tt.HasText("Inside field") {
+		t.Fatalf("expected Field child to render safely with typed-nil getters")
+	}
+	assertCleanReactiveGraph(t, tt)
+}

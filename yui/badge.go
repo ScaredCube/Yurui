@@ -44,6 +44,7 @@ func Badge[V ui.StringValue](text V) *BadgeEl {
 		hasCustomFg: ui.NewSignal(false).OwnedWrite(),
 		iconFn:      ui.NewSignalFunc(func() *ui.SVG { return nil }, nil).OwnedWrite(),
 	}
+	tokSig := theme.Signal()
 
 	type badgePalette struct {
 		bg, border, fg s.Color
@@ -51,7 +52,7 @@ func Badge[V ui.StringValue](text V) *BadgeEl {
 	}
 
 	palette := ui.NewMemo(func() badgePalette {
-		tok := theme.Current()
+		tok := tokSig.Get()
 		t := b.tone.Get()
 		v := b.variant.Get()
 		hasCustom := b.hasCustomFg.Get()

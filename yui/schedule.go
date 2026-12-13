@@ -45,6 +45,7 @@ type ScheduleEl struct {
 	bordered     *ui.Signal[bool]
 	onChange     func()
 	onEventClick func(ScheduleEvent)
+	tokSig       ui.Reader[theme.Tokens]
 }
 
 // Schedule creates an interactive schedule widget bound to selectedDate
@@ -67,6 +68,7 @@ func Schedule[V ui.ListValue[ScheduleEvent]](selectedDate *ui.Signal[time.Time],
 		hourHeight: 48,
 		selectedID: ui.NewSignal("").OwnedWrite(),
 		bordered:   ui.NewSignal(true).OwnedWrite(),
+		tokSig:     theme.Signal(),
 	}
 
 	currentDate := ui.NewMemo(func() time.Time {
@@ -146,7 +148,7 @@ func Schedule[V ui.ListValue[ScheduleEvent]](selectedDate *ui.Signal[time.Time],
 			s.Overflow(s.Clip),
 			s.BorderWidth(1),
 			s.Dynamic(func() s.Attr {
-				tok := theme.Current()
+				tok := sc.tokSig.Get()
 				if sc.bordered.Get() {
 					return s.Of(
 						s.Background(tok.BgSurface),
@@ -172,7 +174,7 @@ func Schedule[V ui.ListValue[ScheduleEvent]](selectedDate *ui.Signal[time.Time],
 					s.Gap(10),
 					s.NoShrink(true),
 					s.BorderWidth(0, 0, 1, 0),
-					s.Dynamic(func() s.Attr { return s.BorderColor(theme.Current().BorderSubtle) }),
+					s.Dynamic(func() s.Attr { return s.BorderColor(sc.tokSig.Get().BorderSubtle) }),
 				).
 				Children(func() {
 					ui.Row().Style(s.Align(s.Center), s.Gap(6)).Children(func() {
@@ -195,7 +197,7 @@ func Schedule[V ui.ListValue[ScheduleEvent]](selectedDate *ui.Signal[time.Time],
 								s.Cursor(s.CursorPointer),
 								motion.ColorTransition(),
 								s.Dynamic(func() s.Attr {
-									tok := theme.Current()
+									tok := sc.tokSig.Get()
 									return s.Of(
 										s.Radius(tok.Radius.Control),
 										s.Background(tok.BgMuted),
@@ -213,7 +215,7 @@ func Schedule[V ui.ListValue[ScheduleEvent]](selectedDate *ui.Signal[time.Time],
 									s.SingleLine(true),
 									s.FontSize(12),
 									s.FontWeight(s.Medium),
-									s.Dynamic(func() s.Attr { return s.TextColor(theme.Current().TextPrimary) }),
+									s.Dynamic(func() s.Attr { return s.TextColor(sc.tokSig.Get().TextPrimary) }),
 								)
 							})
 
@@ -241,7 +243,7 @@ func Schedule[V ui.ListValue[ScheduleEvent]](selectedDate *ui.Signal[time.Time],
 							s.MarginLeft(4),
 							s.FontWeight(s.Semibold),
 							s.Dynamic(func() s.Attr {
-								tok := theme.Current()
+								tok := sc.tokSig.Get()
 								return s.Of(s.FontSize(tok.Type.Body), s.TextColor(tok.TextPrimary))
 							}),
 						)
@@ -304,7 +306,7 @@ func (sc *ScheduleEl) renderWeekGrid(
 			s.NoShrink(true),
 			s.BorderWidth(0, 0, 1, 0),
 			s.Dynamic(func() s.Attr {
-				tok := theme.Current()
+				tok := sc.tokSig.Get()
 				return s.Of(
 					s.Background(cachedMixOklab(tok.BgMuted, tok.BgSurface, 0.55)),
 					s.BorderColor(tok.BorderSubtle),
@@ -317,7 +319,7 @@ func (sc *ScheduleEl) renderWeekGrid(
 				s.Height(40),
 				s.NoShrink(true),
 				s.BorderWidth(0, 1, 0, 0),
-				s.Dynamic(func() s.Attr { return s.BorderColor(theme.Current().BorderSubtle) }),
+				s.Dynamic(func() s.Attr { return s.BorderColor(sc.tokSig.Get().BorderSubtle) }),
 			)
 
 			for d := 0; d < 7; d++ {
@@ -343,7 +345,7 @@ func (sc *ScheduleEl) renderWeekGrid(
 						s.BorderWidth(0, borderRight, 0, 0),
 						motion.ColorTransition(),
 						s.Dynamic(func() s.Attr {
-							tok := theme.Current()
+							tok := sc.tokSig.Get()
 							if isSel {
 								return s.Of(s.Background(tok.BgSurface), s.BorderColor(tok.BorderSubtle.Alpha(0.6)))
 							}
@@ -361,7 +363,7 @@ func (sc *ScheduleEl) renderWeekGrid(
 							s.FontSize(11),
 							s.FontWeight(s.Medium),
 							s.Dynamic(func() s.Attr {
-								tok := theme.Current()
+								tok := sc.tokSig.Get()
 								if isToday {
 									return s.TextColor(tok.Accent)
 								}
@@ -376,7 +378,7 @@ func (sc *ScheduleEl) renderWeekGrid(
 							s.Justify(s.Center),
 							s.Radius(11),
 							s.Dynamic(func() s.Attr {
-								tok := theme.Current()
+								tok := sc.tokSig.Get()
 								if isToday {
 									return s.Background(tok.Accent)
 								}
@@ -391,7 +393,7 @@ func (sc *ScheduleEl) renderWeekGrid(
 								s.FontSize(11.5),
 								s.FontWeight(s.Semibold),
 								s.Dynamic(func() s.Attr {
-									tok := theme.Current()
+									tok := sc.tokSig.Get()
 									if isToday {
 										return s.TextColor(tok.AccentText)
 									}
@@ -426,7 +428,7 @@ func (sc *ScheduleEl) renderWeekGrid(
 					s.Height(totalH),
 					s.NoShrink(true),
 					s.BorderWidth(0, 1, 0, 0),
-					s.Dynamic(func() s.Attr { return s.BorderColor(theme.Current().BorderSubtle) }),
+					s.Dynamic(func() s.Attr { return s.BorderColor(sc.tokSig.Get().BorderSubtle) }),
 				).Children(func() {
 					for h := startH; h < endH; h++ {
 						ui.Row().Style(s.Width(s.Fill), s.Height(hourH), s.Padding(4, 8, 0, 4), s.Justify(s.End)).Children(func() {
@@ -434,7 +436,7 @@ func (sc *ScheduleEl) renderWeekGrid(
 								s.SingleLine(true),
 								s.Font("monospace"),
 								s.FontSize(10.5),
-								s.Dynamic(func() s.Attr { return s.TextColor(theme.Current().TextSecondary) }),
+								s.Dynamic(func() s.Attr { return s.TextColor(sc.tokSig.Get().TextSecondary) }),
 							)
 						})
 					}
@@ -460,7 +462,7 @@ func (sc *ScheduleEl) renderWeekGrid(
 						s.Overflow(s.Clip),
 						s.BorderWidth(0, borderRight, 0, 0),
 						s.Dynamic(func() s.Attr {
-							tok := theme.Current()
+							tok := sc.tokSig.Get()
 							bg := s.Transparent
 							if isToday {
 								bg = tok.Accent.Alpha(0.035)
@@ -468,7 +470,7 @@ func (sc *ScheduleEl) renderWeekGrid(
 							return s.Of(s.Background(bg), s.BorderColor(tok.BorderSubtle.Alpha(0.55)))
 						}),
 					).Draw(func(p *ui.Painter, r ui.Rect) {
-						tok := theme.Peek()
+						tok := sc.tokSig.Peek()
 						lineCol := tok.BorderSubtle.Alpha(0.50)
 						halfCol := tok.BorderSubtle.Alpha(0.22)
 						for h := 1; h < endH-startH; h++ {
@@ -481,8 +483,7 @@ func (sc *ScheduleEl) renderWeekGrid(
 						}
 					})
 
-					ui.Effect(func() {
-						theme.Current()
+					ui.Watch(sc.tokSig.Get, func(_, _ theme.Tokens) {
 						colBox.Repaint()
 					})
 
@@ -492,7 +493,10 @@ func (sc *ScheduleEl) renderWeekGrid(
 						}, nil)
 
 						ui.For(placedMemo.Get, func(pe placedEvent) string {
-							return fmt.Sprintf("%s|%d|%d|%d|%d", pe.ev.ID, pe.ev.Start.Unix(), pe.ev.End.Unix(), pe.lane, pe.laneCount)
+							if pe.ev.ID != "" {
+								return pe.ev.ID
+							}
+							return fmt.Sprintf("%s|%s|%d|%d|%d", pe.ev.Title, pe.ev.Location, pe.ev.Start.UnixNano(), pe.ev.End.UnixNano(), pe.lane)
 						}, func(pe placedEvent) {
 							topY := (pe.startMin / 60.0) * hourH
 							evH := ((pe.endMin - pe.startMin) / 60.0) * hourH
@@ -524,7 +528,7 @@ func (sc *ScheduleEl) renderWeekGrid(
 									s.Cursor(s.CursorPointer),
 									motion.ColorTransition(),
 									s.Dynamic(func() s.Attr {
-										tok := theme.Current()
+										tok := sc.tokSig.Get()
 										colW := colWReader.Get().Width
 										if colW <= 1 {
 											colW = 110
@@ -577,7 +581,7 @@ func (sc *ScheduleEl) renderWeekGrid(
 									s.Radius(1.5),
 									s.NoShrink(true),
 									s.Dynamic(func() s.Attr {
-										accent, _, _ := resolveEventAccent(theme.Current(), pe.ev)
+										accent, _, _ := resolveEventAccent(sc.tokSig.Get(), pe.ev)
 										return s.Background(accent)
 									}),
 								)
@@ -586,7 +590,7 @@ func (sc *ScheduleEl) renderWeekGrid(
 										s.SingleLine(true),
 										s.FontSize(11),
 										s.FontWeight(s.Semibold),
-										s.Dynamic(func() s.Attr { return s.TextColor(theme.Current().TextPrimary) }),
+										s.Dynamic(func() s.Attr { return s.TextColor(sc.tokSig.Get().TextPrimary) }),
 									)
 									if evH >= 38 {
 										timeStr := fmt.Sprintf("%s–%s", pe.ev.Start.Format("15:04"), pe.ev.End.Format("15:04"))
@@ -595,7 +599,7 @@ func (sc *ScheduleEl) renderWeekGrid(
 											s.Font("monospace"),
 											s.FontSize(10),
 											s.Dynamic(func() s.Attr {
-												_, fg, _ := resolveEventAccent(theme.Current(), pe.ev)
+												_, fg, _ := resolveEventAccent(sc.tokSig.Get(), pe.ev)
 												return s.TextColor(fg)
 											}),
 										)
@@ -604,7 +608,7 @@ func (sc *ScheduleEl) renderWeekGrid(
 										ui.Text(pe.ev.Location).Style(
 											s.SingleLine(true),
 											s.FontSize(10),
-											s.Dynamic(func() s.Attr { return s.TextColor(theme.Current().TextSecondary) }),
+											s.Dynamic(func() s.Attr { return s.TextColor(sc.tokSig.Get().TextSecondary) }),
 										)
 									}
 								})
@@ -622,7 +626,7 @@ func (sc *ScheduleEl) renderWeekGrid(
 									s.Right(0),
 									s.Top(nowY),
 									s.Height(1.5),
-									s.Dynamic(func() s.Attr { return s.Background(theme.Current().Danger) }),
+									s.Dynamic(func() s.Attr { return s.Background(sc.tokSig.Get().Danger) }),
 								)
 								ui.Box().Style(
 									s.Position(s.Absolute),
@@ -631,7 +635,7 @@ func (sc *ScheduleEl) renderWeekGrid(
 									s.Width(6),
 									s.Height(6),
 									s.Radius(3),
-									s.Dynamic(func() s.Attr { return s.Background(theme.Current().Danger) }),
+									s.Dynamic(func() s.Attr { return s.Background(sc.tokSig.Get().Danger) }),
 								)
 							}
 						}
@@ -680,7 +684,10 @@ func (sc *ScheduleEl) renderAgenda(cur time.Time, readEvents func() []ScheduleEv
 		}, func() {
 			ui.Column().Style(s.Width(s.Fill), s.Padding(12), s.Gap(8)).Children(func() {
 				ui.For(dayEventsMemo.Get, func(ev ScheduleEvent) string {
-					return fmt.Sprintf("%s|%d|%d", ev.ID, ev.Start.Unix(), ev.End.Unix())
+					if ev.ID != "" {
+						return ev.ID
+					}
+					return fmt.Sprintf("%s|%s|%d|%d", ev.Title, ev.Location, ev.Start.UnixNano(), ev.End.UnixNano())
 				}, func(item ScheduleEvent) {
 					isSel := ui.NewMemo(func() bool {
 						sid := sc.selectedID.Get()
@@ -700,7 +707,7 @@ func (sc *ScheduleEl) renderAgenda(cur time.Time, readEvents func() []ScheduleEv
 							s.Cursor(s.CursorPointer),
 							motion.ColorTransition(),
 							s.Dynamic(func() s.Attr {
-								tok := theme.Current()
+								tok := sc.tokSig.Get()
 								accent, _, _ := resolveEventAccent(tok, item)
 								if isSel.Get() {
 									return s.Of(
@@ -729,7 +736,7 @@ func (sc *ScheduleEl) renderAgenda(cur time.Time, readEvents func() []ScheduleEv
 								s.Radius(1.5),
 								s.NoShrink(true),
 								s.Dynamic(func() s.Attr {
-									accent, _, _ := resolveEventAccent(theme.Current(), item)
+									accent, _, _ := resolveEventAccent(sc.tokSig.Get(), item)
 									return s.Background(accent)
 								}),
 							)
@@ -741,7 +748,7 @@ func (sc *ScheduleEl) renderAgenda(cur time.Time, readEvents func() []ScheduleEv
 									s.FontSize(12),
 									s.FontWeight(s.Semibold),
 									s.Dynamic(func() s.Attr {
-										_, fg, _ := resolveEventAccent(theme.Current(), item)
+										_, fg, _ := resolveEventAccent(sc.tokSig.Get(), item)
 										return s.TextColor(fg)
 									}),
 								)
@@ -749,7 +756,7 @@ func (sc *ScheduleEl) renderAgenda(cur time.Time, readEvents func() []ScheduleEv
 									s.SingleLine(true),
 									s.Font("monospace"),
 									s.FontSize(11),
-									s.Dynamic(func() s.Attr { return s.TextColor(theme.Current().TextSecondary) }),
+									s.Dynamic(func() s.Attr { return s.TextColor(sc.tokSig.Get().TextSecondary) }),
 								)
 							})
 
@@ -758,7 +765,7 @@ func (sc *ScheduleEl) renderAgenda(cur time.Time, readEvents func() []ScheduleEv
 									s.SingleLine(true),
 									s.FontWeight(s.Semibold),
 									s.Dynamic(func() s.Attr {
-										tok := theme.Current()
+										tok := sc.tokSig.Get()
 										return s.Of(s.FontSize(tok.Type.Body), s.TextColor(tok.TextPrimary))
 									}),
 								)
@@ -766,7 +773,7 @@ func (sc *ScheduleEl) renderAgenda(cur time.Time, readEvents func() []ScheduleEv
 									ui.Text(item.Location).Style(
 										s.SingleLine(true),
 										s.Dynamic(func() s.Attr {
-											tok := theme.Current()
+											tok := sc.tokSig.Get()
 											return s.Of(s.FontSize(tok.Type.Caption), s.TextColor(tok.TextSecondary))
 										}),
 									)

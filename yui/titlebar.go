@@ -100,6 +100,7 @@ func TitleBar[T, S ui.StringValue](title T, subtitle S, win WindowController) *T
 		maxOverride:  ui.NewSignalFunc(func() bool { return false }, nil).OwnedWrite(),
 		hasMaxOver:   ui.NewSignal(false).OwnedWrite(),
 	}
+	tokSig := theme.Signal()
 
 	barHeight := ui.NewMemo(func() float32 {
 		h := float32(36)
@@ -138,7 +139,7 @@ func TitleBar[T, S ui.StringValue](title T, subtitle S, win WindowController) *T
 			s.Align(s.Center),
 			s.Justify(s.SpaceBetween),
 			s.Dynamic(func() s.Attr {
-				tok := theme.Current()
+				tok := tokSig.Get()
 				bg := tok.BgSurface
 				if t.hasBg.Get() {
 					bg = t.bg.Get()
@@ -181,7 +182,7 @@ func TitleBar[T, S ui.StringValue](title T, subtitle S, win WindowController) *T
 						s.FontSize(12.5),
 						s.FontWeight(600),
 						s.Dynamic(func() s.Attr {
-							tok := theme.Current()
+							tok := tokSig.Get()
 							col := tok.TextPrimary
 							if !activeReader.Get() {
 								col = tok.TextSecondary
@@ -195,13 +196,13 @@ func TitleBar[T, S ui.StringValue](title T, subtitle S, win WindowController) *T
 							ui.Text("·").Style(
 								s.SingleLine(true),
 								s.FontSize(12),
-								s.Dynamic(func() s.Attr { return s.TextColor(theme.Current().TextDisabled) }),
+								s.Dynamic(func() s.Attr { return s.TextColor(tokSig.Get().TextDisabled) }),
 							)
 							ui.Text(getSubtitle).Style(
 								s.SingleLine(true),
 								s.FontSize(12),
 								s.Dynamic(func() s.Attr {
-									tok := theme.Current()
+									tok := tokSig.Get()
 									col := tok.TextSecondary
 									if !activeReader.Get() {
 										col = tok.TextDisabled
@@ -246,7 +247,7 @@ func TitleBar[T, S ui.StringValue](title T, subtitle S, win WindowController) *T
 							s.Width(46),
 							motion.ColorTransition(),
 							s.Dynamic(func() s.Attr {
-								tok := theme.Current()
+								tok := tokSig.Get()
 								return s.Of(
 									s.Height(barHeight.Get()),
 									s.Background(s.Transparent),
@@ -257,7 +258,7 @@ func TitleBar[T, S ui.StringValue](title T, subtitle S, win WindowController) *T
 						).
 						OnClick(win.Minimize).
 						Draw(func(p *ui.Painter, r ui.Rect) {
-							paintWindowMinimize(p, r, captionGlyph(p, theme.Peek()))
+							paintWindowMinimize(p, r, captionGlyph(p, tokSig.Peek()))
 						})
 
 					var lastMax bool
@@ -273,7 +274,7 @@ func TitleBar[T, S ui.StringValue](title T, subtitle S, win WindowController) *T
 							s.Width(46),
 							motion.ColorTransition(),
 							s.Dynamic(func() s.Attr {
-								tok := theme.Current()
+								tok := tokSig.Get()
 								return s.Of(
 									s.Height(barHeight.Get()),
 									s.Background(s.Transparent),
@@ -284,7 +285,7 @@ func TitleBar[T, S ui.StringValue](title T, subtitle S, win WindowController) *T
 						).
 						OnClick(win.ToggleMaximize).
 						Draw(func(p *ui.Painter, r ui.Rect) {
-							paintWindowMaximize(p, r, lastMax, captionGlyph(p, theme.Peek()))
+							paintWindowMaximize(p, r, lastMax, captionGlyph(p, tokSig.Peek()))
 						})
 
 					closeBtn := ui.ButtonBase().
@@ -303,7 +304,7 @@ func TitleBar[T, S ui.StringValue](title T, subtitle S, win WindowController) *T
 						).
 						OnClick(win.Close).
 						Draw(func(p *ui.Painter, r ui.Rect) {
-							tok := theme.Peek()
+							tok := tokSig.Peek()
 							fg := captionGlyph(p, tok)
 							if p.Hovered() || p.Pressed() {
 								fg = s.Hex("#FFFFFF")
@@ -312,7 +313,7 @@ func TitleBar[T, S ui.StringValue](title T, subtitle S, win WindowController) *T
 						})
 
 					ui.Effect(func() {
-						theme.Current()
+						tokSig.Get()
 						activeReader.Get()
 						lastMax = isMaximized.Get()
 						minBtn.Repaint()

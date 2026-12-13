@@ -16,6 +16,7 @@ func Tooltip[V ui.StringValue](anchor ui.Element, text V) {
 	if str, ok := any(text).(string); ok && str == "" {
 		return
 	}
+	tokSig := theme.Signal()
 	getText := stringGetter(text)
 	ui.TooltipBase(anchor, text, func(tip ui.Element) {
 		if getText() == "" {
@@ -26,7 +27,7 @@ func Tooltip[V ui.StringValue](anchor ui.Element, text V) {
 			s.MarginBottom(6),
 			motion.TooltipTransition(),
 			s.Dynamic(func() s.Attr {
-				tok := theme.Current()
+				tok := tokSig.Get()
 				border := tok.BorderStrong
 				if tok.IsDark {
 					border = s.RGBA(255, 255, 255, 0.12)
@@ -44,7 +45,7 @@ func Tooltip[V ui.StringValue](anchor ui.Element, text V) {
 			s.SingleLine(true),
 			s.FontWeight(500),
 			s.Dynamic(func() s.Attr {
-				tok := theme.Current()
+				tok := tokSig.Get()
 				return s.Of(s.FontSize(tok.Type.Caption), s.TextColor(tok.TextPrimary))
 			}),
 		)

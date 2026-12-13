@@ -18,13 +18,14 @@ type RadioGroupEl struct {
 
 // RadioGroup creates an accessible radio group container.
 func RadioGroup(fn func()) *RadioGroupEl {
+	tokSig := theme.Signal()
 	g := &RadioGroupEl{
 		row:    ui.NewSignal(false).OwnedWrite(),
 		gap:    ui.NewSignal(float32(0)).OwnedWrite(),
 		hasGap: ui.NewSignal(false).OwnedWrite(),
 	}
 	g.el = ui.RadioGroup(fn).Style(s.Dynamic(func() s.Attr {
-		tok := theme.Current()
+		tok := tokSig.Get()
 		if g.row.Get() {
 			gap := tok.Space.LG
 			if g.hasGap.Get() {
@@ -76,6 +77,7 @@ type RadioEl struct {
 
 // Radio creates a spring-animated radio option selecting value into selected.
 func Radio[T comparable, V ui.StringValue](selected *ui.Signal[T], value T, label V) *RadioEl {
+	tokSig := theme.Signal()
 	r := &RadioEl{
 		el:         ui.RadioBase(selected, value),
 		size:       ui.NewSignal(SizeMD).OwnedWrite(),
@@ -100,7 +102,7 @@ func Radio[T comparable, V ui.StringValue](selected *ui.Signal[T], value T, labe
 		Label(func() string { return r.labelFn.Get()() }).
 		OnHover(func(h bool) { hovered.Set(h) }).
 		Style(s.Dynamic(func() s.Attr {
-			tok := theme.Current()
+			tok := tokSig.Get()
 			cur := s.CursorPointer
 			if r.disabled.Get() {
 				cur = s.CursorDefault
@@ -124,7 +126,7 @@ func Radio[T comparable, V ui.StringValue](selected *ui.Signal[T], value T, labe
 					}),
 				).
 				Draw(func(p *ui.Painter, rect ui.Rect) {
-					tok := theme.Peek()
+					tok := tokSig.Peek()
 					on := lastOn
 					dis := lastDis
 					hov := hovered.Peek()
@@ -180,7 +182,7 @@ func Radio[T comparable, V ui.StringValue](selected *ui.Signal[T], value T, labe
 				})
 
 			ui.Effect(func() {
-				theme.Current()
+				tokSig.Get()
 				lastOn = isOn.Get()
 				dotAnim.Get()
 				lastDis = r.disabled.Get()
@@ -193,7 +195,7 @@ func Radio[T comparable, V ui.StringValue](selected *ui.Signal[T], value T, labe
 				ui.Text(func() string { return r.labelFn.Get()() }).Style(
 					s.SingleLine(true),
 					s.Dynamic(func() s.Attr {
-						tok := theme.Current()
+						tok := tokSig.Get()
 						fg := tok.TextPrimary
 						if r.disabled.Get() {
 							fg = tok.TextDisabled

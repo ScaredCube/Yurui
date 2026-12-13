@@ -9,6 +9,7 @@ import (
 
 func main() {
 	app := newLabApp()
+	app.winRef = &windowRef{}
 	mygo.App.WhenReady(func() {
 		mygo.Theme.SetSource(mygo.ThemeDark)
 		win := mygo.NewWindow(mygo.WindowOptions{
@@ -25,7 +26,11 @@ func main() {
 			Content:           ui.View(app.view),
 		})
 		app.win = win
-		app.maximized.Set(win.IsMaximized())
+		app.winRef.win = win
+		win.Update(func() {
+			app.maximized.Set(win.IsMaximized())
+			app.syncWindowTheme(ui.Untrack(app.computeTokens))
+		})
 		win.OnMaximize(func() {
 			win.Update(func() {
 				app.maximized.Set(true)

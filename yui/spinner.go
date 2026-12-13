@@ -72,6 +72,7 @@ func Spinner() *SpinnerEl {
 		color:    ui.NewSignal(s.Color{}).OwnedWrite(),
 		hasColor: ui.NewSignal(false).OwnedWrite(),
 	}
+	tokSig := theme.Signal()
 
 	var start time.Time
 	sp.el = ui.Box().
@@ -84,7 +85,7 @@ func Spinner() *SpinnerEl {
 			}),
 		).
 		Draw(func(p *ui.Painter, r ui.Rect) {
-			tok := theme.Peek()
+			tok := tokSig.Peek()
 			_, stroke := spinnerMetrics(sp.size.Peek())
 			col := tok.Accent
 			if sp.hasColor.Peek() {
@@ -102,7 +103,7 @@ func Spinner() *SpinnerEl {
 		})
 
 	ui.Effect(func() {
-		theme.Current()
+		tokSig.Get()
 		sp.size.Get()
 		sp.color.Get()
 		sp.hasColor.Get()
@@ -151,6 +152,7 @@ func Progress[V ui.FloatValue](value V) *ProgressEl {
 		tone: ui.NewSignal(ToneAccent).OwnedWrite(),
 		size: ui.NewSignal(SizeMD).OwnedWrite(),
 	}
+	tokSig := theme.Signal()
 
 	isIndet := ui.NewMemo(func() bool { return getVal() < 0 })
 	fracTarget := ui.NewMemo(func() float32 {
@@ -193,7 +195,7 @@ func Progress[V ui.FloatValue](value V) *ProgressEl {
 			}),
 		).
 		Draw(func(painter *ui.Painter, r ui.Rect) {
-			tok := theme.Peek()
+			tok := tokSig.Peek()
 			t := pr.tone.Peek()
 			fillColor, _, _, _ := toneColors(tok, t)
 			if t == ToneNeutral {
@@ -257,7 +259,7 @@ func Progress[V ui.FloatValue](value V) *ProgressEl {
 		})
 
 	ui.Effect(func() {
-		theme.Current()
+		tokSig.Get()
 		pr.tone.Get()
 		pr.size.Get()
 		lastIndet = isIndet.Get()

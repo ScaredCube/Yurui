@@ -42,7 +42,7 @@ func EditTable[T any, K comparable, V ui.ListValue[T]](
 	rowMeta func(item T) EditRowMeta,
 	cell func(item T, col int),
 ) *EditTableEl {
-	readItems := listGetter[T](items)
+	readItems, itemsReactive := listGetterReactive[T](items)
 
 	specs := make([]colSpec, len(cols))
 	minWidths := make([]float32, len(cols))
@@ -95,11 +95,9 @@ func EditTable[T any, K comparable, V ui.ListValue[T]](
 		return false
 	})
 
-	allState := ui.NewSignal(ui.CheckOff).OwnedWrite()
-	ui.Effect(func() {
+	computeAllState := func() ui.CheckState {
 		if rowMeta == nil {
-			allState.Set(ui.CheckOff)
-			return
+			return ui.CheckOff
 		}
 		total, enabled := 0, 0
 		for _, it := range readItems() {
@@ -112,15 +110,31 @@ func EditTable[T any, K comparable, V ui.ListValue[T]](
 		}
 		switch {
 		case total == 0 || enabled == 0:
-			allState.Set(ui.CheckOff)
+			return ui.CheckOff
 		case enabled == total:
-			allState.Set(ui.CheckOn)
+			return ui.CheckOn
 		default:
-			allState.Set(ui.CheckMixed)
+			return ui.CheckMixed
 		}
-	})
+	}
+	allState := ui.NewSignal(ui.Untrack(computeAllState)).OwnedWrite()
+	needsWatch := rowMeta != nil && itemsReactive
+	if rowMeta != nil && !needsWatch {
+		for _, it := range ui.Untrack(readItems) {
+			if rowMeta(it).Enabled != nil {
+				needsWatch = true
+				break
+			}
+		}
+	}
+	if needsWatch {
+		ui.Watch(computeAllState, func(st, _ ui.CheckState) {
+			allState.Set(st)
+		})
+	}
 
 	et := &EditTableEl{}
+	tokSig := theme.Signal()
 
 	et.root = ui.Column().Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
 		var availW *ui.Memo[float32]
@@ -180,7 +194,7 @@ func EditTable[T any, K comparable, V ui.ListValue[T]](
 									s.SingleLine(true),
 									s.FontSize(11.5),
 									s.FontWeight(600),
-									s.Dynamic(func() s.Attr { return s.TextColor(theme.Current().TextSecondary) }),
+									s.Dynamic(func() s.Attr { return s.TextColor(tokSig.Get().TextSecondary) }),
 								)
 							})
 
@@ -212,7 +226,7 @@ func EditTable[T any, K comparable, V ui.ListValue[T]](
 				s.Overflow(s.Clip),
 				motion.ListItemTransition(),
 				s.Dynamic(func() s.Attr {
-					tok := theme.Current()
+					tok := tokSig.Get()
 					return s.Of(
 						s.Background(tok.BgSurface),
 						s.BorderColor(tok.BorderSubtle),
@@ -265,7 +279,7 @@ func EditTable[T any, K comparable, V ui.ListValue[T]](
 								ui.Box().Style(
 									s.Width(1),
 									s.Height(16),
-									s.Dynamic(func() s.Attr { return s.Background(theme.Current().BorderSubtle) }),
+									s.Dynamic(func() s.Attr { return s.Background(tokSig.Get().BorderSubtle) }),
 								)
 							})
 						}
@@ -285,7 +299,7 @@ func EditTable[T any, K comparable, V ui.ListValue[T]](
 		et.footerRow = ui.Row().Style(
 			s.Width(s.Fill),
 			s.Align(s.Center),
-			s.Dynamic(func() s.Attr { return s.Gap(theme.Current().Space.SM) }),
+			s.Dynamic(func() s.Attr { return s.Gap(tokSig.Get().Space.SM) }),
 		)
 	})
 
@@ -328,6 +342,7 @@ type InlineInputEl struct {
 
 // InlineInput creates a compact cell input bound to value.
 func InlineInput(value *ui.Signal[string]) *InlineInputEl {
+	tokSig := theme.Signal()
 	in := &InlineInputEl{
 		disabledFn:    ui.NewSignalFunc(func() bool { return false }, nil).OwnedWrite(),
 		readOnlyFn:    ui.NewSignalFunc(func() bool { return false }, nil).OwnedWrite(),
@@ -354,7 +369,7 @@ func InlineInput(value *ui.Signal[string]) *InlineInputEl {
 			s.BorderWidth(1),
 			motion.ColorTransition(),
 			s.Dynamic(func() s.Attr {
-				tok := theme.Current()
+				tok := tokSig.Get()
 				dis := in.disabled.Get()
 				fg := tok.TextPrimary
 				if dis {

@@ -43,6 +43,7 @@ func Dropdown(selected *ui.Signal[int], options []string) *DropdownEl {
 		iconFn:        ui.NewSignalFunc(func() *ui.SVG { return nil }, nil).OwnedWrite(),
 	}
 	d.disabled = ui.NewMemo(func() bool { return d.disabledFn.Get()() })
+	tokSig := theme.Signal()
 
 	ui.Watch(d.disabled.Get, func(dis, _ bool) {
 		if dis && open.Peek() {
@@ -51,7 +52,7 @@ func Dropdown(selected *ui.Signal[int], options []string) *DropdownEl {
 	})
 
 	dropdownMetrics := func(sz ControlSize) (h, fs, px, iconDim float32) {
-		tok := theme.Current()
+		tok := tokSig.Get()
 		h = controlHeight(tok, sz)
 		fs = controlFontSize(tok, sz)
 		px, iconDim = 10, 14
@@ -107,7 +108,7 @@ func Dropdown(selected *ui.Signal[int], options []string) *DropdownEl {
 					s.Origin(0.5, 0.5),
 					ui.Animate(&ui.Transition{Animation: motion.Press, Pose: true, Colors: true}),
 					s.Dynamic(func() s.Attr {
-						tok := theme.Current()
+						tok := tokSig.Get()
 						h, _, px, _ := dropdownMetrics(d.size.Get())
 						dis := d.disabled.Get()
 
@@ -155,7 +156,7 @@ func Dropdown(selected *ui.Signal[int], options []string) *DropdownEl {
 								s.NoShrink(true),
 								s.MarginRight(6),
 								s.Dynamic(func() s.Attr {
-									tok := theme.Current()
+									tok := tokSig.Get()
 									_, _, _, iconDim := dropdownMetrics(d.size.Get())
 									fg := tok.TextSecondary
 									if d.disabled.Get() {
@@ -169,7 +170,7 @@ func Dropdown(selected *ui.Signal[int], options []string) *DropdownEl {
 						ui.Text(displayText).Style(
 							s.SingleLine(true),
 							s.Dynamic(func() s.Attr {
-								tok := theme.Current()
+								tok := tokSig.Get()
 								_, fs, _, _ := dropdownMetrics(d.size.Get())
 								fg := tok.TextPrimary
 								fw := s.Regular
@@ -197,7 +198,7 @@ func Dropdown(selected *ui.Signal[int], options []string) *DropdownEl {
 						s.Height(14),
 						s.NoShrink(true),
 						s.Dynamic(func() s.Attr {
-							tok := theme.Current()
+							tok := tokSig.Get()
 							fg := tok.TextSecondary
 							if d.disabled.Get() {
 								fg = tok.TextDisabled
@@ -214,7 +215,7 @@ func Dropdown(selected *ui.Signal[int], options []string) *DropdownEl {
 					s.BorderWidth(1),
 					motion.OverlayTransition(),
 					s.Dynamic(func() s.Attr {
-						tok := theme.Current()
+						tok := tokSig.Get()
 						minW := float32(160)
 						if w := d.width.Get(); w > minW {
 							minW = w
@@ -240,7 +241,7 @@ func Dropdown(selected *ui.Signal[int], options []string) *DropdownEl {
 						s.Align(s.Center),
 						s.Cursor(s.CursorPointer),
 						s.Dynamic(func() s.Attr {
-							tok := theme.Current()
+							tok := tokSig.Get()
 							return s.Of(
 								s.Gap(tok.Space.MD),
 								s.Radius(tok.Radius.Control),
@@ -251,7 +252,7 @@ func Dropdown(selected *ui.Signal[int], options []string) *DropdownEl {
 						ui.Text(opt).Style(
 							s.SingleLine(true),
 							s.Dynamic(func() s.Attr {
-								tok := theme.Current()
+								tok := tokSig.Get()
 								fg := tok.TextPrimary
 								fw := s.Regular
 								if selected != nil && selected.Get() == idx {
@@ -275,7 +276,7 @@ func Dropdown(selected *ui.Signal[int], options []string) *DropdownEl {
 								s.Width(14),
 								s.Height(14),
 								s.NoShrink(true),
-								s.Dynamic(func() s.Attr { return s.TextColor(theme.Current().Accent) }),
+								s.Dynamic(func() s.Attr { return s.TextColor(tokSig.Get().Accent) }),
 							)
 						})
 					})
