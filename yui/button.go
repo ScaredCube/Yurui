@@ -143,8 +143,9 @@ func newButton[V ui.StringValue](label V, variant ButtonVariant) *ButtonEl {
 	showSpin := ui.NewMemo(func() bool {
 		return b.loadingFn.Get()() && !b.disabledFn.Get()()
 	})
+	tokSig := theme.Signal()
 	palette := ui.NewMemo(func() buttonPalette {
-		return resolveButtonPalette(theme.Current(), b.variant.Get(), b.disabledFn.Get()())
+		return resolveButtonPalette(tokSig.Get(), b.variant.Get(), b.disabledFn.Get()())
 	})
 
 	b.el = ui.ButtonBase().
@@ -153,7 +154,7 @@ func newButton[V ui.StringValue](label V, variant ButtonVariant) *ButtonEl {
 		FocusRingOffset(1).
 		Disabled(b.inactive).
 		Style(s.Dynamic(func() s.Attr {
-			tok := theme.Current()
+			tok := tokSig.Get()
 			h := controlHeight(tok, b.size.Get())
 			cur := s.CursorPointer
 			if b.inactive.Get() {
@@ -179,7 +180,7 @@ func newButton[V ui.StringValue](label V, variant ButtonVariant) *ButtonEl {
 						Colors:    true,
 					}),
 					s.Dynamic(func() s.Attr {
-						tok := theme.Current()
+						tok := tokSig.Get()
 						sz := b.size.Get()
 						h := controlHeight(tok, sz)
 						px := controlPaddingX(sz)
@@ -269,7 +270,7 @@ func newButton[V ui.StringValue](label V, variant ButtonVariant) *ButtonEl {
 						s.SingleLine(true),
 						s.FontWeight(500),
 						s.Dynamic(func() s.Attr {
-							tok := theme.Current()
+							tok := tokSig.Get()
 							fs := controlFontSize(tok, b.size.Get())
 							pal := palette.Get()
 							attrs := s.Of(s.FontSize(fs), s.TextColor(pal.fg))
