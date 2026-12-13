@@ -4,150 +4,221 @@ import (
 	"fmt"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/ScaredCube/Yurui/yui"
 	"github.com/ScaredCube/Yurui/theme"
+	"github.com/ScaredCube/Yurui/yui"
 )
 
-func (a *postmanApp) renderResponsePane(c *ui.Context, tok theme.Tokens) {
-	ui.Column(c).Fill().Background(tok.BgCanvas).Children(func() {
-		a.renderResponseHeaderBar(c, tok)
-		yui.Divider(c)
+type respStatusKey struct {
+	version uint64
+	hasResp bool
+	sending bool
+}
 
-		ui.Column(c).Fill().Padding(tok.Space.MD).Gap(tok.Space.SM).Children(func() {
-			if a.sending {
-				ui.Column(c).Fill().Center().Gap(tok.Space.MD).Children(func() {
-					yui.Spinner(c).Size(yui.SizeLG).Label("Sending request")
-					ui.Text(c, "Sending HTTP request...").
-						FontSize(tok.Type.Body).
-						FontWeight(500).
-						TextColor(tok.TextPrimary)
-					yui.Progress(c, -1).Tone(yui.ToneAccent).Width(220).Size(yui.SizeSM).Label("Request in progress")
-					if yui.Button(c, "Cancel Request").Size(yui.SizeSM).Clicked() {
-						a.cancelCurrentRequest()
-					}
+func (a *postmanApp) renderResponsePane() {
+	ui.Column().
+		Style(
+			s.Width(s.Fill),
+			s.Height(s.Fill),
+			s.Dynamic(func() s.Attr { return s.Background(theme.Current().BgCanvas) }),
+		).
+		Children(func() {
+			a.renderResponseHeaderBar()
+			yui.Divider()
+
+			ui.Column().
+				Style(
+					s.Width(s.Fill),
+					s.Height(s.Fill),
+					s.Dynamic(func() s.Attr {
+						tok := theme.Current()
+						return s.Of(s.Padding(tok.Space.MD), s.Gap(tok.Space.SM))
+					}),
+				).
+				Children(func() {
+					ui.DynamicOn(func() respStatusKey {
+						return respStatusKey{
+							version: a.respVersion.Get(),
+							hasResp: a.hasResp.Get(),
+							sending: a.sending.Get(),
+						}
+					}, func(k respStatusKey) {
+						if k.sending {
+							ui.Column().
+								Style(
+									s.Width(s.Fill),
+									s.Height(s.Fill),
+									s.Justify(s.Center),
+									s.Align(s.Center),
+									s.Dynamic(func() s.Attr { return s.Gap(theme.Current().Space.MD) }),
+								).
+								Children(func() {
+									yui.Spinner().Size(yui.SizeLG).Label("Sending request")
+									ui.Text("Sending HTTP request...").
+										Style(
+											s.FontWeight(s.Medium),
+											s.FontSize(func() float32 { return theme.Current().Type.Body }),
+											s.TextColor(func() s.Color { return theme.Current().TextPrimary }),
+										)
+									yui.Progress(-1.0).Tone(yui.ToneAccent).Width(220).Size(yui.SizeSM).Label("Request in progress")
+									yui.Button("Cancel Request").Size(yui.SizeSM).OnClick(func() {
+										a.cancelCurrentRequest()
+									})
+								})
+							return
+						}
+
+						if !k.hasResp {
+							yui.EmptyState("Ready to send", "Enter a URL above and click Send or press Ctrl+Enter.").
+								Fill()
+							return
+						}
+
+						resp := a.resp.Peek()
+						if resp.Error != "" {
+							title := "Request Failed"
+							tone := yui.ToneDanger
+							if resp.Cancelled {
+								title = "Request Cancelled"
+								tone = yui.ToneWarning
+							}
+							yui.Alert(title, resp.Error).Tone(tone).FillWidth()
+							ui.Show(func() bool { return a.respTab.Get() == 2 }, func() {
+								a.renderResponseDetails(resp)
+							})
+							return
+						}
+
+						yui.TabPanels(a.respTab, func(page int) {
+							ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+								switch page {
+								case 0:
+									a.renderResponseBody(resp)
+								case 1:
+									a.renderResponseHeaders(resp)
+								default:
+									a.renderResponseDetails(resp)
+								}
+							})
+						}).Fill()
+					})
 				})
-				return
-			}
-
-			if !a.hasResp {
-				yui.EmptyState(c, "Ready to send", "Enter a URL above and click Send or press Ctrl+Enter.").
-					Fill()
-				return
-			}
-
-			if a.resp.Error != "" {
-				title := "Request Failed"
-				tone := yui.ToneDanger
-				if a.resp.Cancelled {
-					title = "Request Cancelled"
-					tone = yui.ToneWarning
-				}
-				yui.Alert(c, title, a.resp.Error).Tone(tone).FillWidth()
-				if a.respTab == 2 {
-					a.renderResponseDetails(c, tok)
-				}
-				return
-			}
-
-			yui.TabPanels(c, a.respTab, func(page int) {
-				ui.Column(c).Fill().Children(func() {
-					switch page {
-					case 0:
-						a.renderResponseBody(c)
-					case 1:
-						a.renderResponseHeaders(c, tok)
-					default:
-						a.renderResponseDetails(c, tok)
-					}
-				})
-			}).Fill()
 		})
+}
+
+func (a *postmanApp) renderResponseHeaderBar() {
+	headersCountKey := ui.NewMemo(func() int {
+		if !a.hasResp.Get() {
+			return 0
+		}
+		return len(a.resp.Get().Headers)
+	})
+
+	ui.Row().
+		Style(
+			s.Width(s.Fill),
+			s.Justify(s.SpaceBetween),
+			s.Align(s.Center),
+			s.Dynamic(func() s.Attr {
+				tok := theme.Current()
+				return s.Of(
+					s.Padding(tok.Space.SM, tok.Space.MD),
+					s.Gap(tok.Space.MD),
+				)
+			}),
+		).
+		Children(func() {
+			ui.DynamicOn(headersCountKey.Get, func(n int) {
+				headersLabel := "Headers"
+				if n > 0 {
+					headersLabel = fmt.Sprintf("Headers (%d)", n)
+				}
+				yui.Tabs(a.respTab, "Body", headersLabel, "Details").Size(yui.SizeSM)
+			})
+
+			ui.DynamicOn(func() respStatusKey {
+				return respStatusKey{
+					version: a.respVersion.Get(),
+					hasResp: a.hasResp.Get(),
+					sending: a.sending.Get(),
+				}
+			}, func(k respStatusKey) {
+				if !k.hasResp || k.sending {
+					return
+				}
+				resp := a.resp.Peek()
+				ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
+					if resp.Error != "" {
+						if resp.Cancelled {
+							yui.Badge("CANCELLED").Size(yui.SizeSM).Tone(yui.ToneWarning).Mono()
+						} else {
+							yui.Badge("ERROR").Size(yui.SizeSM).Tone(yui.ToneDanger).Mono()
+						}
+					} else if resp.StatusCode > 0 {
+						statusLabel := resp.StatusText
+						if statusLabel == "" {
+							statusLabel = fmt.Sprintf("%d", resp.StatusCode)
+						}
+						yui.Badge(statusLabel).Size(yui.SizeSM).Tone(a.statusTone(resp.StatusCode)).Mono()
+					}
+
+					if resp.Duration > 0 {
+						ms := float64(resp.Duration) / float64(time.Millisecond)
+						yui.Badge(fmt.Sprintf("%.0f ms", ms)).Size(yui.SizeSM).Tone(yui.ToneNeutral).Mono()
+					}
+					if resp.SizeBytes > 0 {
+						yui.Badge(FormatByteSize(resp.SizeBytes)).Size(yui.SizeSM).Tone(yui.ToneNeutral).Mono()
+					}
+					if resp.IsJSON {
+						ui.Show(func() bool { return a.respTab.Get() == 0 }, func() {
+							lbl := ui.NewMemo(func() string {
+								if a.respPretty.Get() {
+									return "Pretty"
+								}
+								return "Raw"
+							})
+							yui.GhostButton(lbl).Size(yui.SizeSM).OnClick(func() {
+								a.respPretty.Set(!a.respPretty.Peek())
+							})
+						})
+					}
+				})
+			})
+		})
+}
+
+func (a *postmanApp) renderResponseBody(resp ResponseData) {
+	bodyText := ui.NewMemo(func() string {
+		if resp.IsJSON && a.respPretty.Get() {
+			return resp.PrettyBody
+		}
+		return resp.RawBody
+	})
+	lang := yui.LangPlain
+	if resp.IsJSON {
+		lang = yui.LangJSON
+	}
+
+	ui.Show(func() bool { return bodyText.Get() == "" }, func() {
+		yui.EmptyState("Empty Response Body", "The server returned 0 bytes in the response body.").
+			Compact().
+			Fill()
+	}, func() {
+		title := resp.ContentType
+		if title == "" {
+			title = "Response Body"
+		}
+		yui.CodeView(bodyText, lang).
+			Title(title).
+			Fill()
 	})
 }
 
-func (a *postmanApp) renderResponseHeaderBar(c *ui.Context, tok theme.Tokens) {
-	headersLabel := "Headers"
-	if a.hasResp && len(a.resp.Headers) > 0 {
-		headersLabel = fmt.Sprintf("Headers (%d)", len(a.resp.Headers))
-	}
-
-	ui.Row(c).
-		FillWidth().
-		Padding(tok.Space.SM, tok.Space.MD).
-		Justify(ui.SpaceBetween).
-		AlignItems(ui.Center).
-		Gap(tok.Space.MD).
-		Children(func() {
-			yui.Tabs(c, &a.respTab, "Body", headersLabel, "Details").Size(yui.SizeSM)
-
-			if a.hasResp && !a.sending {
-				ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-					if a.resp.Error != "" {
-						if a.resp.Cancelled {
-							yui.Badge(c, "CANCELLED").Size(yui.SizeSM).Tone(yui.ToneWarning).Mono()
-						} else {
-							yui.Badge(c, "ERROR").Size(yui.SizeSM).Tone(yui.ToneDanger).Mono()
-						}
-					} else if a.resp.StatusCode > 0 {
-						statusLabel := a.resp.StatusText
-						if statusLabel == "" {
-							statusLabel = fmt.Sprintf("%d", a.resp.StatusCode)
-						}
-						yui.Badge(c, statusLabel).Size(yui.SizeSM).Tone(a.statusTone(a.resp.StatusCode)).Mono()
-					}
-
-					if a.resp.Duration > 0 {
-						ms := float64(a.resp.Duration) / float64(time.Millisecond)
-						yui.Badge(c, fmt.Sprintf("%.0f ms", ms)).Size(yui.SizeSM).Tone(yui.ToneNeutral).Mono()
-					}
-					if a.resp.SizeBytes > 0 {
-						yui.Badge(c, FormatByteSize(a.resp.SizeBytes)).Size(yui.SizeSM).Tone(yui.ToneNeutral).Mono()
-					}
-					if a.respTab == 0 && a.resp.IsJSON {
-						lbl := "Pretty"
-						if !a.respPretty {
-							lbl = "Raw"
-						}
-						if yui.GhostButton(c, lbl).Size(yui.SizeSM).Clicked() {
-							a.respPretty = !a.respPretty
-						}
-					}
-				})
-			}
-		})
-}
-
-func (a *postmanApp) renderResponseBody(c *ui.Context) {
-	body := a.resp.RawBody
-	lang := yui.LangPlain
-	if a.resp.IsJSON && a.respPretty {
-		body = a.resp.PrettyBody
-		lang = yui.LangJSON
-	} else if a.resp.IsJSON {
-		lang = yui.LangJSON
-	}
-
-	if body == "" {
-		yui.EmptyState(c, "Empty Response Body", "The server returned 0 bytes in the response body.").
-			Compact().
-			Fill()
-		return
-	}
-
-	title := a.resp.ContentType
-	if title == "" {
-		title = "Response Body"
-	}
-	yui.CodeView(c, body, lang).
-		Title(title).
-		Fill()
-}
-
-func (a *postmanApp) renderResponseHeaders(c *ui.Context, tok theme.Tokens) {
-	if len(a.resp.Headers) == 0 {
-		yui.EmptyState(c, "No Response Headers", "The server returned no headers.").Compact().Fill()
+func (a *postmanApp) renderResponseHeaders(resp ResponseData) {
+	if len(resp.Headers) == 0 {
+		yui.EmptyState("No Response Headers", "The server returned no headers.").Compact().Fill()
 		return
 	}
 
@@ -156,74 +227,100 @@ func (a *postmanApp) renderResponseHeaders(c *ui.Context, tok theme.Tokens) {
 		{Title: "Value", MinWidth: 160},
 	}
 
-	yui.Table(c, &a.respHeaderTable, cols, len(a.resp.Headers), func(row, col int) {
-		h := a.resp.Headers[row]
+	yui.Table(resp.Headers, func(h HeaderEntry) string { return h.Key }, cols, func(h HeaderEntry, col int) {
 		switch col {
 		case 0:
-			ui.Text(c, h.Key).SingleLine().Font("monospace").FontSize(tok.Type.Caption).TextColor(tok.TextPrimary)
+			ui.Text(h.Key).Style(
+				s.MaxLines(1),
+				s.Font("monospace"),
+				s.FontSize(func() float32 { return theme.Current().Type.Caption }),
+				s.TextColor(func() s.Color { return theme.Current().TextPrimary }),
+			)
 		case 1:
-			ui.Text(c, h.Value).SingleLine().Font("monospace").FontSize(tok.Type.Caption).TextColor(tok.TextSecondary)
+			ui.Text(h.Value).Style(
+				s.MaxLines(1),
+				s.Font("monospace"),
+				s.FontSize(func() float32 { return theme.Current().Type.Caption }),
+				s.TextColor(func() s.Color { return theme.Current().TextSecondary }),
+			)
 		}
-	}).RowMenu(func(m *yui.MenuScope, row int) {
-		if row < 0 || row >= len(a.resp.Headers) {
-			return
-		}
-		h := a.resp.Headers[row]
-		m.Item("Copy Header Name", func() {
-			c.WriteClipboard(h.Key)
-			yui.ShowToast(c, "Copied", h.Key, yui.ToneSuccess)
-		})
-		m.Item("Copy Header Value", func() {
-			c.WriteClipboard(h.Value)
-			yui.ShowToast(c, "Copied Value", h.Key, yui.ToneSuccess)
-		})
-		m.Separator()
-		m.Item("Copy Name: Value", func() {
-			c.WriteClipboard(fmt.Sprintf("%s: %s", h.Key, h.Value))
-			yui.ShowToast(c, "Copied Header", h.Key, yui.ToneSuccess)
-		})
-	}).Fill()
+	}).
+		Select(a.selectedRespHeader).
+		RowMenu(func(m *yui.MenuScope, h HeaderEntry) {
+			m.Item("Copy Header Name", func() {
+				if cur := ui.Current(); cur != nil {
+					cur.Clipboard().SetText(h.Key)
+				}
+				yui.ShowToast("Copied", h.Key, yui.ToneSuccess)
+			})
+			m.Item("Copy Header Value", func() {
+				if cur := ui.Current(); cur != nil {
+					cur.Clipboard().SetText(h.Value)
+				}
+				yui.ShowToast("Copied Value", h.Key, yui.ToneSuccess)
+			})
+			m.Separator()
+			m.Item("Copy Name: Value", func() {
+				if cur := ui.Current(); cur != nil {
+					cur.Clipboard().SetText(fmt.Sprintf("%s: %s", h.Key, h.Value))
+				}
+				yui.ShowToast("Copied Header", h.Key, yui.ToneSuccess)
+			})
+		}).Fill()
 }
 
-func (a *postmanApp) renderResponseDetails(c *ui.Context, tok theme.Tokens) {
-	yui.Scroll(c).Fill().Children(func() {
-		ui.Column(c).FillWidth().Gap(tok.Space.MD).Children(func() {
-			yui.Card(c).FillWidth().Children(func() {
-				yui.CardHeader(c, "Request Summary", "Resolved target URL and metadata")
-				detailRow(c, tok, "Method", a.resp.SentMethod)
-				detailRow(c, tok, "Final URL", a.resp.FinalURL)
-				detailRow(c, tok, "Duration", a.resp.Duration.Round(time.Millisecond).String())
-				detailRow(c, tok, "Response Size", FormatByteSize(a.resp.SizeBytes))
-				if !a.resp.ReceivedAt.IsZero() {
-					detailRow(c, tok, "Timestamp", a.resp.ReceivedAt.Format("2006-01-02 15:04:05"))
-				}
-			})
-
-			if len(a.resp.SentHeaders) > 0 {
-				yui.Card(c).FillWidth().Children(func() {
-					yui.CardHeader(c, "Sent Headers", "Headers transmitted after variable & auth resolution")
-					for _, h := range a.resp.SentHeaders {
-						detailRow(c, tok, h.Key, h.Value)
+func (a *postmanApp) renderResponseDetails(resp ResponseData) {
+	yui.Scroll().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+		ui.Column().
+			Style(
+				s.Width(s.Fill),
+				s.Dynamic(func() s.Attr { return s.Gap(theme.Current().Space.MD) }),
+			).
+			Children(func() {
+				yui.Card().FillWidth().Children(func() {
+					yui.CardHeader("Request Summary", "Resolved target URL and metadata")
+					detailRow("Method", resp.SentMethod)
+					detailRow("Final URL", resp.FinalURL)
+					detailRow("Duration", resp.Duration.Round(time.Millisecond).String())
+					detailRow("Response Size", FormatByteSize(resp.SizeBytes))
+					if !resp.ReceivedAt.IsZero() {
+						detailRow("Timestamp", resp.ReceivedAt.Format("2006-01-02 15:04:05"))
 					}
 				})
-			}
-		})
+
+				if len(resp.SentHeaders) > 0 {
+					yui.Card().FillWidth().Children(func() {
+						yui.CardHeader("Sent Headers", "Headers transmitted after variable & auth resolution")
+						for _, h := range resp.SentHeaders {
+							detailRow(h.Key, h.Value)
+						}
+					})
+				}
+			})
 	})
 }
 
-func detailRow(c *ui.Context, tok theme.Tokens, label, value string) {
-	ui.Row(c).FillWidth().Gap(tok.Space.MD).AlignItems(ui.Start).Children(func() {
-		ui.Text(c, label).
-			Width(140).
-			Shrink(0).
-			Font("monospace").
-			FontSize(tok.Type.Caption).
-			FontWeight(600).
-			TextColor(tok.TextSecondary)
-		ui.Text(c, value).
-			Grow(1).
-			Font("monospace").
-			FontSize(tok.Type.Caption).
-			TextColor(tok.TextPrimary)
-	})
+func detailRow(label, value string) {
+	ui.Row().
+		Style(
+			s.Width(s.Fill),
+			s.Align(s.Start),
+			s.Dynamic(func() s.Attr { return s.Gap(theme.Current().Space.MD) }),
+		).
+		Children(func() {
+			ui.Text(label).Style(
+				s.Width(140),
+				s.Shrink(0),
+				s.Font("monospace"),
+				s.FontWeight(s.Semibold),
+				s.FontSize(func() float32 { return theme.Current().Type.Caption }),
+				s.TextColor(func() s.Color { return theme.Current().TextSecondary }),
+			)
+			ui.Text(value).Style(
+				s.Grow(1),
+				s.Font("monospace"),
+				s.FontSize(func() float32 { return theme.Current().Type.Caption }),
+				s.TextColor(func() s.Color { return theme.Current().TextPrimary }),
+			)
+		})
 }

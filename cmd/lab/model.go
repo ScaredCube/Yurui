@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/ScaredCube/Yurui/theme"
@@ -12,158 +13,178 @@ import (
 )
 
 type labEndpoint struct {
-	id       int
-	method   string
-	path     string
-	menuOpen bool
+	id     int
+	method string
+	path   string
 }
 
 type labParam struct {
 	id      int
-	enabled bool
-	key     string
-	val     string
-	desc    string
+	enabled *ui.Signal[bool]
+	key     *ui.Signal[string]
+	val     *ui.Signal[string]
+	desc    *ui.Signal[string]
 }
 
 type labApp struct {
 	// Global Theme Lab controls
-	viewTab      int // 0 = Core, 1 = Forms, 2 = Overlays, 3 = Workbench, 4 = Schedule, 5 = Settings
-	modeTab      int // 0 = Dark, 1 = Light
-	paletteIndex int // 0 = Lavender, 1 = Sakura, 2 = Monochrome Ink
-	contrastTab  int // 0 = Standard, 1 = Medium, 2 = High
+	viewTab      *ui.Signal[int] // 0 = Core, 1 = Forms, 2 = Overlays, 3 = Workbench, 4 = Schedule, 5 = Settings
+	modeTab      *ui.Signal[int] // 0 = Dark, 1 = Light
+	paletteIndex *ui.Signal[int] // 0 = Lavender, 1 = Sakura, 2 = Monochrome Ink
+	contrastTab  *ui.Signal[int] // 0 = Standard, 1 = Medium, 2 = High
 
 	// Gallery interactive state (Core)
-	pressCount   int
-	galleryTab   int
-	fullWidthTab int
-	iconTab      int
-	swSmall      bool
-	swMedium     bool
-	swLarge      bool
-	textVal      string
-	passVal      string
-	errVal       string
-	amountVal    string
-	verifiedVal  string
-	inlineQuery  string
-	inlineScope  int
-	runtimeIdx   int
-	densityIdx   int
+	pressCount   *ui.Signal[int]
+	galleryTab   *ui.Signal[int]
+	fullWidthTab *ui.Signal[int]
+	iconTab      *ui.Signal[int]
+	swSmall      *ui.Signal[bool]
+	swMedium     *ui.Signal[bool]
+	swLarge      *ui.Signal[bool]
+	textVal      *ui.Signal[string]
+	passVal      *ui.Signal[string]
+	errVal       *ui.Signal[string]
+	amountVal    *ui.Signal[string]
+	verifiedVal  *ui.Signal[string]
+	inlineQuery  *ui.Signal[string]
+	inlineScope  *ui.Signal[int]
+	runtimeIdx   *ui.Signal[int]
+	densityIdx   *ui.Signal[int]
 
 	// Forms & Feedback interactive state
-	cbCore        bool
-	cbMotion      bool
-	cbA11y        bool
-	radioLayout   string
-	radioChannel  string
-	sliderVolume  float64
-	sliderQuality float64
-	sliderLocked  float64
-	notesVal      string
-	notesErrVal   string
-	alertSyncMsg  string
+	cbCore        *ui.Signal[bool]
+	cbMotion      *ui.Signal[bool]
+	cbA11y        *ui.Signal[bool]
+	radioLayout   *ui.Signal[string]
+	radioChannel  *ui.Signal[string]
+	sliderVolume  *ui.Signal[float64]
+	sliderQuality *ui.Signal[float64]
+	sliderLocked  *ui.Signal[float64]
+	notesVal      *ui.Signal[string]
+	notesErrVal   *ui.Signal[string]
+	alertSyncMsg  *ui.Signal[string]
 
 	// Settings Benchmark state
-	highContrast       bool
-	compactBar         bool
-	autoSave           bool
-	showValidationHint bool
-	editorFontSize     float64
-	displayName        string
-	projectRoot        string
-	shellIdx           int
-	statusMessage      string
-	confirmClearOpen   bool
+	highContrast       *ui.Signal[bool]
+	compactBar         *ui.Signal[bool]
+	autoSave           *ui.Signal[bool]
+	showValidationHint *ui.Signal[bool]
+	editorFontSize     *ui.Signal[float64]
+	displayName        *ui.Signal[string]
+	projectRoot        *ui.Signal[string]
+	shellIdx           *ui.Signal[int]
+	statusMessage      *ui.Signal[string]
+	confirmClearOpen   *ui.Signal[bool]
 
 	// Window & system appearance sync
 	win         *mygo.Window
+	maximized   *ui.Signal[bool]
 	themeSynced bool
 	lastDark    bool
 	lastBgHex   string
-	tokValid    bool
-	tokPalIdx   int
-	tokModeTab  int
-	tokContrast int
-	tokHighCon  bool
-	cachedTok   theme.Tokens
 
 	// Workbench showcase state
-	codeJSON        string
-	codePreviewLang int
-	methodIdx       int
-	urlInput        string
-	pinActive       bool
-	splitWidth      float32
-	endpoints       []labEndpoint
+	codeJSON        *ui.Signal[string]
+	codePreviewLang *ui.Signal[int]
+	methodIdx       *ui.Signal[int]
+	urlInput        *ui.Signal[string]
+	pinActive       *ui.Signal[bool]
+	splitWidth      *ui.Signal[float32]
+	endpoints       *ui.Signal[[]labEndpoint]
 	nextEpID        int
-	selectedEp      int
-	tableState      ui.ListState
-	tableSelected   int
-	params          []labParam
+	selectedEpID    *ui.Signal[int]
+	tableSel        *ui.Signal[string]
+	params          *ui.Signal[[]labParam]
 	nextParamID     int
 
 	// Schedule & Date/Time showcase state
-	schedDate        time.Time
-	schedTime        time.Time
-	schedFirstMonday bool
-	schedEvents      []yui.ScheduleEvent
+	schedDate        *ui.Signal[time.Time]
+	schedTime        *ui.Signal[time.Time]
+	schedFirstMonday *ui.Signal[bool]
+	schedEvents      *ui.Signal[[]yui.ScheduleEvent]
 	nextEventID      int
-	schedJumpSeq     int
-	schedPrevDateKey int
-	schedDayDir      float32
-	editEventOpen    bool
+	editEventOpen    *ui.Signal[bool]
 	editEventID      string
-	editEventTitle   string
-	editEventLoc     string
-	editEventTime    time.Time
+	editEventTitle   *ui.Signal[string]
+	editEventLoc     *ui.Signal[string]
+	editEventTime    *ui.Signal[time.Time]
 
 	// Overlays & Disclosure interactive state
-	progressVal   float64
-	btnLoading    bool
-	demoModalOpen bool
-	demoModalName string
-	popoverOpen   bool
-	popAutoSync   bool
-	popOpacity    float64
-	diagOpen      bool
-	accSec1       bool
-	accSec2       bool
-	accSec3       bool
+	progressVal   *ui.Signal[float64]
+	btnLoading    *ui.Signal[bool]
+	demoModalOpen *ui.Signal[bool]
+	demoModalName *ui.Signal[string]
+	popoverOpen   *ui.Signal[bool]
+	popAutoSync   *ui.Signal[bool]
+	popOpacity    *ui.Signal[float64]
+	diagOpen      *ui.Signal[bool]
+	accSec1       *ui.Signal[bool]
+	accSec2       *ui.Signal[bool]
+	accSec3       *ui.Signal[bool]
+}
+
+func newLabParam(id int, enabled bool, key, val, desc string) labParam {
+	return labParam{
+		id:      id,
+		enabled: ui.NewSignal(enabled),
+		key:     ui.NewSignal(key),
+		val:     ui.NewSignal(val),
+		desc:    ui.NewSignal(desc),
+	}
 }
 
 func newLabApp() *labApp {
 	now := time.Now()
 	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
-	app := &labApp{
-		paletteIndex:       0, // Default to Lavender
-		swMedium:           true,
-		errVal:             "invalid-token",
-		amountVal:          "0.00",
-		verifiedVal:        "scc.moe",
-		runtimeIdx:         0,
-		densityIdx:         1,
-		cbCore:             true,
-		cbMotion:           true,
-		radioLayout:        "comfortable",
-		radioChannel:       "stable",
-		sliderVolume:       64,
-		sliderQuality:      60,
-		sliderLocked:       35,
-		notesVal:           "Smooth spring physics with 100% opaque surfaces.",
-		notesErrVal:        "Too short",
-		autoSave:           true,
-		showValidationHint: true,
-		editorFontSize:     13,
-		displayName:        "Tomori Takamatsu",
-		projectRoot:        `e:\VIBE\mygo_ui`,
-		shellIdx:           0,
-		progressVal:        0.55,
-		demoModalName:      "Studio Preset",
-		popAutoSync:        true,
-		popOpacity:         80,
-		accSec1:            true,
-		codeJSON: `{
+	return &labApp{
+		viewTab:      ui.NewSignal(0),
+		modeTab:      ui.NewSignal(0),
+		paletteIndex: ui.NewSignal(0),
+		contrastTab:  ui.NewSignal(0),
+
+		pressCount:   ui.NewSignal(0),
+		galleryTab:   ui.NewSignal(0),
+		fullWidthTab: ui.NewSignal(0),
+		iconTab:      ui.NewSignal(0),
+		swSmall:      ui.NewSignal(false),
+		swMedium:     ui.NewSignal(true),
+		swLarge:      ui.NewSignal(false),
+		textVal:      ui.NewSignal(""),
+		passVal:      ui.NewSignal(""),
+		errVal:       ui.NewSignal("invalid-token"),
+		amountVal:    ui.NewSignal("0.00"),
+		verifiedVal:  ui.NewSignal("scc.moe"),
+		inlineQuery:  ui.NewSignal(""),
+		inlineScope:  ui.NewSignal(0),
+		runtimeIdx:   ui.NewSignal(0),
+		densityIdx:   ui.NewSignal(1),
+
+		cbCore:        ui.NewSignal(true),
+		cbMotion:      ui.NewSignal(true),
+		cbA11y:        ui.NewSignal(false),
+		radioLayout:   ui.NewSignal("comfortable"),
+		radioChannel:  ui.NewSignal("stable"),
+		sliderVolume:  ui.NewSignal(64.0),
+		sliderQuality: ui.NewSignal(60.0),
+		sliderLocked:  ui.NewSignal(35.0),
+		notesVal:      ui.NewSignal("Smooth spring physics with 100% opaque surfaces."),
+		notesErrVal:   ui.NewSignal("Too short"),
+		alertSyncMsg:  ui.NewSignal(""),
+
+		highContrast:       ui.NewSignal(false),
+		compactBar:         ui.NewSignal(false),
+		autoSave:           ui.NewSignal(true),
+		showValidationHint: ui.NewSignal(true),
+		editorFontSize:     ui.NewSignal(13.0),
+		displayName:        ui.NewSignal("Tomori Takamatsu"),
+		projectRoot:        ui.NewSignal(`e:\VIBE\mygo_ui`),
+		shellIdx:           ui.NewSignal(0),
+		statusMessage:      ui.NewSignal(""),
+		confirmClearOpen:   ui.NewSignal(false),
+
+		maximized: ui.NewSignal(false),
+
+		codeJSON: ui.NewSignal(`{
   "service": "mygo-desktop-api",
   "version": "1.2.0",
   "features": {
@@ -173,25 +194,31 @@ func newLabApp() *labApp {
   },
   "tags": ["native", "gpu", "postman-ready"],
   "retryDelayMs": null
-}`,
-		urlInput:   "https://api.mygo.dev/v1/workspaces",
-		splitWidth: 220,
-		endpoints: []labEndpoint{
+}`),
+		codePreviewLang: ui.NewSignal(0),
+		methodIdx:       ui.NewSignal(0),
+		urlInput:        ui.NewSignal("https://api.mygo.dev/v1/workspaces"),
+		pinActive:       ui.NewSignal(false),
+		splitWidth:      ui.NewSignal(float32(220)),
+		endpoints: ui.NewSignalFunc([]labEndpoint{
 			{id: 1, method: "GET", path: "/api/users"},
 			{id: 2, method: "POST", path: "/api/echo"},
 			{id: 3, method: "DELETE", path: "/api/cache"},
-		},
-		nextEpID:      4,
-		tableSelected: -1,
-		params: []labParam{
-			{id: 1, enabled: true, key: "page", val: "1", desc: "Page index (1-based)"},
-			{id: 2, enabled: true, key: "limit", val: "25", desc: "Max rows per response"},
-			{id: 3, enabled: false, key: "include_meta", val: "true", desc: "Optional debug timing block"},
-		},
+		}, nil),
+		nextEpID:     4,
+		selectedEpID: ui.NewSignal(1),
+		tableSel:     ui.NewSignal(""),
+		params: ui.NewSignalFunc([]labParam{
+			newLabParam(1, true, "page", "1", "Page index (1-based)"),
+			newLabParam(2, true, "limit", "25", "Max rows per response"),
+			newLabParam(3, false, "include_meta", "true", "Optional debug timing block"),
+		}, nil),
 		nextParamID: 4,
-		schedDate:   today,
-		schedTime:   today.Add(14*time.Hour + 30*time.Minute),
-		schedEvents: []yui.ScheduleEvent{
+
+		schedDate:        ui.NewSignal(today),
+		schedTime:        ui.NewSignal(today.Add(14*time.Hour + 30*time.Minute)),
+		schedFirstMonday: ui.NewSignal(false),
+		schedEvents: ui.NewSignalFunc([]yui.ScheduleEvent{
 			{
 				ID:       "ev-1",
 				Title:    "Morning Standup",
@@ -232,11 +259,25 @@ func newLabApp() *labApp {
 				End:      today.AddDate(0, 0, -1).Add(16 * time.Hour),
 				Tone:     yui.ToneDanger,
 			},
-		},
-		nextEventID: 6,
+		}, nil),
+		nextEventID:    6,
+		editEventOpen:  ui.NewSignal(false),
+		editEventTitle: ui.NewSignal(""),
+		editEventLoc:   ui.NewSignal(""),
+		editEventTime:  ui.NewSignal(time.Time{}),
+
+		progressVal:   ui.NewSignal(0.55),
+		btnLoading:    ui.NewSignal(false),
+		demoModalOpen: ui.NewSignal(false),
+		demoModalName: ui.NewSignal("Studio Preset"),
+		popoverOpen:   ui.NewSignal(false),
+		popAutoSync:   ui.NewSignal(true),
+		popOpacity:    ui.NewSignal(80.0),
+		diagOpen:      ui.NewSignal(false),
+		accSec1:       ui.NewSignal(true),
+		accSec2:       ui.NewSignal(false),
+		accSec3:       ui.NewSignal(false),
 	}
-	app.tableState.Selected = &app.tableSelected
-	return app
 }
 
 func (a *labApp) paletteOptions() []string {
@@ -249,7 +290,7 @@ func (a *labApp) paletteOptions() []string {
 }
 
 func (a *labApp) currentContrast() theme.ContrastLevel {
-	switch a.contrastTab {
+	switch a.contrastTab.Get() {
 	case 1:
 		return theme.ContrastMedium
 	case 2:
@@ -259,45 +300,29 @@ func (a *labApp) currentContrast() theme.ContrastLevel {
 	}
 }
 
-func (a *labApp) currentTokens() theme.Tokens {
-	if a.tokValid &&
-		a.tokPalIdx == a.paletteIndex &&
-		a.tokModeTab == a.modeTab &&
-		a.tokContrast == a.contrastTab &&
-		a.tokHighCon == a.highContrast {
-		return a.cachedTok
-	}
-
-	dark := a.modeTab == 0
+func (a *labApp) computeTokens() theme.Tokens {
+	dark := a.modeTab.Get() == 0
 	contrast := a.currentContrast()
 	presets := theme.AllPresets()
 	preset := theme.PresetLavender
-	if a.paletteIndex >= 0 && a.paletteIndex < len(presets) {
-		preset = presets[a.paletteIndex]
+	idx := a.paletteIndex.Get()
+	if idx >= 0 && idx < len(presets) {
+		preset = presets[idx]
 	}
 
 	tok := theme.Build(preset, dark, contrast)
-	if a.highContrast {
+	if a.highContrast.Get() {
 		tok.BorderSubtle = tok.BorderStrong
 		if tok.IsDark {
-			tok.BorderStrong = ui.RGBA(255, 255, 255, 0.28)
+			tok.BorderStrong = s.RGBA(255, 255, 255, 0.28)
 		} else {
-			tok.BorderStrong = ui.RGBA(28, 25, 23, 0.30)
+			tok.BorderStrong = s.RGBA(28, 25, 23, 0.30)
 		}
 	}
-	a.cachedTok = tok
-	a.tokPalIdx = a.paletteIndex
-	a.tokModeTab = a.modeTab
-	a.tokContrast = a.contrastTab
-	a.tokHighCon = a.highContrast
-	a.tokValid = true
 	return tok
 }
 
 func (a *labApp) syncWindowTheme(tok theme.Tokens) {
-	if a.win == nil {
-		return
-	}
 	if !a.themeSynced || a.lastDark != tok.IsDark {
 		a.lastDark = tok.IsDark
 		if tok.IsDark {

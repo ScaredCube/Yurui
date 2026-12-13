@@ -2,9 +2,11 @@ package main
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/ScaredCube/Yurui/motion"
@@ -12,89 +14,125 @@ import (
 	"github.com/ScaredCube/Yurui/yui"
 )
 
-func (a *labApp) renderSchedule(c *ui.Context, tok theme.Tokens) {
-	firstDay := time.Sunday
-	if a.schedFirstMonday {
-		firstDay = time.Monday
-	}
+func (a *labApp) renderSchedule() {
+	firstDayMemo := ui.NewMemo(func() time.Weekday {
+		if a.schedFirstMonday.Get() {
+			return time.Monday
+		}
+		return time.Sunday
+	})
 
-	markers := make([]yui.CalendarMarker, len(a.schedEvents))
-	for i, ev := range a.schedEvents {
-		markers[i] = yui.CalendarMarker{Date: ev.Start, Tone: ev.Tone}
-	}
+	markersMemo := ui.NewMemoFunc(func() []yui.CalendarMarker {
+		evs := a.schedEvents.Get()
+		out := make([]yui.CalendarMarker, len(evs))
+		for i, ev := range evs {
+			out[i] = yui.CalendarMarker{Date: ev.Start, Tone: ev.Tone}
+		}
+		return out
+	}, nil)
 
 	// 1. DatePicker, TimePicker & Month Calendar
-	yui.Card(c).FillWidth().Children(func() {
-		yui.CardHeader(c, "DatePicker, TimePicker & Calendar", "Sunday week start by default (customizable via FirstWeekday), plus HH:MM time selector and event dot markers")
+	yui.Card().FillWidth().Children(func() {
+		yui.CardHeader("DatePicker, TimePicker & Calendar", "Sunday week start by default (customizable via FirstWeekday), plus HH:MM time selector and event dot markers")
 
-		ui.Row(c).FillWidth().Justify(ui.SpaceBetween).AlignItems(ui.Center).Wrap().Gap(tok.Space.MD).Children(func() {
-			ui.Row(c).Gap(tok.Space.SM).AlignItems(ui.Center).Wrap().Children(func() {
-				yui.DatePicker(c, &a.schedDate).
-					FirstWeekday(firstDay).
-					Markers(markers).
+		var dp *yui.DatePickerEl
+		ui.Row().Style(
+			s.Width(s.Fill),
+			s.Justify(s.SpaceBetween),
+			s.Align(s.Center),
+			s.Wrap(true),
+			s.Dynamic(func() s.Attr { return s.Gap(theme.Current().Space.MD) }),
+		).Children(func() {
+			ui.Row().Style(
+				s.Align(s.Center),
+				s.Wrap(true),
+				s.Dynamic(func() s.Attr { return s.Gap(theme.Current().Space.SM) }),
+			).Children(func() {
+				dp = yui.DatePicker(a.schedDate).
+					Markers(markersMemo).
 					Clearable(true).
 					Width(176)
+				ui.Effect(func() { dp.FirstWeekday(firstDayMemo.Get()) })
 
-				yui.TimePicker(c, &a.schedTime).
+				yui.TimePicker(a.schedTime).
 					StepMinutes(5).
 					Width(120)
 			})
 
-			yui.Switch(c, &a.schedFirstMonday).Label("Start week on Monday")
+			yui.Switch(a.schedFirstMonday, "Start week on Monday")
 		})
 
-		yui.Divider(c)
+		yui.Divider()
 
-		ui.Row(c).FillWidth().Gap(tok.Space.LG).AlignItems(ui.Start).Wrap().Children(func() {
-			yui.Calendar(c, &a.schedDate).
-				FirstWeekday(firstDay).
-				Markers(markers).
-				JumpSeq(a.schedJumpSeq)
+		ui.Row().Style(
+			s.Width(s.Fill),
+			s.Align(s.Start),
+			s.Wrap(true),
+			s.Dynamic(func() s.Attr { return s.Gap(theme.Current().Space.LG) }),
+		).Children(func() {
+			cal := yui.Calendar(a.schedDate).Markers(markersMemo)
+			ui.Effect(func() { cal.FirstWeekday(firstDayMemo.Get()) })
 
-			ui.Column(c).Grow(1).MinWidth(260).Gap(tok.Space.SM).Children(func() {
-				dateStr := "None"
-				if !a.schedDate.IsZero() {
-					dateStr = a.schedDate.Format("Mon, Jan 2, 2006")
-				}
-				timeStr := a.schedTime.Format("15:04")
+			ui.Column().Style(
+				s.Grow(1),
+				s.MinWidth(260),
+				s.Dynamic(func() s.Attr { return s.Gap(theme.Current().Space.SM) }),
+			).Children(func() {
+				summary := ui.NewMemo(func() string {
+					d := a.schedDate.Get()
+					dateStr := "None"
+					if !d.IsZero() {
+						dateStr = d.Format("Mon, Jan 2, 2006")
+					}
+					timeStr := a.schedTime.Get().Format("15:04")
+					return fmt.Sprintf("%s · %s (Week starts %s)", dateStr, timeStr, firstDayMemo.Get().String())
+				})
 
-				yui.Alert(c, "Selected Date & Time", fmt.Sprintf("%s · %s (Week starts %s)", dateStr, timeStr, firstDay.String())).
+				yui.Alert("Selected Date & Time", summary).
 					Tone(yui.ToneAccent).
 					FillWidth()
 
-				ui.Row(c).Gap(tok.Space.SM).AlignItems(ui.Center).Wrap().Children(func() {
-					if yui.PrimaryButton(c, "+ Add Event at Selected Time").Clicked() {
-						base := a.schedDate
+				ui.Row().Style(
+					s.Align(s.Center),
+					s.Wrap(true),
+					s.Dynamic(func() s.Attr { return s.Gap(theme.Current().Space.SM) }),
+				).Children(func() {
+					yui.PrimaryButton("+ Add Event at Selected Time").OnClick(func() {
+						base := a.schedDate.Peek()
 						if base.IsZero() {
 							base = time.Now()
 						}
-						start := time.Date(base.Year(), base.Month(), base.Day(), a.schedTime.Hour(), a.schedTime.Minute(), 0, 0, base.Location())
-						a.schedEvents = append(a.schedEvents, yui.ScheduleEvent{
+						tm := a.schedTime.Peek()
+						start := time.Date(base.Year(), base.Month(), base.Day(), tm.Hour(), tm.Minute(), 0, 0, base.Location())
+						ev := yui.ScheduleEvent{
 							ID:       fmt.Sprintf("ev-%d", a.nextEventID),
 							Title:    fmt.Sprintf("Custom Session #%d", a.nextEventID),
 							Location: "Added from Lab",
 							Start:    start,
 							End:      start.Add(time.Hour),
 							Tone:     yui.ToneSuccess,
-						})
+						}
 						a.nextEventID++
-						yui.ShowToast(c, "Event Added", start.Format("Jan 2 · 15:04"), yui.ToneSuccess)
-					}
-					if yui.Button(c, "Jump to Today").Clicked() {
+						a.schedEvents.Set(append(slices.Clone(a.schedEvents.Peek()), ev))
+						yui.ShowToast("Event Added", start.Format("Jan 2 · 15:04"), yui.ToneSuccess)
+					})
+					yui.Button("Jump to Today").OnClick(func() {
 						now := time.Now()
-						a.schedDate = time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
-						a.schedJumpSeq++
-					}
+						a.schedDate.Set(time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location()))
+						cal.JumpToSelected()
+					})
 				})
 
 				// Live list of events on the selected date with directional page-flip animation
 				// and right-click ContextMenu for editing or deleting.
-				var dayEvents []yui.ScheduleEvent
-				curDateKey := 0
-				if !a.schedDate.IsZero() {
-					sy, sm, sd := a.schedDate.Date()
-					curDateKey = sy*10000 + int(sm)*100 + sd
-					for _, ev := range a.schedEvents {
+				dayEventsMemo := ui.NewMemoFunc(func() []yui.ScheduleEvent {
+					d := a.schedDate.Get()
+					if d.IsZero() {
+						return nil
+					}
+					sy, sm, sd := d.Date()
+					var dayEvents []yui.ScheduleEvent
+					for _, ev := range a.schedEvents.Get() {
 						ey, em, ed := ev.Start.Date()
 						if ey == sy && em == sm && ed == sd {
 							dayEvents = append(dayEvents, ev)
@@ -103,151 +141,171 @@ func (a *labApp) renderSchedule(c *ui.Context, tok theme.Tokens) {
 					sort.Slice(dayEvents, func(i, j int) bool {
 						return dayEvents[i].Start.Before(dayEvents[j].Start)
 					})
-				}
+					return dayEvents
+				}, nil)
 
-				if a.schedPrevDateKey == 0 {
-					a.schedPrevDateKey = curDateKey
-					a.schedDayDir = 1
-				} else if curDateKey != a.schedPrevDateKey {
-					if curDateKey > a.schedPrevDateKey {
-						a.schedDayDir = 1
-					} else {
-						a.schedDayDir = -1
+				prevDK := 0
+				dayDir := float32(1)
+				dateKeyFn := func() int {
+					d := a.schedDate.Get()
+					dk := 0
+					if !d.IsZero() {
+						sy, sm, sd := d.Date()
+						dk = sy*10000 + int(sm)*100 + sd
 					}
-					a.schedPrevDateKey = curDateKey
-				}
-				dir := a.schedDayDir
-				if dir == 0 {
-					dir = 1
+					if prevDK != 0 && dk != prevDK {
+						if dk > prevDK {
+							dayDir = 1
+						} else {
+							dayDir = -1
+						}
+					}
+					prevDK = dk
+					return dk
 				}
 
-				type eventMenuKey struct{}
-				type eventMenuState struct {
-					open bool
-				}
-
-				ui.Column(c).FillWidth().Gap(6).MarginTop(4).Children(func() {
-					ui.Row(c).FillWidth().Justify(ui.SpaceBetween).AlignItems(ui.Center).Children(func() {
-						ui.Row(c).AlignItems(ui.Center).Gap(6).Children(func() {
-							ui.Text(c, "Events on Selected Day").
-								SingleLine().
-								FontSize(12).
-								FontWeight(600).
-								TextColor(tok.TextSecondary)
-							ui.Text(c, "· Right-click to edit").
-								SingleLine().
-								FontSize(11).
-								TextColor(tok.TextDisabled)
+				ui.Column().Style(s.Width(s.Fill), s.Gap(6), s.MarginTop(4)).Children(func() {
+					ui.Row().Style(s.Width(s.Fill), s.Justify(s.SpaceBetween), s.Align(s.Center)).Children(func() {
+						ui.Row().Style(s.Align(s.Center), s.Gap(6)).Children(func() {
+							ui.Text("Events on Selected Day").Style(
+								s.SingleLine(true),
+								s.FontSize(12),
+								s.FontWeight(s.Semibold),
+								s.Dynamic(func() s.Attr { return s.TextColor(theme.Current().TextSecondary) }),
+							)
+							ui.Text("· Right-click to edit").Style(
+								s.SingleLine(true),
+								s.FontSize(11),
+								s.Dynamic(func() s.Attr { return s.TextColor(theme.Current().TextDisabled) }),
+							)
 						})
-						yui.Badge(c, fmt.Sprintf("%d", len(dayEvents))).Tone(yui.ToneAccent)
+						yui.Badge(func() string { return fmt.Sprintf("%d", len(dayEventsMemo.Get())) }).Tone(yui.ToneAccent)
 					})
 
-					listHost := ui.Column(c).FillWidth().Height(168).Clip()
-					listHost.ChildExit(motion.TabPageExitMotion(dir, 20))
-					listHost.Children(func() {
-						ui.Column(c.Key(curDateKey)).
-							Absolute().
-							Fill().
-							Transition(motion.TabPageTransition(dir, 20)).
-							Children(func() {
-								yui.Scroll(c).Fill().Children(func() {
-									ui.Column(c).FillWidth().Gap(6).Children(func() {
-										if len(dayEvents) == 0 {
-											ui.Text(c, "No events on this date yet.").
-												FontSize(12).
-												TextColor(tok.TextDisabled)
-										} else {
-											for _, ev := range dayEvents {
-												evCopy := ev
-												card := ui.Row(c.Key(evCopy.ID)).
-													FillWidth().
-													Padding(6, 10).
-													Radius(tok.Radius.Control).
-													AlignItems(ui.Center).
-													Justify(ui.SpaceBetween).
-													Gap(8).
-													Cursor(ui.CursorPointer).
-													Transition(motion.ColorTransition())
+					ui.Column().
+						Style(s.Width(s.Fill), s.Height(168), s.Overflow(s.Clip)).
+						ChildExit(s.Dynamic(func() s.Attr {
+							return motion.TabPageExitAttr(dayDir, 20)
+						})).
+						Children(func() {
+							ui.DynamicOn(dateKeyFn, func(_ int) {
+								ui.Column().Style(
+									s.Position(s.Absolute),
+									s.Insets(0),
+									motion.TabPageTransition(dayDir, 20),
+								).Children(func() {
+									yui.Scroll().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+										ui.Column().Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
+											ui.Show(func() bool { return len(dayEventsMemo.Get()) == 0 }, func() {
+												ui.Text("No events on this date yet.").Style(
+													s.FontSize(12),
+													s.Dynamic(func() s.Attr { return s.TextColor(theme.Current().TextDisabled) }),
+												)
+											}, func() {
+												ui.For(dayEventsMemo.Get, func(ev yui.ScheduleEvent) string {
+													return fmt.Sprintf("%s|%d|%d", ev.ID, ev.Start.Unix(), ev.End.Unix())
+												}, func(evCopy yui.ScheduleEvent) {
+													card := ui.Row().
+														Style(
+															s.Width(s.Fill),
+															s.Padding(6, 10),
+															s.Align(s.Center),
+															s.Justify(s.SpaceBetween),
+															s.Gap(8),
+															s.BorderWidth(1),
+															s.Cursor(s.CursorPointer),
+															motion.ColorTransition(),
+															s.Dynamic(func() s.Attr {
+																tok := theme.Current()
+																return s.Of(
+																	s.Radius(tok.Radius.Control),
+																	s.Background(tok.BgMuted),
+																	s.BorderColor(tok.BorderSubtle),
+																	s.Hover(s.Background(tok.BgHover), s.BorderColor(tok.BorderStrong)),
+																)
+															}),
+														).
+														Children(func() {
+															ui.Row().Style(s.Align(s.Center), s.Gap(8), s.Shrink(1)).Children(func() {
+																ui.Box().Style(
+																	s.Width(6),
+																	s.Height(6),
+																	s.Radius(3),
+																	s.NoShrink(true),
+																	s.Dynamic(func() s.Attr { return s.Background(theme.Current().Accent) }),
+																)
+																ui.Text(evCopy.Title).Style(
+																	s.SingleLine(true),
+																	s.FontSize(12),
+																	s.FontWeight(s.Medium),
+																	s.Dynamic(func() s.Attr { return s.TextColor(theme.Current().TextPrimary) }),
+																)
+															})
+															ui.Text(fmt.Sprintf("%s–%s", evCopy.Start.Format("15:04"), evCopy.End.Format("15:04"))).Style(
+																s.SingleLine(true),
+																s.Font("monospace"),
+																s.FontSize(11),
+																s.NoShrink(true),
+																s.Dynamic(func() s.Attr { return s.TextColor(theme.Current().TextSecondary) }),
+															)
+														})
 
-												bg := tok.BgMuted
-												border := tok.BorderSubtle
-												if card.Hovered() {
-													bg = tok.BgHover
-													border = tok.BorderStrong
-												}
-												card.Background(bg).Border(1, border).Children(func() {
-													ui.Row(c).AlignItems(ui.Center).Gap(8).Shrink(1).Children(func() {
-														ui.Box(c).Size(6, 6).Radius(3).Shrink(0).Background(tok.Accent)
-														ui.Text(c, evCopy.Title).
-															SingleLine().
-															FontSize(12).
-															FontWeight(500).
-															TextColor(tok.TextPrimary)
-													})
-													ui.Text(c, fmt.Sprintf("%s–%s", evCopy.Start.Format("15:04"), evCopy.End.Format("15:04"))).
-														SingleLine().
-														Font("monospace").
-														FontSize(11).
-														TextColor(tok.TextSecondary).
-														Shrink(0)
-												})
-
-												menuSt := ui.Local(card, eventMenuKey{}, func() eventMenuState {
-													return eventMenuState{}
-												})
-												if menuSt != nil {
-													yui.ContextMenu(c, card, &menuSt.open, func(m *yui.MenuScope) {
+													menuOpen := ui.NewSignal(false)
+													yui.ContextMenu(card, menuOpen, func(m *yui.MenuScope) {
 														m.Item("Edit Event...", func() {
 															a.editEventID = evCopy.ID
-															a.editEventTitle = evCopy.Title
-															a.editEventLoc = evCopy.Location
-															a.editEventTime = evCopy.Start
-															a.editEventOpen = true
+															a.editEventTitle.Set(evCopy.Title)
+															a.editEventLoc.Set(evCopy.Location)
+															a.editEventTime.Set(evCopy.Start)
+															a.editEventOpen.Set(true)
 														})
 														m.Item("Move +1 Hour", func() {
-															for i := range a.schedEvents {
-																if a.schedEvents[i].ID == evCopy.ID {
-																	a.schedEvents[i].Start = a.schedEvents[i].Start.Add(time.Hour)
-																	a.schedEvents[i].End = a.schedEvents[i].End.Add(time.Hour)
+															evs := slices.Clone(a.schedEvents.Peek())
+															for i := range evs {
+																if evs[i].ID == evCopy.ID {
+																	evs[i].Start = evs[i].Start.Add(time.Hour)
+																	evs[i].End = evs[i].End.Add(time.Hour)
 																	break
 																}
 															}
-															yui.ShowToast(c, "Event Moved", evCopy.Title+" (+1h)", yui.ToneAccent)
+															a.schedEvents.Set(evs)
+															yui.ShowToast("Event Moved", evCopy.Title+" (+1h)", yui.ToneAccent)
 														})
 														m.Separator()
 														m.DangerItem("Delete Event", func() {
-															for i := range a.schedEvents {
-																if a.schedEvents[i].ID == evCopy.ID {
-																	a.schedEvents = append(a.schedEvents[:i], a.schedEvents[i+1:]...)
-																	break
+															cur := a.schedEvents.Peek()
+															next := make([]yui.ScheduleEvent, 0, len(cur))
+															for _, item := range cur {
+																if item.ID != evCopy.ID {
+																	next = append(next, item)
 																}
 															}
-															yui.ShowToast(c, "Event Deleted", evCopy.Title, yui.ToneWarning)
+															a.schedEvents.Set(next)
+															yui.ShowToast("Event Deleted", evCopy.Title, yui.ToneWarning)
 														})
 													})
-												}
-											}
-										}
+												})
+											})
+										})
 									})
 								})
 							})
-					})
+						})
 				})
 			})
 		})
 	})
 
 	// 2. Schedule (Week Timeline & Agenda)
-	yui.Card(c).FillWidth().Children(func() {
-		yui.CardHeader(c, "Schedule (Week Timeline & Agenda)", "Continuous vertical time grid with overlap lanes, current-time indicator, and day agenda list")
+	yui.Card().FillWidth().Children(func() {
+		yui.CardHeader("Schedule (Week Timeline & Agenda)", "Continuous vertical time grid with overlap lanes, current-time indicator, and day agenda list")
 
-		sched := yui.Schedule(c, &a.schedDate, a.schedEvents).
-			FirstWeekday(firstDay).
+		sched := yui.Schedule(a.schedDate, a.schedEvents).
 			HourRange(8, 20).
-			Height(440)
-
-		if ev, ok := sched.ClickedEvent(); ok {
-			yui.ShowToast(c, ev.Title, fmt.Sprintf("%s–%s · %s", ev.Start.Format("15:04"), ev.End.Format("15:04"), ev.Location), ev.Tone)
-		}
+			Height(440).
+			OnEventClick(func(ev yui.ScheduleEvent) {
+				yui.ShowToast(ev.Title, fmt.Sprintf("%s–%s · %s", ev.Start.Format("15:04"), ev.End.Format("15:04"), ev.Location), ev.Tone)
+			})
+		ui.Effect(func() { sched.FirstWeekday(firstDayMemo.Get()) })
 	})
 }

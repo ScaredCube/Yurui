@@ -25,8 +25,12 @@ func main() {
 			Content:           ui.View(app.view),
 		})
 		app.win = win
-		win.OnMaximize(func() { win.Invalidate() })
-		win.OnUnmaximize(func() { win.Invalidate() })
+		win.OnMaximize(func() {
+			win.Update(func() { app.maximized.Set(true) })
+		})
+		win.OnUnmaximize(func() {
+			win.Update(func() { app.maximized.Set(false) })
+		})
 	})
 	if err := mygo.App.Run(); err != nil {
 		log.Fatal(err)
