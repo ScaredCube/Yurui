@@ -45,7 +45,6 @@ func TextArea(value *ui.Signal[string]) *TextAreaEl {
 			scroll.Style(
 				s.MinHeight(88),
 				s.BorderWidth(1),
-				s.Overflow(s.Clip),
 				motion.ColorTransition(),
 				s.Dynamic(func() s.Attr {
 					tok := tokSig.Get()
