@@ -9,6 +9,7 @@ import (
 
 func main() {
 	app := newPostmanApp()
+	app.winRef = &windowRef{}
 	mygo.App.WhenReady(func() {
 		mygo.Theme.SetSource(mygo.ThemeDark)
 		win := mygo.NewWindow(mygo.WindowOptions{
@@ -25,8 +26,17 @@ func main() {
 			Content:           ui.View(app.view),
 		})
 		app.win = win
-		win.OnMaximize(func() { win.Invalidate() })
-		win.OnUnmaximize(func() { win.Invalidate() })
+		app.winRef.win = win
+		win.Update(func() {
+			app.maximized.Set(win.IsMaximized())
+			app.syncWindowTheme(ui.Untrack(app.computeTokens))
+		})
+		win.OnMaximize(func() {
+			win.Update(func() { app.maximized.Set(true) })
+		})
+		win.OnUnmaximize(func() {
+			win.Update(func() { app.maximized.Set(false) })
+		})
 	})
 	if err := mygo.App.Run(); err != nil {
 		log.Fatal(err)

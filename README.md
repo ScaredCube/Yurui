@@ -4,13 +4,13 @@ Warm & Quiet opaque native UI component library built on [MyGo](https://github.c
 
 ## Requirements
 
-- **Go**: `1.27.3+` (required by `github.com/egoist/mygo v0.11.1`)
-- **MyGo**: `github.com/egoist/mygo v0.11.1` (`CGO_ENABLED=0`)
+- **Go**: `1.27.3+`
+- **MyGo**: `github.com/egoist/mygo v1.0.0-beta.13` (`CGO_ENABLED=0`)
 
 ## Installation
 
 ```sh
-go get github.com/ScaredCube/Yurui@v0.3.0
+go get github.com/ScaredCube/Yurui
 ```
 
 ## Minimal Example
@@ -24,23 +24,34 @@ import (
 	"github.com/ScaredCube/Yurui/theme"
 	"github.com/ScaredCube/Yurui/yui"
 	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
 func main() {
-	query := ""
+	query := ui.NewSignal("")
 	mygo.App.WhenReady(func() {
 		tok := theme.Dark(theme.PresetLavender)
 		mygo.NewWindow(mygo.WindowOptions{
 			Title:  "Yurui",
 			Width:  480,
 			Height: 320,
-			Content: ui.View(func(c *ui.Context) {
-				theme.Apply(c, tok)
-				ui.Column(c).Fill().Center().Padding(24).Gap(12).Background(tok.BgCanvas).Children(func() {
-					yui.Input(c, &query).Icon(yui.IconSearch()).Placeholder("Search...").Width(240)
-					yui.PrimaryButton(c, "Continue").TrailingIcon(yui.IconChevronRight())
-				})
+			Content: ui.View(func() {
+				theme.Apply(tok)
+				ui.Column().
+					Style(
+						s.Width(s.Fill),
+						s.Height(s.Fill),
+						s.Justify(s.Center),
+						s.Align(s.Center),
+						s.Padding(24),
+						s.Gap(12),
+						s.Background(func() s.Color { return theme.Current().BgCanvas }),
+					).
+					Children(func() {
+						yui.Input(query).Icon(yui.IconSearch()).Placeholder("Search...").Width(240)
+						yui.PrimaryButton("Continue").TrailingIcon(yui.IconChevronRight())
+					})
 			}),
 		})
 	})
@@ -50,11 +61,15 @@ func main() {
 }
 ```
 
-## Preview
+## Preview & Verification
 
 ```sh
 go run ./cmd/lab
 go run ./cmd/postman
+go build -trimpath -ldflags="-s -w -H windowsgui" -o bin/lab.exe ./cmd/lab
+go build -trimpath -ldflags="-s -w -H windowsgui" -o bin/postman.exe ./cmd/postman
+go test -v ./...
+go run github.com/egoist/mygo/cmd/mygo@v1.0.0-beta.13 vet ./yui
 ```
 
 ## License

@@ -2,7 +2,10 @@
 // them to github.com/egoist/mygo/ui.Theme.
 package theme
 
-import "github.com/egoist/mygo/ui"
+import (
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+)
 
 // Preset selects one of the built-in color palettes.
 type Preset int
@@ -99,38 +102,38 @@ type Tokens struct {
 	Preset Preset
 
 	// 100% Opaque surface elevation hierarchy
-	BgCanvas   ui.Color
-	BgSurface  ui.Color
-	BgElevated ui.Color
-	BgMuted    ui.Color
-	BgHover    ui.Color
-	BgPressed  ui.Color
+	BgCanvas   s.Color
+	BgSurface  s.Color
+	BgElevated s.Color
+	BgMuted    s.Color
+	BgHover    s.Color
+	BgPressed  s.Color
 
 	// Crisp 1px borders
-	BorderSubtle ui.Color
-	BorderStrong ui.Color
+	BorderSubtle s.Color
+	BorderStrong s.Color
 
 	// Text hierarchy
-	TextPrimary   ui.Color
-	TextSecondary ui.Color
-	TextDisabled  ui.Color
+	TextPrimary   s.Color
+	TextSecondary s.Color
+	TextDisabled  s.Color
 
 	// Accent & status colors
-	Accent         ui.Color
-	AccentHover    ui.Color
-	AccentPressed  ui.Color
-	AccentText     ui.Color
-	InactiveAccent ui.Color
-	Danger         ui.Color
-	DangerText     ui.Color
-	Warning        ui.Color
-	Success        ui.Color
-	FocusRing      ui.Color
-	Selection      ui.Color
+	Accent         s.Color
+	AccentHover    s.Color
+	AccentPressed  s.Color
+	AccentText     s.Color
+	InactiveAccent s.Color
+	Danger         s.Color
+	DangerText     s.Color
+	Warning        s.Color
+	Success        s.Color
+	FocusRing      s.Color
+	Selection      s.Color
 
 	// Elevation shadows (reserved for floating overlays and elevated containers)
-	ShadowOverlay ui.Color
-	ShadowSubtle  ui.Color
+	ShadowOverlay s.Color
+	ShadowSubtle  s.Color
 
 	// Geometry & typography metrics
 	Space  SpacingScale
@@ -171,36 +174,38 @@ func Build(p Preset, dark bool, contrast ContrastLevel) Tokens {
 // ToMyGoTheme converts these design tokens into a native *ui.Theme so built-in
 // widgets (e.g. text carets, selections, scrollbars, focus rings) align cleanly.
 func (t Tokens) ToMyGoTheme() *ui.Theme {
-	scrollbar := ui.RGBA(28, 25, 23, 0.28)
+	scrollbar := s.RGBA(28, 25, 23, 0.28)
 	if t.IsDark {
-		scrollbar = ui.RGBA(255, 255, 255, 0.28)
+		scrollbar = s.RGBA(255, 255, 255, 0.28)
 	}
 	return &ui.Theme{
-		Dark:            t.IsDark,
-		Background:      t.BgCanvas,
-		Surface:         t.BgSurface,
-		SurfaceHover:    t.BgHover,
-		SurfacePressed:  t.BgPressed,
-		Border:          t.BorderSubtle,
-		Text:            t.TextPrimary,
-		TextMuted:       t.TextSecondary,
-		Accent:          t.Accent,
-		AccentHover:     t.AccentHover,
-		AccentPressed:   t.AccentPressed,
-		AccentText:      t.AccentText,
-		InactiveAccent:  t.InactiveAccent,
-		Danger:          t.Danger,
-		Warning:         t.Warning,
-		Success:         t.Success,
-		Selection:       t.Selection,
-		Focus:           t.FocusRing,
-		FocusRingWidth:  2,
-		FocusRingOffset: 1,
-		Inverse:         t.TextPrimary,
-		InverseText:     t.BgCanvas,
-		Scrollbar:       scrollbar,
-		Radius:          t.Radius.Control,
-		Spacing:         t.Space.XS,
-		FontSize:        t.Type.Body,
+		Dark:               t.IsDark,
+		DisableAutoDimming: true,
+		Background:         t.BgCanvas,
+		Surface:            t.BgSurface,
+		SurfaceHover:       t.BgHover,
+		SurfacePressed:     t.BgPressed,
+		Border:             t.BorderSubtle,
+		BorderStrong:       t.BorderStrong,
+		Text:               t.TextPrimary,
+		TextMuted:          t.TextSecondary,
+		Accent:             t.Accent,
+		AccentHover:        t.AccentHover,
+		AccentPressed:      t.AccentPressed,
+		AccentText:         t.AccentText,
+		InactiveAccent:     t.InactiveAccent,
+		Danger:             t.Danger,
+		Warning:            t.Warning,
+		Success:            t.Success,
+		Selection:          t.Selection,
+		Focus:              t.FocusRing,
+		FocusRingWidth:     2,
+		FocusRingOffset:    1,
+		Inverse:            t.TextPrimary,
+		InverseText:        t.BgCanvas,
+		Scrollbar:          scrollbar,
+		Radius:             t.Radius.Control,
+		Spacing:            t.Space.XS,
+		FontSize:           t.Type.Body,
 	}
 }

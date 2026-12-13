@@ -4,28 +4,43 @@ package yui
 
 import (
 	"math"
+	"reflect"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/ScaredCube/Yurui/theme"
 )
 
+// IconValue is what Icon setters accept: an *ui.SVG, or a function, signal,
+// memo, or async giving one.
+type IconValue = ui.SVGValue
+
 type mixOklabKey struct {
-	a, b  ui.Color
+	a, b  s.Color
 	tBits uint32
 }
 
 type mixOklabEntry struct {
 	key mixOklabKey
-	val ui.Color
+	val s.Color
 	set bool
 }
 
 var mixOklabCache [256]mixOklabEntry
 
-// cachedMixOklab memoizes expensive Oklab color mixing (which uses transcendental
-// math.Pow/Cbrt) across repeated per-frame widget builds.
-func cachedMixOklab(a, b ui.Color, t float32) ui.Color {
+// cachedMixOklab memoizes Oklab color mixing across repeated theme/state updates.
+// Palette or LightDark colors are resolved against the current theme before mixing
+// so symbolic tokens never mix against black.
+func cachedMixOklab(a, b s.Color, t float32) s.Color {
+	if a.Themed() || b.Themed() {
+		if c := ui.Current(); c != nil {
+			if th := c.Theme(); th != nil {
+				a = th.Resolve(a)
+				b = th.Resolve(b)
+			}
+		}
+	}
 	tBits := math.Float32bits(t)
 	k := mixOklabKey{a: a, b: b, tBits: tBits}
 	h := (uint32(a.R)*31 ^ uint32(a.G)*17 ^ uint32(a.B)*13 ^ uint32(a.A)*7) ^
@@ -40,6 +55,191 @@ func cachedMixOklab(a, b ui.Color, t float32) ui.Color {
 	slot.val = v
 	slot.set = true
 	return v
+}
+
+func isNilAny(v any) bool {
+	if v == nil {
+		return true
+	}
+	rv := reflect.ValueOf(v)
+	switch rv.Kind() {
+	case reflect.Pointer, reflect.Func, reflect.Interface, reflect.Slice, reflect.Map:
+		return rv.IsNil()
+	}
+	return false
+}
+
+func stringGetterReactive[V ui.StringValue](v V) (func() string, bool) {
+	switch x := any(v).(type) {
+	case string:
+		return func() string { return x }, false
+	case func() string:
+		if x == nil {
+			return func() string { return "" }, false
+		}
+		return x, true
+	case interface{ Get() string }:
+		if isNilAny(x) {
+			return func() string { return "" }, false
+		}
+		return x.Get, true
+	default:
+		rv := reflect.ValueOf(v)
+		if !rv.IsValid() {
+			return func() string { return "" }, false
+		}
+		val := rv.String()
+		return func() string { return val }, false
+	}
+}
+
+func stringGetter[V ui.StringValue](v V) func() string {
+	fn, _ := stringGetterReactive(v)
+	return fn
+}
+
+func boolGetter[V ui.BoolValue](v V) func() bool {
+	switch x := any(v).(type) {
+	case bool:
+		return func() bool { return x }
+	case func() bool:
+		if x == nil {
+			return func() bool { return false }
+		}
+		return x
+	case interface{ Get() bool }:
+		if isNilAny(x) {
+			return func() bool { return false }
+		}
+		return x.Get
+	default:
+		rv := reflect.ValueOf(v)
+		if !rv.IsValid() {
+			return func() bool { return false }
+		}
+		val := rv.Bool()
+		return func() bool { return val }
+	}
+}
+
+func floatGetter[V ui.FloatValue](v V) func() float64 {
+	switch x := any(v).(type) {
+	case float32:
+		f := float64(x)
+		return func() float64 { return f }
+	case float64:
+		return func() float64 { return x }
+	case int:
+		f := float64(x)
+		return func() float64 { return f }
+	case func() float64:
+		if x == nil {
+			return func() float64 { return 0 }
+		}
+		return x
+	case interface{ Get() float64 }:
+		if isNilAny(x) {
+			return func() float64 { return 0 }
+		}
+		return x.Get
+	default:
+		r := reflect.ValueOf(v)
+		if !r.IsValid() {
+			return func() float64 { return 0 }
+		}
+		var f float64
+		switch r.Kind() {
+		case reflect.Float32, reflect.Float64:
+			f = r.Float()
+		case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
+			f = float64(r.Int())
+		}
+		return func() float64 { return f }
+	}
+}
+
+func svgGetter(v any) func() *ui.SVG {
+	switch x := v.(type) {
+	case *ui.SVG:
+		if x == nil {
+			return func() *ui.SVG { return nil }
+		}
+		return func() *ui.SVG { return x }
+	case func() *ui.SVG:
+		if x == nil {
+			return func() *ui.SVG { return nil }
+		}
+		return x
+	case interface{ Get() *ui.SVG }:
+		if isNilAny(x) {
+			return func() *ui.SVG { return nil }
+		}
+		return x.Get
+	default:
+		return func() *ui.SVG { return nil }
+	}
+}
+
+func anyStringGetter(v any) func() string {
+	switch x := v.(type) {
+	case string:
+		return func() string { return x }
+	case func() string:
+		if x == nil {
+			return func() string { return "" }
+		}
+		return x
+	case interface{ Get() string }:
+		if isNilAny(x) {
+			return func() string { return "" }
+		}
+		return x.Get
+	default:
+		return func() string { return "" }
+	}
+}
+
+func anyBoolGetter(v any) func() bool {
+	switch x := v.(type) {
+	case bool:
+		return func() bool { return x }
+	case func() bool:
+		if x == nil {
+			return func() bool { return false }
+		}
+		return x
+	case interface{ Get() bool }:
+		if isNilAny(x) {
+			return func() bool { return false }
+		}
+		return x.Get
+	default:
+		return func() bool { return false }
+	}
+}
+
+func listGetterReactive[T any, V ui.ListValue[T]](v V) (func() []T, bool) {
+	switch x := any(v).(type) {
+	case []T:
+		return func() []T { return x }, false
+	case func() []T:
+		if x == nil {
+			return func() []T { return nil }, false
+		}
+		return x, true
+	case interface{ Get() []T }:
+		if isNilAny(x) {
+			return func() []T { return nil }, false
+		}
+		return x.Get, true
+	default:
+		return func() []T { return nil }, false
+	}
+}
+
+func listGetter[T any, V ui.ListValue[T]](v V) func() []T {
+	fn, _ := listGetterReactive[T](v)
+	return fn
 }
 
 // ControlSize selects one of the three aligned desktop control height presets.
@@ -98,7 +298,7 @@ func controlPaddingX(size ControlSize) float32 {
 	}
 }
 
-func toneColors(tok theme.Tokens, tone Tone) (accent, tintBg, border, fg ui.Color) {
+func toneColors(tok theme.Tokens, tone Tone) (accent, tintBg, border, fg s.Color) {
 	switch tone {
 	case ToneAccent:
 		accent = tok.Accent
@@ -129,27 +329,41 @@ func toneColors(tok theme.Tokens, tone Tone) (accent, tintBg, border, fg ui.Colo
 
 // Field wraps a form control with an optional caption label above and helper
 // or validation error message below.
-func Field(c *ui.Context, label, helper string, isError bool, content func()) ui.Element {
-	tok := theme.Current(c)
-	return ui.Column(c).Gap(tok.Space.XS).Children(func() {
-		if label != "" {
-			ui.Text(c, label).
-				FontSize(tok.Type.Caption).
-				FontWeight(500).
-				TextColor(tok.TextSecondary).
-				SingleLine()
-		}
-		if content != nil {
-			content()
-		}
-		if helper != "" {
-			fg := tok.TextSecondary
-			if isError {
-				fg = tok.Danger
+func Field[L, H ui.StringValue, E ui.BoolValue](label L, helper H, isError E, content func()) ui.Element {
+	getLabel := stringGetter(label)
+	getHelper := stringGetter(helper)
+	getErr := boolGetter(isError)
+	tokSig := theme.Signal()
+
+	return ui.Column().
+		Style(s.Dynamic(func() s.Attr {
+			return s.Gap(tokSig.Get().Space.XS)
+		})).
+		Children(func() {
+			ui.Show(func() bool { return getLabel() != "" }, func() {
+				ui.Text(getLabel).Style(
+					s.SingleLine(true),
+					s.FontWeight(500),
+					s.Dynamic(func() s.Attr {
+						tok := tokSig.Get()
+						return s.Of(s.FontSize(tok.Type.Caption), s.TextColor(tok.TextSecondary))
+					}),
+				)
+			})
+			if content != nil {
+				content()
 			}
-			ui.Text(c, helper).
-				FontSize(tok.Type.Caption).
-				TextColor(fg)
-		}
-	})
+			ui.Show(func() bool { return getHelper() != "" }, func() {
+				ui.Text(getHelper).Style(
+					s.Dynamic(func() s.Attr {
+						tok := tokSig.Get()
+						fg := tok.TextSecondary
+						if getErr() {
+							fg = tok.Danger
+						}
+						return s.Of(s.FontSize(tok.Type.Caption), s.TextColor(fg))
+					}),
+				)
+			})
+		})
 }

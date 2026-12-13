@@ -2,7 +2,9 @@ package main
 
 import (
 	"fmt"
+	"slices"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/ScaredCube/Yurui/motion"
@@ -10,88 +12,106 @@ import (
 	"github.com/ScaredCube/Yurui/yui"
 )
 
-func (a *labApp) renderWorkbench(c *ui.Context, tok theme.Tokens) {
+func (a *labApp) renderWorkbench() {
 	// 1. Code Editor & Syntax Highlighting
-	yui.Card(c).FillWidth().Children(func() {
-		yui.CardHeader(c, "CodeEditor & CodeView", "Rune-accurate syntax highlighting, auto-closing {} [] () \"\", Enter auto-indent, Tab/Shift+Tab, JSON Format & Copy")
+	yui.Card().FillWidth().Children(func() {
+		yui.CardHeader("CodeEditor & CodeView", "Rune-accurate syntax highlighting, auto-closing {} [] () \"\", Enter auto-indent, Tab/Shift+Tab, JSON Format & Copy")
 
-		yui.CodeEditor(c, &a.codeJSON, yui.LangJSON).
+		yui.CodeEditor(a.codeJSON, yui.LangJSON).
 			Title("request.json").
 			Height(210)
 
-		ui.Row(c).FillWidth().Justify(ui.SpaceBetween).AlignItems(ui.Center).Wrap().Gap(tok.Space.SM).Children(func() {
-			ui.Text(c, "Read-only CodeView language modes:").FontSize(tok.Type.Caption).TextColor(tok.TextSecondary)
-			yui.Tabs(c, &a.codePreviewLang, "JSON", "HTTP", "Go").Size(yui.SizeSM)
+		ui.Row().Style(
+			s.Width(s.Fill),
+			s.Justify(s.SpaceBetween),
+			s.Align(s.Center),
+			s.Wrap(true),
+			s.Dynamic(func() s.Attr { return s.Gap(theme.Current().Space.SM) }),
+		).Children(func() {
+			ui.Text("Read-only CodeView language modes:").Style(
+				s.Dynamic(func() s.Attr {
+					tok := theme.Current()
+					return s.Of(s.FontSize(tok.Type.Caption), s.TextColor(tok.TextSecondary))
+				}),
+			)
+			yui.Tabs(a.codePreviewLang, "JSON", "HTTP", "Go").Size(yui.SizeSM)
 		})
 
-		var previewText, previewTitle string
-		var previewLang yui.CodeLang
-		switch a.codePreviewLang {
-		case 1:
-			previewLang = yui.LangHTTP
-			previewTitle = "response.http"
-			previewText = "HTTP/1.1 200 OK\nContent-Type: application/json; charset=utf-8\nCache-Control: no-store\nX-Trace-Id: 8f31c0a2\n\n{\n  \"ok\": true,\n  \"latencyMs\": 18\n}"
-		case 2:
-			previewLang = yui.LangCode
-			previewTitle = "handler.go"
-			previewText = "// StreamJSON responds with formatted JSON.\nfunc handleEcho(w http.ResponseWriter, r *http.Request) {\n  if r.Method != \"POST\" {\n    return\n  }\n  w.WriteHeader(200)\n}"
-		default:
-			previewLang = yui.LangJSON
-			previewTitle = "response.json"
-			previewText = a.codeJSON
-		}
-		yui.CodeView(c, previewText, previewLang).
-			Title(previewTitle).
-			Height(148)
+		ui.DynamicOn(a.codePreviewLang.Get, func(langIdx int) {
+			switch langIdx {
+			case 1:
+				previewText := "HTTP/1.1 200 OK\nContent-Type: application/json; charset=utf-8\nCache-Control: no-store\nX-Trace-Id: 8f31c0a2\n\n{\n  \"ok\": true,\n  \"latencyMs\": 18\n}"
+				yui.CodeView(previewText, yui.LangHTTP).Title("response.http").Height(148)
+			case 2:
+				previewText := "// StreamJSON responds with formatted JSON.\nfunc handleEcho(w http.ResponseWriter, r *http.Request) {\n  if r.Method != \"POST\" {\n    return\n  }\n  w.WriteHeader(200)\n}"
+				yui.CodeView(previewText, yui.LangCode).Title("handler.go").Height(148)
+			default:
+				yui.CodeView(a.codeJSON, yui.LangJSON).Title("response.json").Height(148)
+			}
+		})
 	})
 
 	// 2. Badges, IconButtons, Kbd & Colored Method Bar
-	yui.Card(c).FillWidth().Children(func() {
-		yui.CardHeader(c, "Badges, IconButtons, Kbd & Method Bar", "Compact rounded badges, square icon buttons, keycaps, and semantic colored Dropdown/Input")
+	yui.Card().FillWidth().Children(func() {
+		yui.CardHeader("Badges, IconButtons, Kbd & Method Bar", "Compact rounded badges, square icon buttons, keycaps, and semantic colored Dropdown/Input")
 
-		ui.Row(c).Gap(tok.Space.SM).Wrap().AlignItems(ui.Center).Children(func() {
-			yui.Badge(c, "GET").Tone(yui.ToneSuccess).Size(yui.SizeSM).Mono()
-			yui.Badge(c, "POST").Tone(yui.ToneWarning).Size(yui.SizeSM).Mono()
-			yui.Badge(c, "PUT").Tone(yui.ToneAccent).Size(yui.SizeSM).Mono()
-			yui.Badge(c, "DELETE").Tone(yui.ToneDanger).Size(yui.SizeSM).Mono()
-			yui.Badge(c, "200 OK").Tone(yui.ToneSuccess).Variant(yui.BadgeOutline).Mono()
-			yui.Badge(c, "404 Not Found").Tone(yui.ToneWarning).Variant(yui.BadgeOutline).Mono()
-			yui.Badge(c, "500 Error").Tone(yui.ToneDanger).Variant(yui.BadgeSolid).Mono()
-			yui.Badge(c, "18 ms").Tone(yui.ToneNeutral).Mono()
+		ui.Row().Style(
+			s.Wrap(true),
+			s.Align(s.Center),
+			s.Dynamic(func() s.Attr { return s.Gap(theme.Current().Space.SM) }),
+		).Children(func() {
+			yui.Badge("GET").Tone(yui.ToneSuccess).Size(yui.SizeSM).Mono()
+			yui.Badge("POST").Tone(yui.ToneWarning).Size(yui.SizeSM).Mono()
+			yui.Badge("PUT").Tone(yui.ToneAccent).Size(yui.SizeSM).Mono()
+			yui.Badge("DELETE").Tone(yui.ToneDanger).Size(yui.SizeSM).Mono()
+			yui.Badge("200 OK").Tone(yui.ToneSuccess).Variant(yui.BadgeOutline).Mono()
+			yui.Badge("404 Not Found").Tone(yui.ToneWarning).Variant(yui.BadgeOutline).Mono()
+			yui.Badge("500 Error").Tone(yui.ToneDanger).Variant(yui.BadgeSolid).Mono()
+			yui.Badge("18 ms").Tone(yui.ToneNeutral).Mono()
 		})
 
-		ui.Row(c).FillWidth().Justify(ui.SpaceBetween).AlignItems(ui.Center).Wrap().Gap(tok.Space.MD).Children(func() {
-			ui.Row(c).Gap(tok.Space.SM).AlignItems(ui.Center).Children(func() {
-				if yui.IconButton(c, "Add row", yui.IconPlus()).Variant(yui.VariantSecondary).Clicked() {
-					yui.ShowToast(c, "IconButton", "Clicked Add vector button.", yui.ToneAccent)
-				}
-				pinIcon := yui.IconStar()
-				if a.pinActive {
-					pinIcon = yui.IconStarFilled()
-				}
-				pin := yui.IconButton(c, "Pin panel", pinIcon).Active(a.pinActive)
-				if pin.Clicked() {
-					a.pinActive = !a.pinActive
-				}
-				yui.Tooltip(c, pin.Element(), "Toggle pinned state")
-				yui.IconButton(c, "Run request", yui.IconPlay()).Variant(yui.VariantPrimary)
-				yui.IconButton(c, "Copy payload", yui.IconCopy())
-				yui.IconButton(c, "Delete item", yui.IconTrash())
-				yui.IconButton(c, "Warning action", yui.IconAlert()).Variant(yui.VariantDanger)
+		ui.Row().Style(
+			s.Width(s.Fill),
+			s.Justify(s.SpaceBetween),
+			s.Align(s.Center),
+			s.Wrap(true),
+			s.Dynamic(func() s.Attr { return s.Gap(theme.Current().Space.MD) }),
+		).Children(func() {
+			ui.Row().Style(
+				s.Align(s.Center),
+				s.Dynamic(func() s.Attr { return s.Gap(theme.Current().Space.SM) }),
+			).Children(func() {
+				yui.IconButton("Add row", yui.IconPlus()).Variant(yui.VariantSecondary).OnClick(func() {
+					yui.ShowToast("IconButton", "Clicked Add vector button.", yui.ToneAccent)
+				})
+				pin := yui.IconButton("Pin panel", func() *ui.SVG {
+					if a.pinActive.Get() {
+						return yui.IconStarFilled()
+					}
+					return yui.IconStar()
+				}).Active(a.pinActive).OnClick(func() {
+					a.pinActive.Set(!a.pinActive.Peek())
+				})
+				yui.Tooltip(pin.Element(), "Toggle pinned state")
+				yui.IconButton("Run request", yui.IconPlay()).Variant(yui.VariantPrimary)
+				yui.IconButton("Copy payload", yui.IconCopy())
+				yui.IconButton("Delete item", yui.IconTrash())
+				yui.IconButton("Warning action", yui.IconAlert()).Variant(yui.VariantDanger)
 			})
 
-			ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-				yui.Kbd(c, "Ctrl+Enter")
-				yui.Kbd(c, "Tab")
-				yui.Kbd(c, "Shift+Tab")
-				yui.Kbd(c, "Esc")
+			ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
+				yui.Kbd("Ctrl+Enter")
+				yui.Kbd("Tab")
+				yui.Kbd("Shift+Tab")
+				yui.Kbd("Esc")
 			})
 		})
 
-		yui.Divider(c)
+		yui.Divider()
 
 		methods := []string{"GET", "POST", "PUT", "PATCH", "DELETE"}
-		methodColor := func(idx int) ui.Color {
+		methodColor := func(idx int) s.Color {
+			tok := theme.Current()
 			switch idx {
 			case 0:
 				return tok.Success
@@ -106,181 +126,246 @@ func (a *labApp) renderWorkbench(c *ui.Context, tok theme.Tokens) {
 			}
 		}
 
-		ui.Row(c).FillWidth().Gap(tok.Space.SM).AlignItems(ui.Center).Children(func() {
-			yui.Dropdown(c, &a.methodIdx, methods).
+		sendRequest := func() {
+			idx := a.methodIdx.Peek()
+			m := "GET"
+			if idx >= 0 && idx < len(methods) {
+				m = methods[idx]
+			}
+			yui.ShowToast(fmt.Sprintf("%s Request", m), a.urlInput.Peek(), yui.ToneAccent)
+		}
+
+		ui.Row().Style(
+			s.Width(s.Fill),
+			s.Align(s.Center),
+			s.Dynamic(func() s.Attr { return s.Gap(theme.Current().Space.SM) }),
+		).Children(func() {
+			yui.Dropdown(a.methodIdx, methods).
 				Mono().
 				OptionColor(methodColor).
 				Width(112)
-			urlField := yui.Input(c, &a.urlInput).
+			yui.Input(a.urlInput).
 				Label("Request URL").
 				Placeholder("https://...").
 				Monospace().
-				Grow(1)
-			send := urlField.Submitted()
-			if yui.PrimaryButton(c, "Send").Icon(yui.IconSend()).Clicked() {
-				send = true
-			}
-			if send {
-				yui.ShowToast(c, fmt.Sprintf("%s Request", methods[a.methodIdx]), a.urlInput, yui.ToneAccent)
-			}
+				Grow(1).
+				OnSubmit(sendRequest)
+			yui.PrimaryButton("Send").Icon(yui.IconSend()).OnClick(sendRequest)
 		})
 	})
 
 	// 3. Resizable Split & Right-Click ContextMenu
-	yui.Card(c).FillWidth().Children(func() {
-		yui.CardHeader(c, "Resizable Split & ContextMenu", "Drag the divider or press arrows/double-click to reset; right-click any endpoint row")
+	yui.Card().FillWidth().Children(func() {
+		yui.CardHeader("Resizable Split & ContextMenu", "Drag the divider or press arrows/double-click to reset; right-click any endpoint row")
 
-		splitFrame := ui.Box(c).
-			FillWidth().
-			Height(220).
-			Radius(tok.Radius.Container).
-			Background(tok.BgCanvas).
-			Border(1, tok.BorderSubtle).
-			Clip()
-
-		splitFrame.Children(func() {
-			yui.Split(c, &a.splitWidth,
-				func() {
-					ui.Column(c).Fill().Background(tok.BgSurface).Padding(8).Gap(6).Children(func() {
-						ui.Row(c).FillWidth().Justify(ui.SpaceBetween).AlignItems(ui.Center).PaddingX(4).Shrink(0).Children(func() {
-							ui.Text(c, "ENDPOINTS").FontSize(11).FontWeight(600).TextColor(tok.TextSecondary)
-							if yui.IconButton(c, "Add endpoint", yui.IconPlus()).Size(yui.SizeSM).Clicked() {
-								a.endpoints = append(a.endpoints, labEndpoint{
-									id:     a.nextEpID,
-									method: "GET",
-									path:   fmt.Sprintf("/api/v1/item/%d", a.nextEpID),
-								})
-								a.nextEpID++
-								a.selectedEp = len(a.endpoints) - 1
-							}
-						})
-						if len(a.endpoints) == 0 {
-							yui.EmptyState(c, "No Endpoints", "Restore defaults or click +.").Compact().Action(func() {
-								if yui.Button(c, "Restore").Size(yui.SizeSM).Clicked() {
-									a.endpoints = []labEndpoint{
-										{id: a.nextEpID, method: "GET", path: "/api/users"},
-										{id: a.nextEpID + 1, method: "POST", path: "/api/echo"},
-										{id: a.nextEpID + 2, method: "DELETE", path: "/api/cache"},
+		ui.Box().
+			Style(
+				s.Width(s.Fill),
+				s.Height(220),
+				s.Overflow(s.Clip),
+				s.BorderWidth(1),
+				s.Dynamic(func() s.Attr {
+					tok := theme.Current()
+					return s.Of(
+						s.Radius(tok.Radius.Container),
+						s.Background(tok.BgCanvas),
+						s.BorderColor(tok.BorderSubtle),
+					)
+				}),
+			).
+			Children(func() {
+				yui.Split(a.splitWidth,
+					func() {
+						ui.Column().Style(
+							s.Width(s.Fill),
+							s.Height(s.Fill),
+							s.Padding(8),
+							s.Gap(6),
+							s.Dynamic(func() s.Attr { return s.Background(theme.Current().BgSurface) }),
+						).Children(func() {
+							ui.Row().Style(
+								s.Width(s.Fill),
+								s.Justify(s.SpaceBetween),
+								s.Align(s.Center),
+								s.PaddingX(4),
+								s.NoShrink(true),
+							).Children(func() {
+								ui.Text("ENDPOINTS").Style(
+									s.FontSize(11),
+									s.FontWeight(s.Semibold),
+									s.Dynamic(func() s.Attr { return s.TextColor(theme.Current().TextSecondary) }),
+								)
+								yui.IconButton("Add endpoint", yui.IconPlus()).Size(yui.SizeSM).OnClick(func() {
+									ep := labEndpoint{
+										id:     a.nextEpID,
+										method: "GET",
+										path:   fmt.Sprintf("/api/v1/item/%d", a.nextEpID),
 									}
-									a.nextEpID += 3
-									a.selectedEp = 0
-								}
+									a.nextEpID++
+									list := append(slices.Clone(a.endpoints.Peek()), ep)
+									a.endpoints.Set(list)
+									a.selectedEpID.Set(ep.id)
+								})
 							})
-						} else {
-							dupIdx, delIdx := -1, -1
-							yui.Scroll(c).FillWidth().Grow(1).Children(func() {
-								ui.Column(c).FillWidth().Gap(3).Children(func() {
-									for i := range a.endpoints {
-										idx := i
-										ep := &a.endpoints[i]
-										selected := idx == a.selectedEp
 
-										row := ui.Row(c.Key(ep.id)).
-											FillWidth().
-											Height(32).
-											Padding(0, 8, 0, 6).
-											Gap(7).
-											Radius(tok.Radius.Control).
-											AlignItems(ui.Center).
-											Cursor(ui.CursorPointer).
-											Transition(motion.ListItemTransition())
-
-										targetBg := ui.Transparent
-										if selected {
-											targetBg = tok.BgMuted
-										} else if row.Hovered() {
-											targetBg = tok.BgHover
+							ui.Show(func() bool { return len(a.endpoints.Get()) == 0 }, func() {
+								yui.EmptyState("No Endpoints", "Restore defaults or click +.").Compact().Action(func() {
+									yui.Button("Restore").Size(yui.SizeSM).OnClick(func() {
+										restored := []labEndpoint{
+											{id: a.nextEpID, method: "GET", path: "/api/users"},
+											{id: a.nextEpID + 1, method: "POST", path: "/api/echo"},
+											{id: a.nextEpID + 2, method: "DELETE", path: "/api/cache"},
 										}
-										rowBg := row.AnimateColor("bg", targetBg, motion.ColorFade)
-										row.Background(rowBg)
+										a.nextEpID += 3
+										a.endpoints.Set(restored)
+										a.selectedEpID.Set(restored[0].id)
+									})
+								})
+							}, func() {
+								yui.Scroll().Style(s.Width(s.Fill), s.Grow(1)).Children(func() {
+									ui.Column().Style(s.Width(s.Fill), s.Gap(3)).Children(func() {
+										ui.For(a.endpoints, func(ep labEndpoint) int { return ep.id }, func(ep labEndpoint) {
+											isSel := ui.NewMemo(func() bool { return a.selectedEpID.Get() == ep.id })
+											selP := ui.AnimateTo(func() float32 {
+												if isSel.Get() {
+													return 1
+												}
+												return 0
+											}, motion.TabSlide)
 
-										selTarget := float32(0)
-										if selected {
-											selTarget = 1
-										}
-										selP := row.AnimateTo("sel", selTarget, motion.TabSlide)
-										if selP < 0 {
-											selP = 0
-										}
+											row := ui.Row().
+												Style(
+													s.Width(s.Fill),
+													s.Height(32),
+													s.Padding(0, 8, 0, 6),
+													s.Gap(7),
+													s.Align(s.Center),
+													s.Cursor(s.CursorPointer),
+													motion.ListItemTransition(),
+													s.Dynamic(func() s.Attr {
+														tok := theme.Current()
+														rad := s.Radius(tok.Radius.Control)
+														if isSel.Get() {
+															return s.Of(rad, s.Background(tok.BgMuted))
+														}
+														return s.Of(rad, s.Background(s.Transparent), s.Hover(s.Background(tok.BgHover)))
+													}),
+												).
+												OnClick(func() { a.selectedEpID.Set(ep.id) }).
+												Children(func() {
+													ui.Box().Style(
+														s.Width(3),
+														s.Radius(1.5),
+														s.NoShrink(true),
+														s.Dynamic(func() s.Attr {
+															tok := theme.Current()
+															p := selP.Get()
+															if p < 0 {
+																p = 0
+															}
+															return s.Of(s.Height(14*p), s.Background(tok.Accent.Alpha(min(1, p))))
+														}),
+													)
 
-										row.Children(func() {
-											barH := 14 * selP
-											ui.Box(c).
-												Width(3).
-												Height(barH).
-												Radius(1.5).
-												Shrink(0).
-												Background(tok.Accent.Alpha(min(1, selP)))
+													tone := yui.ToneAccent
+													switch ep.method {
+													case "GET":
+														tone = yui.ToneSuccess
+													case "POST":
+														tone = yui.ToneWarning
+													case "DELETE":
+														tone = yui.ToneDanger
+													}
+													yui.Badge(ep.method).Tone(tone).Size(yui.SizeSM).Mono()
+													ui.Text(ep.path).Style(
+														s.SingleLine(true),
+														s.Font("monospace"),
+														s.FontSize(12),
+														s.Dynamic(func() s.Attr { return s.TextColor(theme.Current().TextPrimary) }),
+													)
+												})
 
-											tone := yui.ToneAccent
-											switch ep.method {
-											case "GET":
-												tone = yui.ToneSuccess
-											case "POST":
-												tone = yui.ToneWarning
-											case "DELETE":
-												tone = yui.ToneDanger
-											}
-											yui.Badge(c, ep.method).Tone(tone).Size(yui.SizeSM).Mono()
-											ui.Text(c, ep.path).SingleLine().Font("monospace").FontSize(12).TextColor(tok.TextPrimary)
-										})
-										if row.Clicked() {
-											a.selectedEp = idx
-										}
-										yui.ContextMenu(c, row, &ep.menuOpen, func(m *yui.MenuScope) {
-											m.Section("Endpoint Actions")
-											m.ItemIconShortcut(yui.IconCopy(), "Duplicate", "Ctrl+D", func() { dupIdx = idx })
-											m.ItemIconShortcut(yui.IconCopy(), "Copy Path", "Ctrl+C", func() {
-												c.WriteClipboard(ep.path)
-												yui.ShowToast(c, "Path Copied", ep.path, yui.ToneNeutral)
+											menuOpen := ui.NewSignal(false)
+											yui.ContextMenu(row, menuOpen, func(m *yui.MenuScope) {
+												m.Section("Endpoint Actions")
+												m.ItemIconShortcut(yui.IconCopy(), "Duplicate", "Ctrl+D", func() {
+													dup := labEndpoint{
+														id:     a.nextEpID,
+														method: ep.method,
+														path:   ep.path + "/copy",
+													}
+													a.nextEpID++
+													a.endpoints.Set(append(slices.Clone(a.endpoints.Peek()), dup))
+													a.selectedEpID.Set(dup.id)
+												})
+												m.ItemIconShortcut(yui.IconCopy(), "Copy Path", "Ctrl+C", func() {
+													if c := ui.Current(); c != nil {
+														c.Clipboard().SetText(ep.path)
+													}
+													yui.ShowToast("Path Copied", ep.path, yui.ToneNeutral)
+												})
+												m.DisabledItemIcon(yui.IconEdit(), "Edit Schema (Read-only)")
+												m.Separator()
+												m.DangerItemIcon(yui.IconTrash(), "Delete", func() {
+													list := a.endpoints.Peek()
+													next := make([]labEndpoint, 0, len(list))
+													for _, cur := range list {
+														if cur.id != ep.id {
+															next = append(next, cur)
+														}
+													}
+													a.endpoints.Set(next)
+													if a.selectedEpID.Peek() == ep.id {
+														if len(next) > 0 {
+															a.selectedEpID.Set(next[0].id)
+														} else {
+															a.selectedEpID.Set(0)
+														}
+													}
+												})
 											})
-											m.DisabledItemIcon(yui.IconEdit(), "Edit Schema (Read-only)")
-											m.Separator()
-											m.DangerItemIcon(yui.IconTrash(), "Delete", func() { delIdx = idx })
 										})
-									}
+									})
 								})
 							})
-							if dupIdx >= 0 && dupIdx < len(a.endpoints) {
-								src := a.endpoints[dupIdx]
-								a.endpoints = append(a.endpoints, labEndpoint{
-									id:     a.nextEpID,
-									method: src.method,
-									path:   src.path + "/copy",
-								})
-								a.nextEpID++
-								a.selectedEp = len(a.endpoints) - 1
-							}
-							if delIdx >= 0 && delIdx < len(a.endpoints) {
-								a.endpoints = append(a.endpoints[:delIdx], a.endpoints[delIdx+1:]...)
-								if a.selectedEp >= len(a.endpoints) {
-									a.selectedEp = len(a.endpoints) - 1
+						})
+					},
+					func() {
+						ui.Column().Style(
+							s.Width(s.Fill),
+							s.Height(s.Fill),
+							s.Padding(16),
+							s.Justify(s.Center),
+						).Children(func() {
+							ui.DynamicOn(func() int { return a.selectedEpID.Get() }, func(selID int) {
+								var found *labEndpoint
+								for _, ep := range a.endpoints.Peek() {
+									if ep.id == selID {
+										cp := ep
+										found = &cp
+										break
+									}
 								}
-							}
-						}
-					})
-				},
-				func() {
-					ui.Column(c).Fill().Padding(16).Justify(ui.Center).Children(func() {
-						if a.selectedEp >= 0 && a.selectedEp < len(a.endpoints) {
-							ep := a.endpoints[a.selectedEp]
-							yui.EmptyState(c, fmt.Sprintf("%s %s", ep.method, ep.path), "Right-click the row on the left to test ContextMenu, or drag the divider between panes.").
-								Compact().
-								Icon(func() {
-									yui.Badge(c, ep.method).Tone(yui.ToneAccent).Mono()
-								})
-						} else {
-							yui.EmptyState(c, "No Endpoint Selected", "Select or create an endpoint on the left pane.").Compact()
-						}
-					})
-				},
-			).Limits(160, 360).Reset(220).Fill()
-		})
+								if found != nil {
+									ep := *found
+									yui.EmptyState(fmt.Sprintf("%s %s", ep.method, ep.path), "Right-click the row on the left to test ContextMenu, or drag the divider between panes.").
+										Compact().
+										Icon(func() {
+											yui.Badge(ep.method).Tone(yui.ToneAccent).Mono()
+										})
+								} else {
+									yui.EmptyState("No Endpoint Selected", "Select or create an endpoint on the left pane.").Compact()
+								}
+							})
+						})
+					},
+				).Limits(160, 360).Reset(220).Fill()
+			})
 	})
 
 	// 4. Virtualized Table & EmptyState
-	yui.Card(c).FillWidth().Children(func() {
-		yui.CardHeader(c, "Virtualized Table & EmptyState", "Resizable header columns with keyboard/mouse row selection")
+	yui.Card().FillWidth().Children(func() {
+		yui.CardHeader("Virtualized Table & EmptyState", "Resizable header columns with keyboard/mouse row selection")
 
 		type headerRow struct {
 			name, val, bytes string
@@ -295,25 +380,39 @@ func (a *labApp) renderWorkbench(c *ui.Context, tok theme.Tokens) {
 		cols := []ui.TableColumn{
 			{Title: "Header", Width: 210},
 			{Title: "Value", MinWidth: 260},
-			{Title: "Size", Width: 84, Align: ui.End},
+			{Title: "Size", Width: 84, Align: s.End},
 		}
 
-		yui.Table(c, &a.tableState, cols, len(rows), func(row, col int) {
-			r := rows[row]
+		yui.Table(rows, func(r headerRow) string { return r.name }, cols, func(r headerRow, col int) {
 			switch col {
 			case 0:
-				ui.Text(c, r.name).SingleLine().Font("monospace").FontSize(12).TextColor(tok.Accent)
+				ui.Text(r.name).Style(
+					s.SingleLine(true),
+					s.Font("monospace"),
+					s.FontSize(12),
+					s.Dynamic(func() s.Attr { return s.TextColor(theme.Current().Accent) }),
+				)
 			case 1:
-				ui.Text(c, r.val).SingleLine().Font("monospace").FontSize(12).TextColor(tok.TextPrimary)
+				ui.Text(r.val).Style(
+					s.SingleLine(true),
+					s.Font("monospace"),
+					s.FontSize(12),
+					s.Dynamic(func() s.Attr { return s.TextColor(theme.Current().TextPrimary) }),
+				)
 			default:
-				ui.Text(c, r.bytes).SingleLine().Font("monospace").FontSize(12).TextColor(tok.TextSecondary)
+				ui.Text(r.bytes).Style(
+					s.SingleLine(true),
+					s.Font("monospace"),
+					s.FontSize(12),
+					s.Dynamic(func() s.Attr { return s.TextColor(theme.Current().TextSecondary) }),
+				)
 			}
-		}).Height(192)
+		}).Select(a.tableSel).Height(192)
 	})
 
 	// 5. Editable Card-Row Table (Postman Params / Headers)
-	yui.Card(c).FillWidth().Children(func() {
-		yui.CardHeader(c, "Editable Card-Row Table (EditTable)", "Checkable rounded cards with unified resizable column dividers and inline inputs")
+	yui.Card().FillWidth().Children(func() {
+		yui.CardHeader("Editable Card-Row Table (EditTable)", "Checkable rounded cards with unified resizable column dividers and inline inputs")
 
 		paramCols := []yui.EditColumn{
 			{Title: "Key", Width: 170, MinWidth: 100},
@@ -321,42 +420,44 @@ func (a *labApp) renderWorkbench(c *ui.Context, tok theme.Tokens) {
 			{Title: "Description", Grow: 1, MinWidth: 120},
 		}
 
-		yui.EditTable(c, paramCols, len(a.params),
-			func(row int) yui.EditRowMeta {
-				idx := row
+		yui.EditTable(a.params, func(p labParam) int { return p.id }, paramCols,
+			func(p labParam) yui.EditRowMeta {
 				return yui.EditRowMeta{
-					Key:     a.params[idx].id,
-					Enabled: &a.params[idx].enabled,
+					Enabled: p.enabled,
 					OnDelete: func() {
-						a.params = append(a.params[:idx], a.params[idx+1:]...)
+						cur := a.params.Peek()
+						next := make([]labParam, 0, len(cur))
+						for _, row := range cur {
+							if row.id != p.id {
+								next = append(next, row)
+							}
+						}
+						a.params.Set(next)
 					},
 				}
 			},
-			func(row, col int) {
-				p := &a.params[row]
+			func(p labParam, col int) {
 				switch col {
 				case 0:
-					yui.InlineInput(c, &p.key).
+					yui.InlineInput(p.key).
 						Label("Parameter key").
 						Placeholder("Key").
 						Monospace()
 				case 1:
-					yui.InlineInput(c, &p.val).
+					yui.InlineInput(p.val).
 						Label("Parameter value").
 						Placeholder("Value").
 						Monospace()
 				default:
-					yui.InlineInput(c, &p.desc).
+					yui.InlineInput(p.desc).
 						Label("Parameter description").
 						Placeholder("Description")
 				}
 			},
 		).AddAction("+ Add Parameter", func() {
-			a.params = append(a.params, labParam{
-				id:      a.nextParamID,
-				enabled: true,
-			})
+			next := append(slices.Clone(a.params.Peek()), newLabParam(a.nextParamID, true, "", "", ""))
 			a.nextParamID++
+			a.params.Set(next)
 		})
 	})
 }

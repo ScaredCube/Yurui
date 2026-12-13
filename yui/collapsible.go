@@ -1,110 +1,128 @@
 package yui
 
 import (
+	"time"
+
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/ScaredCube/Yurui/theme"
 )
 
+var collapsiblePanelTransition = ui.Animate(&ui.Transition{
+	Animation: ui.Animation{Duration: 200 * time.Millisecond, Ease: ui.EaseOut},
+})
+
+var collapsibleChevronTransition = ui.Animate(&ui.Transition{
+	Animation: ui.Animation{Duration: 200 * time.Millisecond, Ease: ui.EaseOut},
+	Pose:      true,
+})
+
 // CollapsibleEl is a single disclosure trigger + smooth expanding content panel.
 type CollapsibleEl struct {
-	c        *ui.Context
-	root     ui.Element
-	trigger  ui.Element
-	iconSlot ui.Element
-	iconEl   ui.Element
-	tok      theme.Tokens
-	icon     *ui.SVG
+	root   ui.Element
+	tr     ui.Element
+	iconFn *ui.Signal[func() *ui.SVG]
 }
 
-// Collapsible creates an expandable disclosure block bound to *open.
-func Collapsible(c *ui.Context, title string, open *bool, content func()) *CollapsibleEl {
-	tok := theme.Current(c)
-	root := ui.Column(c).FillWidth().Shrink(0)
-	var tr, iconSlot ui.Element
+// Collapsible creates an expandable disclosure block bound to open.
+func Collapsible[V ui.StringValue](title V, open *ui.Signal[bool], content func()) *CollapsibleEl {
+	tokSig := theme.Signal()
+	col := &CollapsibleEl{
+		iconFn: ui.NewSignalFunc(func() *ui.SVG { return nil }, nil).OwnedWrite(),
+	}
 
-	root.Children(func() {
-		parts := ui.CollapsibleBase(c, open)
-		tr = parts.Trigger
-		bg := ui.Transparent
-		if tr.Pressed() {
-			bg = tok.BgPressed
-		} else if tr.Hovered() {
-			bg = tok.BgHover
-		}
-
-		// Note: parts.Progress() is a mygo v0.11 API; update when migrating to 1.0.
-		deg := 90 * parts.Progress()
-		tr.FillWidth().
-			Height(36).
-			PaddingX(10).
-			Radius(tok.Radius.Control).
-			Background(bg).
-			Justify(ui.SpaceBetween).
-			AlignItems(ui.Center).
-			Cursor(ui.CursorPointer).
+	col.root = ui.Column().Style(s.Width(s.Fill), s.NoShrink(true)).Children(func() {
+		parts := ui.CollapsibleBase(open)
+		col.tr = parts.Trigger
+		col.tr.
 			FocusRing(true).
-			FocusRingColor(tok.FocusRing).
 			FocusRingOffset(1).
+			Label(title).
+			Style(
+				s.Width(s.Fill),
+				s.Height(36),
+				s.PaddingX(10),
+				s.Justify(s.SpaceBetween),
+				s.Align(s.Center),
+				s.Cursor(s.CursorPointer),
+				s.Dynamic(func() s.Attr {
+					tok := tokSig.Get()
+					return s.Of(
+						s.Radius(tok.Radius.Control),
+						s.Background(s.Transparent),
+						s.Hover(s.Background(tok.BgHover)),
+						s.Pressed(s.Background(tok.BgPressed)),
+					)
+				}),
+			).
 			Children(func() {
-				ui.Row(c).Grow(1).AlignItems(ui.Center).MinWidth(0).Children(func() {
-					iconSlot = ui.Row(c).AlignItems(ui.Center).Shrink(0)
-					ui.Text(c, title).
-						SingleLine().
-						FontSize(tok.Type.Body).
-						FontWeight(500).
-						TextColor(tok.TextPrimary)
+				ui.Row().Style(s.Grow(1), s.Align(s.Center), s.MinWidth(0)).Children(func() {
+					ui.Show(func() bool { return col.iconFn.Get()() != nil }, func() {
+						ui.Icon(func() *ui.SVG { return col.iconFn.Get()() }).Style(
+							s.Width(15),
+							s.Height(15),
+							s.NoShrink(true),
+							s.MarginRight(8),
+							s.Dynamic(func() s.Attr { return s.TextColor(tokSig.Get().TextSecondary) }),
+						)
+					})
+					ui.Text(title).Style(
+						s.SingleLine(true),
+						s.FontWeight(500),
+						s.Dynamic(func() s.Attr {
+							tok := tokSig.Get()
+							return s.Of(s.FontSize(tok.Type.Body), s.TextColor(tok.TextPrimary))
+						}),
+					)
 				})
-				ui.Icon(c, IconChevronRight()).
-					Size(16, 16).
-					Shrink(0).
-					TextColor(tok.TextSecondary).
-					Rotate(deg)
+				ui.Icon(IconChevronRight()).Style(
+					s.Width(16),
+					s.Height(16),
+					s.NoShrink(true),
+					s.Origin(0.5, 0.5),
+					s.Rotate(0),
+					s.When(open, s.Rotate(90)),
+					collapsibleChevronTransition,
+					s.Dynamic(func() s.Attr { return s.TextColor(tokSig.Get().TextSecondary) }),
+				)
 			})
 
-		if panel := parts.Panel(content); panel != (ui.Element{}) {
-			panel.FillWidth().
-				Padding(8, 10, 12, 10).
-				Gap(tok.Space.SM).
-				Opacity(parts.Progress())
-		}
+		parts.Panel(func(panel ui.Element) {
+			panel.Style(
+				s.Width(s.Fill),
+				s.Overflow(s.Clip),
+				s.Padding(8, 10, 12, 10),
+				collapsiblePanelTransition,
+				s.Enter(s.Collapse(true), s.Opacity(0)),
+				s.Exit(s.Collapse(true), s.Opacity(0)),
+				s.Dynamic(func() s.Attr { return s.Gap(tokSig.Get().Space.SM) }),
+			)
+			if content != nil {
+				content()
+			}
+		})
 	})
 
-	return &CollapsibleEl{
-		c:        c,
-		root:     root,
-		trigger:  tr,
-		iconSlot: iconSlot,
-		tok:      tok,
-	}
-}
-
-// Icon mounts a leading SVG icon before the collapsible header title.
-// Passing nil clears it.
-func (col *CollapsibleEl) Icon(icon *ui.SVG) *CollapsibleEl {
-	if col.iconEl != (ui.Element{}) {
-		col.iconEl.Size(0, 0).Opacity(0)
-		col.iconEl = ui.Element{}
-	}
-	col.icon = icon
-	if icon != nil && col.iconSlot != (ui.Element{}) {
-		col.iconSlot.Size(15, 15).MarginRight(8).Children(func() {
-			col.iconEl = ui.Icon(col.c, icon).Size(15, 15).Shrink(0).TextColor(col.tok.TextSecondary)
-		})
-	} else if col.iconSlot != (ui.Element{}) {
-		col.iconSlot.Size(0, 0).MarginRight(0)
-	}
 	return col
 }
 
-// Changed reports whether the collapsible toggled on the current frame.
-func (c *CollapsibleEl) Changed() bool {
-	return c.trigger.Changed()
+// Icon mounts a leading SVG icon before the collapsible header title.
+// Accepts *ui.SVG, func() *ui.SVG, or ui.Reader[*ui.SVG] (nil clears).
+func (col *CollapsibleEl) Icon(icon any) *CollapsibleEl {
+	col.iconFn.Set(svgGetter(icon))
+	return col
+}
+
+// OnChange registers a callback invoked when the disclosure opens or closes.
+func (col *CollapsibleEl) OnChange(fn func()) *CollapsibleEl {
+	col.tr.OnChange(fn)
+	return col
 }
 
 // Element returns the root container ui.Element.
-func (c *CollapsibleEl) Element() ui.Element {
-	return c.root
+func (col *CollapsibleEl) Element() ui.Element {
+	return col.root
 }
 
 // AccordionEl is a bordered group of collapsible sections with arrow-key navigation.
@@ -114,29 +132,31 @@ type AccordionEl struct {
 
 // AccordionScope builds individual sections inside an Accordion.
 type AccordionScope struct {
-	c     *ui.Context
-	parts ui.AccordionParts
-	tok   theme.Tokens
+	parts *ui.AccordionParts
 	count int
 }
 
 // Accordion creates a grouped accordion container.
-func Accordion(c *ui.Context, fn func(a *AccordionScope)) *AccordionEl {
-	tok := theme.Current(c)
-	parts := ui.AccordionBase(c)
+func Accordion(fn func(a *AccordionScope)) *AccordionEl {
+	tokSig := theme.Signal()
+	parts := ui.AccordionBase()
 	root := parts.Root
-	root.FillWidth().
-		Shrink(0).
-		Background(tok.BgSurface).
-		Border(1, tok.BorderSubtle).
-		Radius(tok.Radius.Container).
-		Clip()
+	root.Style(
+		s.Width(s.Fill),
+		s.NoShrink(true),
+		s.BorderWidth(1),
+		s.Overflow(s.Clip),
+		s.Dynamic(func() s.Attr {
+			tok := tokSig.Get()
+			return s.Of(
+				s.Background(tok.BgSurface),
+				s.BorderColor(tok.BorderSubtle),
+				s.Radius(tok.Radius.Container),
+			)
+		}),
+	)
 
-	scope := &AccordionScope{
-		c:     c,
-		parts: parts,
-		tok:   tok,
-	}
+	scope := &AccordionScope{parts: parts}
 	root.Children(func() {
 		if fn != nil {
 			fn(scope)
@@ -151,58 +171,81 @@ func (a *AccordionEl) Element() ui.Element {
 	return a.root
 }
 
-// Item adds an accordion section bound to *open.
-func (a *AccordionScope) Item(title string, open *bool, content func()) ui.Element {
-	tok := a.tok
-	c := a.c
-	section := ui.Column(c).FillWidth().Shrink(0)
-	if a.count > 0 {
-		section.BorderWidth(1, 0, 0, 0).BorderColor(tok.BorderSubtle)
-	}
+// Item adds an accordion section bound to open.
+func (a *AccordionScope) Item(title any, open *ui.Signal[bool], content func()) ui.Element {
+	tokSig := theme.Signal()
+	getTitle := anyStringGetter(title)
+	idx := a.count
 	a.count++
 
 	var tr ui.Element
-	section.Children(func() {
+	ui.Column().Style(
+		s.Width(s.Fill),
+		s.NoShrink(true),
+		s.Dynamic(func() s.Attr {
+			if idx > 0 {
+				return s.Of(s.BorderWidth(1, 0, 0, 0), s.BorderColor(tokSig.Get().BorderSubtle))
+			}
+			return s.BorderWidth(0)
+		}),
+	).Children(func() {
 		item := a.parts.Item(open)
 		tr = item.Trigger
-		bg := ui.Transparent
-		if tr.Pressed() {
-			bg = tok.BgPressed
-		} else if tr.Hovered() {
-			bg = tok.BgHover
-		}
-
-		// Note: item.Progress() is a mygo v0.11 API; update when migrating to 1.0.
-		deg := 90 * item.Progress()
-		tr.FillWidth().
-			Height(40).
-			PaddingX(14).
-			Background(bg).
-			Justify(ui.SpaceBetween).
-			AlignItems(ui.Center).
-			Cursor(ui.CursorPointer).
-			FocusRing(true).
-			FocusRingColor(tok.FocusRing).
+		tr.FocusRing(true).
 			FocusRingOffset(-1).
+			Label(getTitle).
+			Style(
+				s.Width(s.Fill),
+				s.Height(40),
+				s.PaddingX(14),
+				s.Justify(s.SpaceBetween),
+				s.Align(s.Center),
+				s.Cursor(s.CursorPointer),
+				s.Dynamic(func() s.Attr {
+					tok := tokSig.Get()
+					return s.Of(
+						s.Background(s.Transparent),
+						s.Hover(s.Background(tok.BgHover)),
+						s.Pressed(s.Background(tok.BgPressed)),
+					)
+				}),
+			).
 			Children(func() {
-				ui.Text(c, title).
-					SingleLine().
-					FontSize(tok.Type.Body).
-					FontWeight(500).
-					TextColor(tok.TextPrimary)
-				ui.Icon(c, IconChevronRight()).
-					Size(16, 16).
-					Shrink(0).
-					TextColor(tok.TextSecondary).
-					Rotate(deg)
+				ui.Text(getTitle).Style(
+					s.SingleLine(true),
+					s.FontWeight(500),
+					s.Dynamic(func() s.Attr {
+						tok := tokSig.Get()
+						return s.Of(s.FontSize(tok.Type.Body), s.TextColor(tok.TextPrimary))
+					}),
+				)
+				ui.Icon(IconChevronRight()).Style(
+					s.Width(16),
+					s.Height(16),
+					s.NoShrink(true),
+					s.Origin(0.5, 0.5),
+					s.Rotate(0),
+					s.When(open, s.Rotate(90)),
+					collapsibleChevronTransition,
+					s.Dynamic(func() s.Attr { return s.TextColor(tokSig.Get().TextSecondary) }),
+				)
 			})
 
-		if panel := item.Panel(content); panel != (ui.Element{}) {
-			panel.FillWidth().
-				Padding(4, 14, 14, 14).
-				Gap(tok.Space.SM).
-				Opacity(item.Progress())
-		}
+		item.Panel(func(panel ui.Element) {
+			panel.Style(
+				s.Width(s.Fill),
+				s.Overflow(s.Clip),
+				s.Padding(4, 14, 14, 14),
+				collapsiblePanelTransition,
+				s.Enter(s.Collapse(true), s.Opacity(0)),
+				s.Exit(s.Collapse(true), s.Opacity(0)),
+				s.Dynamic(func() s.Attr { return s.Gap(tokSig.Get().Space.SM) }),
+			)
+			if content != nil {
+				content()
+			}
+		})
 	})
+
 	return tr
 }

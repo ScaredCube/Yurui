@@ -7,78 +7,209 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/ScaredCube/Yurui/yui"
 	"github.com/ScaredCube/Yurui/theme"
+	"github.com/ScaredCube/Yurui/yui"
 )
 
-type postmanApp struct {
+type kvRowState struct {
+	id      uint64
+	enabled *ui.Signal[bool]
+	key     *ui.Signal[string]
+	value   *ui.Signal[string]
+}
+
+func kvRowFromModel(r KeyValueRow, nextID func() uint64) kvRowState {
+	id := r.ID
+	if id == 0 && nextID != nil {
+		id = nextID()
+	}
+	return kvRowState{
+		id:      id,
+		enabled: ui.NewSignal(r.Enabled),
+		key:     ui.NewSignal(r.Key),
+		value:   ui.NewSignal(r.Value),
+	}
+}
+
+func kvRowsFromModel(rows []KeyValueRow, nextID func() uint64) []kvRowState {
+	out := make([]kvRowState, len(rows))
+	for i, r := range rows {
+		out[i] = kvRowFromModel(r, nextID)
+	}
+	return out
+}
+
+func kvRowsToModel(rows []kvRowState) []KeyValueRow {
+	out := make([]KeyValueRow, len(rows))
+	for i, r := range rows {
+		out[i] = KeyValueRow{
+			ID:      r.id,
+			Enabled: r.enabled.Peek(),
+			Key:     r.key.Peek(),
+			Value:   r.value.Peek(),
+		}
+	}
+	return out
+}
+
+type windowRef struct {
 	win *mygo.Window
+}
+
+func (w *windowRef) Minimize() {
+	if w != nil && w.win != nil {
+		w.win.Minimize()
+	}
+}
+
+func (w *windowRef) ToggleMaximize() {
+	if w != nil && w.win != nil {
+		w.win.ToggleMaximize()
+	}
+}
+
+func (w *windowRef) IsMaximized() bool {
+	if w != nil && w.win != nil {
+		return w.win.IsMaximized()
+	}
+	return false
+}
+
+func (w *windowRef) Close() {
+	if w != nil && w.win != nil {
+		w.win.Close()
+	}
+}
+
+type postmanApp struct {
+	win       *mygo.Window
+	winRef    *windowRef
+	maximized *ui.Signal[bool]
 
 	// Theme & preferences
-	modeTab         int // 0 = Dark, 1 = Light
-	paletteIndex    int
-	contrastTab     int
+	modeTab         *ui.Signal[int] // 0 = Dark, 1 = Light
+	paletteIndex    *ui.Signal[int]
+	contrastTab     *ui.Signal[int]
 	themeSynced     bool
 	lastDark        bool
 	lastBgHex       string
-	timeoutSec      float64
-	followRedirects bool
+	timeoutSec      *ui.Signal[float64]
+	followRedirects *ui.Signal[bool]
 
 	// Layout splitters
-	sidebarWidth  float32
-	reqPaneHeight float32
+	sidebarWidth  *ui.Signal[float32]
+	reqPaneHeight *ui.Signal[float32]
 
 	// Sidebar state
-	sidebarTab  int // 0 = Collections, 1 = History
-	searchQuery string
-	collections []RequestDoc
-	history     []HistoryEntry
-	activeColID string
+	sidebarTab  *ui.Signal[int] // 0 = Collections, 1 = History
+	searchQuery *ui.Signal[string]
+	collections *ui.Signal[[]RequestDoc]
+	history     *ui.Signal[[]HistoryEntry]
+	activeColID *ui.Signal[string]
 
-	// Context menu & rename dialog for collections
-	ctxMenuOpen   bool
-	ctxTargetIdx  int
-	renameOpen    bool
-	renameTarget  int
-	renameValue   string
+	// Rename dialog state for collections
+	renameOpen   *ui.Signal[bool]
+	renameTarget int
+	renameValue  *ui.Signal[string]
 
-	// Active request & response
-	activeReq   RequestDoc
-	reqTab      int // 0 = Params, 1 = Headers, 2 = Body, 3 = Auth
-	respTab     int // 0 = Body, 1 = Headers, 2 = Details
-	respPretty  bool
-	hasResp     bool
-	resp        ResponseData
-	sending     bool
+	// Active request signals
+	activeReqID     string
+	activeReqName   *ui.Signal[string]
+	activeMethodIdx *ui.Signal[int]
+	activeURL       *ui.Signal[string]
+	activeParams    *ui.Signal[[]kvRowState]
+	activeHeaders   *ui.Signal[[]kvRowState]
+	activeBodyMode  *ui.Signal[BodyMode]
+	activeBodyText  *ui.Signal[string]
+	activeFormRows  *ui.Signal[[]kvRowState]
+	activeAuthMode  *ui.Signal[int]
+	activeAuthToken *ui.Signal[string]
+	activeAuthUser  *ui.Signal[string]
+	activeAuthPass  *ui.Signal[string]
+	activeAuthKey   *ui.Signal[string]
+	activeAuthVal   *ui.Signal[string]
+	activeAuthAddTo *ui.Signal[int]
+
+	// Request/response tabs & status
+	reqTab      *ui.Signal[int] // 0 = Params, 1 = Headers, 2 = Body, 3 = Auth
+	respTab     *ui.Signal[int] // 0 = Body, 1 = Headers, 2 = Details
+	respPretty  *ui.Signal[bool]
+	hasResp     *ui.Signal[bool]
+	resp        *ui.Signal[ResponseData]
+	respVersion *ui.Signal[uint64]
+	sending     *ui.Signal[bool]
 	cancelReq   context.CancelFunc
 	reqSeq      uint64
 	rowIDSeq    uint64
 
 	// Tables
-	respHeaderTable ui.ListState
+	selectedRespHeader *ui.Signal[string]
 
 	// Environment & dialogs
-	envVars         []KeyValueRow
-	envDialogOpen   bool
-	saveDialogOpen  bool
-	saveNameInput   string
-	exportOpen      bool
-	exportJSONText  string
-	settingsOpen    bool
-	clearHistOpen   bool
+	envVars        *ui.Signal[[]kvRowState]
+	envDialogOpen  *ui.Signal[bool]
+	saveDialogOpen *ui.Signal[bool]
+	saveNameInput  *ui.Signal[string]
+	exportOpen     *ui.Signal[bool]
+	exportJSONText *ui.Signal[string]
+	settingsOpen   *ui.Signal[bool]
+	clearHistOpen  *ui.Signal[bool]
 }
 
 func newPostmanApp() *postmanApp {
 	app := &postmanApp{
-		sidebarWidth:    260,
-		reqPaneHeight:   280,
-		timeoutSec:      15,
-		followRedirects: true,
-		respPretty:      true,
+		maximized:          ui.NewSignal(false),
+		modeTab:            ui.NewSignal(0),
+		paletteIndex:       ui.NewSignal(0),
+		contrastTab:        ui.NewSignal(0),
+		timeoutSec:         ui.NewSignal(15.0),
+		followRedirects:    ui.NewSignal(true),
+		sidebarWidth:       ui.NewSignal[float32](260),
+		reqPaneHeight:      ui.NewSignal[float32](280),
+		sidebarTab:         ui.NewSignal(0),
+		searchQuery:        ui.NewSignal(""),
+		collections:        ui.NewSignalFunc([]RequestDoc(nil), nil),
+		history:            ui.NewSignalFunc([]HistoryEntry(nil), nil),
+		activeColID:        ui.NewSignal(""),
+		renameOpen:         ui.NewSignal(false),
+		renameValue:        ui.NewSignal(""),
+		activeReqName:      ui.NewSignal(""),
+		activeMethodIdx:    ui.NewSignal(0),
+		activeURL:          ui.NewSignal(""),
+		activeParams:       ui.NewSignalFunc([]kvRowState(nil), nil),
+		activeHeaders:      ui.NewSignalFunc([]kvRowState(nil), nil),
+		activeBodyMode:     ui.NewSignal(BodyNone),
+		activeBodyText:     ui.NewSignal(""),
+		activeFormRows:     ui.NewSignalFunc([]kvRowState(nil), nil),
+		activeAuthMode:     ui.NewSignal(int(AuthNone)),
+		activeAuthToken:    ui.NewSignal(""),
+		activeAuthUser:     ui.NewSignal(""),
+		activeAuthPass:     ui.NewSignal(""),
+		activeAuthKey:      ui.NewSignal(""),
+		activeAuthVal:      ui.NewSignal(""),
+		activeAuthAddTo:    ui.NewSignal(0),
+		reqTab:             ui.NewSignal(0),
+		respTab:            ui.NewSignal(0),
+		respPretty:         ui.NewSignal(true),
+		hasResp:            ui.NewSignal(false),
+		resp:               ui.NewSignalFunc(ResponseData{}, nil),
+		respVersion:        ui.NewSignal[uint64](0),
+		sending:            ui.NewSignal(false),
+		selectedRespHeader: ui.NewSignal(""),
+		envVars:            ui.NewSignalFunc([]kvRowState(nil), nil),
+		envDialogOpen:      ui.NewSignal(false),
+		saveDialogOpen:     ui.NewSignal(false),
+		saveNameInput:      ui.NewSignal(""),
+		exportOpen:         ui.NewSignal(false),
+		exportJSONText:     ui.NewSignal(""),
+		settingsOpen:       ui.NewSignal(false),
+		clearHistOpen:      ui.NewSignal(false),
 	}
-	app.activeReq = NewBlankRequest("draft", app.nextRowID)
+	blank := NewBlankRequest("draft", app.nextRowID)
+	app.loadRequest(blank, false)
 	return app
 }
 
@@ -92,8 +223,31 @@ func (a *postmanApp) nextDocID(prefix string) string {
 	return fmt.Sprintf("%s-%d-%d", prefix, time.Now().UnixMilli(), a.reqSeq)
 }
 
+func (a *postmanApp) snapshotActiveRequest() RequestDoc {
+	return RequestDoc{
+		ID:        a.activeReqID,
+		Name:      a.activeReqName.Peek(),
+		MethodIdx: a.activeMethodIdx.Peek(),
+		URL:       a.activeURL.Peek(),
+		Params:    kvRowsToModel(a.activeParams.Peek()),
+		Headers:   kvRowsToModel(a.activeHeaders.Peek()),
+		BodyMode:  a.activeBodyMode.Peek(),
+		BodyText:  a.activeBodyText.Peek(),
+		FormRows:  kvRowsToModel(a.activeFormRows.Peek()),
+		Auth: AuthConfig{
+			Mode:     AuthMode(a.activeAuthMode.Peek()),
+			Token:    a.activeAuthToken.Peek(),
+			Username: a.activeAuthUser.Peek(),
+			Password: a.activeAuthPass.Peek(),
+			APIKey:   a.activeAuthKey.Peek(),
+			APIValue: a.activeAuthVal.Peek(),
+			AddTo:    a.activeAuthAddTo.Peek(),
+		},
+	}
+}
+
 func (a *postmanApp) currentContrast() theme.ContrastLevel {
-	switch a.contrastTab {
+	switch a.contrastTab.Get() {
 	case 1:
 		return theme.ContrastMedium
 	case 2:
@@ -103,12 +257,13 @@ func (a *postmanApp) currentContrast() theme.ContrastLevel {
 	}
 }
 
-func (a *postmanApp) currentTokens() theme.Tokens {
-	dark := a.modeTab == 0
+func (a *postmanApp) computeTokens() theme.Tokens {
+	dark := a.modeTab.Get() == 0
 	presets := theme.AllPresets()
+	idx := a.paletteIndex.Get()
 	preset := theme.PresetLavender
-	if a.paletteIndex >= 0 && a.paletteIndex < len(presets) {
-		preset = presets[a.paletteIndex]
+	if idx >= 0 && idx < len(presets) {
+		preset = presets[idx]
 	}
 	return theme.Build(preset, dark, a.currentContrast())
 }
@@ -142,7 +297,7 @@ func (a *postmanApp) syncWindowTheme(tok theme.Tokens) {
 	a.themeSynced = true
 }
 
-func (a *postmanApp) methodColor(tok theme.Tokens, methodIdx int) ui.Color {
+func (a *postmanApp) methodColor(tok theme.Tokens, methodIdx int) s.Color {
 	switch methodIdx {
 	case 0: // GET
 		return tok.Success
@@ -172,25 +327,25 @@ func (a *postmanApp) statusTone(code int) yui.Tone {
 	}
 }
 
-func (a *postmanApp) sendRequest(c *ui.Context) {
-	if a.sending {
+func (a *postmanApp) sendRequest() {
+	if a.sending.Peek() {
 		return
 	}
-	if strings.TrimSpace(a.activeReq.URL) == "" {
-		yui.ShowToast(c, "URL Required", "Enter a request URL before sending.", yui.ToneWarning)
+	if strings.TrimSpace(a.activeURL.Peek()) == "" {
+		yui.ShowToast("URL Required", "Enter a request URL before sending.", yui.ToneWarning)
 		return
 	}
 
-	reqSnapshot := a.activeReq.Clone()
-	envSnapshot := append([]KeyValueRow(nil), a.envVars...)
+	reqSnapshot := a.snapshotActiveRequest()
+	envSnapshot := kvRowsToModel(a.envVars.Peek())
 	opts := ExecuteOptions{
-		TimeoutSec:      int(a.timeoutSec),
-		FollowRedirects: a.followRedirects,
+		TimeoutSec:      int(a.timeoutSec.Peek()),
+		FollowRedirects: a.followRedirects.Peek(),
 	}
 
 	ctx, cancel := context.WithCancel(context.Background())
 	a.cancelReq = cancel
-	a.sending = true
+	a.sending.Set(true)
 
 	win := a.win
 	go func() {
@@ -200,11 +355,12 @@ func (a *postmanApp) sendRequest(c *ui.Context) {
 			return
 		}
 		win.Update(func() {
-			a.sending = false
+			a.sending.Set(false)
 			a.cancelReq = nil
-			a.resp = resp
-			a.hasResp = true
-			a.respPretty = resp.IsJSON
+			a.resp.Set(resp)
+			a.hasResp.Set(true)
+			a.respPretty.Set(resp.IsJSON)
+			a.respVersion.Set(a.respVersion.Peek() + 1)
 
 			entry := HistoryEntry{
 				ID:         a.nextDocID("hist"),
@@ -214,296 +370,380 @@ func (a *postmanApp) sendRequest(c *ui.Context) {
 				Duration:   resp.Duration,
 				Error:      resp.Error,
 			}
-			a.history = append([]HistoryEntry{entry}, a.history...)
-			if len(a.history) > 50 {
-				a.history = a.history[:50]
+			hist := a.history.Peek()
+			updated := make([]HistoryEntry, 0, len(hist)+1)
+			updated = append(updated, entry)
+			updated = append(updated, hist...)
+			if len(updated) > 50 {
+				updated = updated[:50]
 			}
+			a.history.Set(updated)
 		})
 	}()
 }
 
 func (a *postmanApp) cancelCurrentRequest() {
-	if a.sending && a.cancelReq != nil {
+	if a.sending.Peek() && a.cancelReq != nil {
 		a.cancelReq()
 	}
 }
 
 func (a *postmanApp) openSaveDialog() {
-	name := strings.TrimSpace(a.activeReq.Name)
+	name := strings.TrimSpace(a.activeReqName.Peek())
 	if name == "" || name == "Untitled Request" {
-		if u := strings.TrimSpace(a.activeReq.URL); u != "" {
+		if u := strings.TrimSpace(a.activeURL.Peek()); u != "" {
 			name = u
 		} else {
 			name = "New Request"
 		}
 	}
-	a.saveNameInput = name
-	a.saveDialogOpen = true
+	a.saveNameInput.Set(name)
+	a.saveDialogOpen.Set(true)
 }
 
-func (a *postmanApp) saveActiveToCollections(c *ui.Context, name string) {
+func (a *postmanApp) saveActiveToCollections(name string) {
 	trimmed := strings.TrimSpace(name)
 	if trimmed == "" {
 		trimmed = "Untitled Request"
 	}
-	a.activeReq.Name = trimmed
+	a.activeReqName.Set(trimmed)
 
-	// Update existing item if activeColID matches; otherwise append a new entry.
-	for i := range a.collections {
-		if a.collections[i].ID == a.activeColID && a.activeColID != "" {
-			a.collections[i] = a.activeReq.Clone()
-			yui.ShowToast(c, "Request Updated", fmt.Sprintf("Saved changes to %q.", trimmed), yui.ToneSuccess)
+	snap := a.snapshotActiveRequest()
+	cols := a.collections.Peek()
+	activeCol := a.activeColID.Peek()
+	for i := range cols {
+		if cols[i].ID == activeCol && activeCol != "" {
+			next := append([]RequestDoc(nil), cols...)
+			next[i] = snap
+			a.collections.Set(next)
+			yui.ShowToast("Request Updated", fmt.Sprintf("Saved changes to %q.", trimmed), yui.ToneSuccess)
 			return
 		}
 	}
 
-	doc := a.activeReq.Clone()
+	doc := snap.Clone()
 	doc.ID = a.nextDocID("req")
-	a.activeReq.ID = doc.ID
-	a.activeColID = doc.ID
-	a.collections = append(a.collections, doc)
-	yui.ShowToast(c, "Request Saved", fmt.Sprintf("Added %q to Collections.", trimmed), yui.ToneSuccess)
+	a.activeReqID = doc.ID
+	a.activeColID.Set(doc.ID)
+	next := append([]RequestDoc(nil), cols...)
+	next = append(next, doc)
+	a.collections.Set(next)
+	yui.ShowToast("Request Saved", fmt.Sprintf("Added %q to Collections.", trimmed), yui.ToneSuccess)
 }
 
 func (a *postmanApp) createNewRequest() {
-	a.activeColID = ""
-	a.activeReq = NewBlankRequest(a.nextDocID("draft"), a.nextRowID)
-	a.hasResp = false
+	a.activeColID.Set("")
+	a.loadRequest(NewBlankRequest(a.nextDocID("draft"), a.nextRowID), false)
+	a.hasResp.Set(false)
+	a.respVersion.Set(a.respVersion.Peek() + 1)
 }
 
 func (a *postmanApp) loadRequest(doc RequestDoc, fromCollection bool) {
-	a.activeReq = doc.Clone()
+	cp := doc.Clone()
+	a.activeReqID = cp.ID
+	a.activeReqName.Set(cp.Name)
+	a.activeMethodIdx.Set(cp.MethodIdx)
+	a.activeURL.Set(cp.URL)
+	a.activeParams.Set(kvRowsFromModel(cp.Params, a.nextRowID))
+	a.activeHeaders.Set(kvRowsFromModel(cp.Headers, a.nextRowID))
+	a.activeBodyMode.Set(cp.BodyMode)
+	a.activeBodyText.Set(cp.BodyText)
+	a.activeFormRows.Set(kvRowsFromModel(cp.FormRows, a.nextRowID))
+	a.activeAuthMode.Set(int(cp.Auth.Mode))
+	a.activeAuthToken.Set(cp.Auth.Token)
+	a.activeAuthUser.Set(cp.Auth.Username)
+	a.activeAuthPass.Set(cp.Auth.Password)
+	a.activeAuthKey.Set(cp.Auth.APIKey)
+	a.activeAuthVal.Set(cp.Auth.APIValue)
+	a.activeAuthAddTo.Set(cp.Auth.AddTo)
 	if fromCollection {
-		a.activeColID = doc.ID
+		a.activeColID.Set(cp.ID)
 	} else {
-		a.activeColID = ""
+		a.activeColID.Set("")
 	}
 }
 
-func (a *postmanApp) openExportDialog(c *ui.Context) {
-	activeCopy := a.activeReq.Clone()
-	out, err := BuildExportJSON(&activeCopy, a.collections, a.envVars)
+func (a *postmanApp) openExportDialog() {
+	activeCopy := a.snapshotActiveRequest()
+	out, err := BuildExportJSON(&activeCopy, a.collections.Peek(), kvRowsToModel(a.envVars.Peek()))
 	if err != nil {
-		yui.ShowToast(c, "Export Failed", err.Error(), yui.ToneDanger)
+		yui.ShowToast("Export Failed", err.Error(), yui.ToneDanger)
 		return
 	}
-	a.exportJSONText = out
-	a.exportOpen = true
+	a.exportJSONText.Set(out)
+	a.exportOpen.Set(true)
 }
 
-func (a *postmanApp) view(c *ui.Context) {
-	tok := a.currentTokens()
-	theme.Apply(c, tok)
-	a.syncWindowTheme(tok)
-
-	root := ui.Column(c).Fill().Background(tok.BgCanvas)
-	root.OnShortcut(ui.Ctrl, ui.KeyEnter, func() {
-		a.sendRequest(c)
+func (a *postmanApp) view() {
+	tokensMemo := ui.NewMemo(func() theme.Tokens { return a.computeTokens() })
+	initTok := tokensMemo.Peek()
+	// Root-scoped theme registration so cleanup belongs strictly to the window lifecycle.
+	theme.Apply(initTok)
+	a.syncWindowTheme(initTok)
+	ui.Watch(tokensMemo.Get, func(tok, _ theme.Tokens) {
+		theme.Apply(tok)
+		a.syncWindowTheme(tok)
 	})
-	root.OnShortcut(ui.Ctrl, ui.KeyS, func() {
+
+	ui.Shortcut(ui.Ctrl, ui.KeyEnter, func() {
+		a.sendRequest()
+	})
+	ui.Shortcut(ui.Ctrl, ui.KeyS, func() {
 		a.openSaveDialog()
 	})
 
-	root.Children(func() {
-		a.renderTitleBar(c, tok)
+	ui.Column().
+		Style(
+			s.Width(s.Fill),
+			s.Height(s.Fill),
+			s.Dynamic(func() s.Attr { return s.Background(theme.Current().BgCanvas) }),
+		).
+		Children(func() {
+			a.renderTitleBar()
 
-		yui.Split(c, &a.sidebarWidth, func() {
-			a.renderSidebar(c, tok)
-		}, func() {
-			a.renderWorkbench(c, tok)
-		}).Limits(210, 420).Reset(260).Fill()
+			yui.Split(a.sidebarWidth, func() {
+				a.renderSidebar()
+			}, func() {
+				a.renderWorkbench()
+			}).Limits(210, 420).Reset(260).Fill()
 
-		a.renderDialogs(c, tok)
-		yui.ToastViewport(c)
-	})
-}
-
-func (a *postmanApp) renderTitleBar(c *ui.Context, tok theme.Tokens) {
-	subtitle := a.activeReq.Name
-	if a.activeColID == "" && strings.TrimSpace(a.activeReq.URL) != "" {
-		subtitle = a.activeReq.URL
-	}
-
-	yui.TitleBar(c, "Postman", subtitle, a.win).
-		BorderBottom(true).
-		Icon(func() {
-			ui.Box(c).Size(18, 18).Radius(5).Background(tok.Accent).Center().Children(func() {
-				ui.Text(c, "P").SingleLine().FontSize(11).FontWeight(700).TextColor(tok.AccentText)
-			})
-		}).
-		Trailing(func() {
-			enabledEnv := 0
-			for _, v := range a.envVars {
-				if v.Enabled && strings.TrimSpace(v.Key) != "" {
-					enabledEnv++
-				}
-			}
-			envLabel := "Env"
-			if enabledEnv > 0 {
-				envLabel = fmt.Sprintf("Env (%d)", enabledEnv)
-			}
-			if yui.GhostButton(c, envLabel).Size(yui.SizeSM).Clicked() {
-				a.envDialogOpen = true
-			}
-			if yui.GhostButton(c, "Export JSON").Icon(yui.IconDownload()).Size(yui.SizeSM).Clicked() {
-				a.openExportDialog(c)
-			}
-			modeBtn := yui.GhostButton(c, "Theme").Size(yui.SizeSM)
-			if modeBtn.Clicked() {
-				a.settingsOpen = !a.settingsOpen
-			}
-			yui.Popover(c, modeBtn.Element(), &a.settingsOpen, func(p *yui.PopoverScope) {
-				p.Width(280).Frosted()
-				ui.Text(c, "Appearance & Client").FontSize(tok.Type.Body).FontWeight(600).TextColor(tok.TextPrimary)
-				ui.Row(c).FillWidth().Justify(ui.SpaceBetween).AlignItems(ui.Center).Children(func() {
-					ui.Text(c, "Mode").FontSize(tok.Type.Caption).TextColor(tok.TextSecondary)
-					yui.Tabs(c, &a.modeTab, "Dark", "Light").Size(yui.SizeSM)
-				})
-				ui.Row(c).FillWidth().Justify(ui.SpaceBetween).AlignItems(ui.Center).Children(func() {
-					ui.Text(c, "Palette").FontSize(tok.Type.Caption).TextColor(tok.TextSecondary)
-					yui.Dropdown(c, &a.paletteIndex, a.paletteOptions()).Size(yui.SizeSM).Width(150)
-				})
-				ui.Row(c).FillWidth().Justify(ui.SpaceBetween).AlignItems(ui.Center).Children(func() {
-					ui.Text(c, "Contrast").FontSize(tok.Type.Caption).TextColor(tok.TextSecondary)
-					yui.Tabs(c, &a.contrastTab, "Std", "Med", "High").Size(yui.SizeSM)
-				})
-				yui.Divider(c)
-				ui.Column(c).FillWidth().Gap(4).Children(func() {
-					ui.Row(c).FillWidth().Justify(ui.SpaceBetween).Children(func() {
-						ui.Text(c, "Request Timeout").FontSize(tok.Type.Caption).TextColor(tok.TextSecondary)
-						ui.Text(c, fmt.Sprintf("%.0fs", a.timeoutSec)).FontSize(tok.Type.Caption).TextColor(tok.TextPrimary)
-					})
-					yui.Slider(c, &a.timeoutSec, 3, 60).Step(1).Label("Request Timeout").FillWidth()
-				})
-				yui.Switch(c, &a.followRedirects).Size(yui.SizeSM).Label("Follow HTTP Redirects")
-			})
+			a.renderDialogs()
+			yui.ToastViewport()
 		})
 }
 
-func (a *postmanApp) renderWorkbench(c *ui.Context, tok theme.Tokens) {
-	ui.Column(c).Fill().Background(tok.BgCanvas).Children(func() {
-		a.renderRequestBar(c, tok)
-		yui.Divider(c)
-		yui.SplitVertical(c, &a.reqPaneHeight, func() {
-			a.renderRequestPane(c, tok)
-		}, func() {
-			a.renderResponsePane(c, tok)
-		}).Limits(160, 560).Reset(280).Fill()
+func (a *postmanApp) renderTitleBar() {
+	subtitle := ui.NewMemo(func() string {
+		if a.activeColID.Get() == "" {
+			if u := strings.TrimSpace(a.activeURL.Get()); u != "" {
+				return u
+			}
+		}
+		return a.activeReqName.Get()
 	})
+
+	envLabel := ui.NewMemo(func() string {
+		enabledEnv := 0
+		for _, v := range a.envVars.Get() {
+			if v.enabled.Get() && strings.TrimSpace(v.key.Get()) != "" {
+				enabledEnv++
+			}
+		}
+		if enabledEnv > 0 {
+			return fmt.Sprintf("Env (%d)", enabledEnv)
+		}
+		return "Env"
+	})
+
+	timeoutLabel := ui.NewMemo(func() string {
+		return fmt.Sprintf("%.0fs", a.timeoutSec.Get())
+	})
+
+	var winCtrl yui.WindowController
+	if a.winRef != nil {
+		winCtrl = a.winRef
+	}
+
+	yui.TitleBar("Postman", subtitle, winCtrl).
+		Maximized(a.maximized).
+		BorderBottom(true).
+		Icon(func() {
+			ui.Box().
+				Style(
+					s.Width(18),
+					s.Height(18),
+					s.Radius(5),
+					s.Justify(s.Center),
+					s.Align(s.Center),
+					s.Dynamic(func() s.Attr { return s.Background(theme.Current().Accent) }),
+				).
+				Children(func() {
+					ui.Text("P").
+						Style(
+							s.MaxLines(1),
+							s.FontSize(11),
+							s.FontWeight(s.Bold),
+							s.Dynamic(func() s.Attr { return s.TextColor(theme.Current().AccentText) }),
+						)
+				})
+		}).
+		Trailing(func() {
+			yui.GhostButton(envLabel).Size(yui.SizeSM).OnClick(func() {
+				a.envDialogOpen.Set(true)
+			})
+			yui.GhostButton("Export JSON").Icon(yui.IconDownload()).Size(yui.SizeSM).OnClick(func() {
+				a.openExportDialog()
+			})
+			modeBtn := yui.GhostButton("Theme").Size(yui.SizeSM).OnClick(func() {
+				a.settingsOpen.Set(!a.settingsOpen.Peek())
+			})
+			yui.Popover(modeBtn.Element(), a.settingsOpen, func(p *yui.PopoverScope) {
+				p.Width(280).Frosted()
+				ui.Text("Appearance & Client").Style(
+					s.FontWeight(s.Semibold),
+					s.FontSize(func() float32 { return theme.Current().Type.Body }),
+					s.TextColor(func() s.Color { return theme.Current().TextPrimary }),
+				)
+				ui.Row().Style(s.Width(s.Fill), s.Justify(s.SpaceBetween), s.Align(s.Center)).Children(func() {
+					ui.Text("Mode").Style(
+						s.FontSize(func() float32 { return theme.Current().Type.Caption }),
+						s.TextColor(func() s.Color { return theme.Current().TextSecondary }),
+					)
+					yui.Tabs(a.modeTab, "Dark", "Light").Size(yui.SizeSM)
+				})
+				ui.Row().Style(s.Width(s.Fill), s.Justify(s.SpaceBetween), s.Align(s.Center)).Children(func() {
+					ui.Text("Palette").Style(
+						s.FontSize(func() float32 { return theme.Current().Type.Caption }),
+						s.TextColor(func() s.Color { return theme.Current().TextSecondary }),
+					)
+					yui.Dropdown(a.paletteIndex, a.paletteOptions()).Size(yui.SizeSM).Width(150)
+				})
+				ui.Row().Style(s.Width(s.Fill), s.Justify(s.SpaceBetween), s.Align(s.Center)).Children(func() {
+					ui.Text("Contrast").Style(
+						s.FontSize(func() float32 { return theme.Current().Type.Caption }),
+						s.TextColor(func() s.Color { return theme.Current().TextSecondary }),
+					)
+					yui.Tabs(a.contrastTab, "Std", "Med", "High").Size(yui.SizeSM)
+				})
+				yui.Divider()
+				ui.Column().Style(s.Width(s.Fill), s.Gap(4)).Children(func() {
+					ui.Row().Style(s.Width(s.Fill), s.Justify(s.SpaceBetween)).Children(func() {
+						ui.Text("Request Timeout").Style(
+							s.FontSize(func() float32 { return theme.Current().Type.Caption }),
+							s.TextColor(func() s.Color { return theme.Current().TextSecondary }),
+						)
+						ui.Text(timeoutLabel).Style(
+							s.FontSize(func() float32 { return theme.Current().Type.Caption }),
+							s.TextColor(func() s.Color { return theme.Current().TextPrimary }),
+						)
+					})
+					yui.StepSlider(a.timeoutSec, 3, 60, 1).Label("Request Timeout").FillWidth()
+				})
+				yui.Switch(a.followRedirects, "Follow HTTP Redirects").Size(yui.SizeSM)
+			}, ui.Placement{Side: ui.SideBottom, Align: s.End})
+		})
 }
 
-func (a *postmanApp) renderDialogs(c *ui.Context, tok theme.Tokens) {
+func (a *postmanApp) renderWorkbench() {
+	ui.Column().
+		Style(
+			s.Width(s.Fill),
+			s.Height(s.Fill),
+			s.Dynamic(func() s.Attr { return s.Background(theme.Current().BgCanvas) }),
+		).
+		Children(func() {
+			a.renderRequestBar()
+			yui.Divider()
+			yui.SplitVertical(a.reqPaneHeight, func() {
+				a.renderRequestPane()
+			}, func() {
+				a.renderResponsePane()
+			}).Limits(160, 560).Reset(280).Fill()
+		})
+}
+
+func (a *postmanApp) renderDialogs() {
 	// 1. Save Request Dialog
-	yui.Dialog(c, &a.saveDialogOpen, func(d *yui.DialogScope) {
+	yui.Dialog(a.saveDialogOpen, func(d *yui.DialogScope) {
 		d.Width(400)
 		d.Header("Save Request", "Store this request in the workspace collection.")
 		d.Body(func() {
-			yui.Field(c, "Request Name", "", false, func() {
-				in := yui.Input(c, &a.saveNameInput).
+			yui.Field("Request Name", "", false, func() {
+				yui.Input(a.saveNameInput).
 					Label("Request Name").
 					Placeholder("e.g. Get User Profile").
-					FillWidth()
-				if in.Submitted() {
-					a.saveActiveToCollections(c, a.saveNameInput)
-					d.Close()
-				}
+					FillWidth().
+					OnSubmit(func() {
+						a.saveActiveToCollections(a.saveNameInput.Peek())
+						d.Close()
+					})
 			})
 		})
 		d.Footer(func() {
-			if yui.Button(c, "Cancel").Clicked() {
+			yui.Button("Cancel").OnClick(d.Close)
+			yui.PrimaryButton("Save").OnClick(func() {
+				a.saveActiveToCollections(a.saveNameInput.Peek())
 				d.Close()
-			}
-			if yui.PrimaryButton(c, "Save").Clicked() {
-				a.saveActiveToCollections(c, a.saveNameInput)
-				d.Close()
-			}
+			})
 		})
 	})
 
 	// 2. Rename Request Dialog
-	yui.Dialog(c, &a.renameOpen, func(d *yui.DialogScope) {
+	yui.Dialog(a.renameOpen, func(d *yui.DialogScope) {
 		d.Width(380)
 		d.Header("Rename Request", "Update the display name in Collections.")
-		d.Body(func() {
-			yui.Field(c, "Name", "", false, func() {
-				in := yui.Input(c, &a.renameValue).Label("Name").FillWidth()
-				if in.Submitted() && a.renameTarget >= 0 && a.renameTarget < len(a.collections) {
-					if trimmed := strings.TrimSpace(a.renameValue); trimmed != "" {
-						a.collections[a.renameTarget].Name = trimmed
-						if a.collections[a.renameTarget].ID == a.activeColID {
-							a.activeReq.Name = trimmed
-						}
+		applyRename := func() {
+			cols := a.collections.Peek()
+			if a.renameTarget >= 0 && a.renameTarget < len(cols) {
+				if trimmed := strings.TrimSpace(a.renameValue.Peek()); trimmed != "" {
+					next := append([]RequestDoc(nil), cols...)
+					next[a.renameTarget].Name = trimmed
+					if next[a.renameTarget].ID == a.activeColID.Peek() {
+						a.activeReqName.Set(trimmed)
 					}
-					d.Close()
+					a.collections.Set(next)
 				}
+			}
+			d.Close()
+		}
+		d.Body(func() {
+			yui.Field("Name", "", false, func() {
+				yui.Input(a.renameValue).
+					Label("Name").
+					FillWidth().
+					OnSubmit(applyRename)
 			})
 		})
 		d.Footer(func() {
-			if yui.Button(c, "Cancel").Clicked() {
-				d.Close()
-			}
-			if yui.PrimaryButton(c, "Rename").Clicked() {
-				if a.renameTarget >= 0 && a.renameTarget < len(a.collections) {
-					if trimmed := strings.TrimSpace(a.renameValue); trimmed != "" {
-						a.collections[a.renameTarget].Name = trimmed
-						if a.collections[a.renameTarget].ID == a.activeColID {
-							a.activeReq.Name = trimmed
-						}
-					}
-				}
-				d.Close()
-			}
+			yui.Button("Cancel").OnClick(d.Close)
+			yui.PrimaryButton("Rename").OnClick(applyRename)
 		})
 	})
 
 	// 3. Environment Variables Dialog
-	yui.Dialog(c, &a.envDialogOpen, func(d *yui.DialogScope) {
+	yui.Dialog(a.envDialogOpen, func(d *yui.DialogScope) {
 		d.Width(540)
 		d.Header("Environment Variables", "Use {{variable}} syntax in URL, Params, Headers, Body, or Auth.")
 		d.Body(func() {
-			renderKeyValueEditor(c, &a.envVars, "Variable", "Value", "Add Variable", a.nextRowID)
+			renderKeyValueEditor(a.envVars, "Variable", "Value", "Add Variable", a.nextRowID, nil)
 		})
 		d.Footer(func() {
-			if yui.PrimaryButton(c, "Done").Clicked() {
-				d.Close()
-			}
+			yui.PrimaryButton("Done").OnClick(d.Close)
 		})
 	})
 
 	// 4. Export JSON Dialog
-	yui.Dialog(c, &a.exportOpen, func(d *yui.DialogScope) {
+	yui.Dialog(a.exportOpen, func(d *yui.DialogScope) {
 		d.Width(620)
 		d.Header("Export Workspace JSON", "Includes current draft, saved collections, and environment variables.")
 		d.Body(func() {
-			yui.CodeView(c, a.exportJSONText, yui.LangJSON).
+			yui.CodeView(a.exportJSONText, yui.LangJSON).
 				Title("postman-workspace.json").
 				Height(320).
 				FillWidth()
 		})
 		d.Footer(func() {
-			if yui.Button(c, "Copy JSON").Clicked() {
-				c.Services().WriteClipboard(a.exportJSONText)
-				yui.ShowToast(c, "Copied", "Workspace JSON copied to clipboard.", yui.ToneSuccess)
-			}
-			if yui.PrimaryButton(c, "Close").Clicked() {
-				d.Close()
-			}
+			yui.Button("Copy JSON").OnClick(func() {
+				if cur := ui.Current(); cur != nil {
+					cur.Clipboard().SetText(a.exportJSONText.Peek())
+				}
+				yui.ShowToast("Copied", "Workspace JSON copied to clipboard.", yui.ToneSuccess)
+			})
+			yui.PrimaryButton("Close").OnClick(d.Close)
 		})
 	})
 
 	// 5. Confirm Clear History Dialog
-	yui.Dialog(c, &a.clearHistOpen, func(d *yui.DialogScope) {
+	yui.Dialog(a.clearHistOpen, func(d *yui.DialogScope) {
 		d.Width(380)
 		d.Header("Clear Request History?", "All recorded request history entries in this session will be removed.")
 		d.Footer(func() {
-			if yui.Button(c, "Cancel").Clicked() {
+			yui.Button("Cancel").OnClick(d.Close)
+			yui.DangerButton("Clear History").OnClick(func() {
+				a.history.Set(nil)
 				d.Close()
-			}
-			if yui.DangerButton(c, "Clear History").Clicked() {
-				a.history = nil
-				d.Close()
-				yui.ShowToast(c, "History Cleared", "All history entries removed.", yui.ToneNeutral)
-			}
+				yui.ShowToast("History Cleared", "All history entries removed.", yui.ToneNeutral)
+			})
 		})
 	})
 }

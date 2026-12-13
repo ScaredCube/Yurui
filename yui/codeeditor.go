@@ -8,6 +8,7 @@ import (
 	"time"
 	"unicode"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/ScaredCube/Yurui/motion"
@@ -41,285 +42,362 @@ func (l CodeLang) label() string {
 	}
 }
 
-type codeKeyAction uint8
-
-const (
-	codeActionNone codeKeyAction = iota
-	codeActionEnter
-	codeActionTab
-	codeActionOutdent
-	codeActionDeletePair
-)
-
-type codeEditorStateKey struct{}
-
-type codeEditorState struct {
-	initialized   bool
-	readOnly      bool
-	disabled      bool
-	lastText      string
-	lastRunes     []rune
-	lastStart     int
-	lastEnd       int
-	pendingAction codeKeyAction
-	skipAutoOnce  bool
-	copiedUntil   time.Time
-
-	hlValid  bool
-	hlText   string
-	hlLang   CodeLang
-	hlDark   bool
-	hlAccent ui.Color
-	hlRanges []ui.TextRange
-}
-
 // CodeEditorEl is a themed monospace code editor / viewer with syntax
 // highlighting, smart bracket/quote completion, auto-indentation, JSON
 // validation/formatting, and one-click clipboard copy.
 type CodeEditorEl struct {
-	c          *ui.Context
 	root       ui.Element
-	headerRow  ui.Element
-	titleSlot  ui.Element
-	el         ui.Element
-	tok        theme.Tokens
+	scroll     ui.Element
+	ed         *ui.TextAreaElement
 	lang       CodeLang
-	value      *string
-	state      *codeEditorState
-	readOnly   bool
-	disabled   bool
-	invalid    bool
-	hideHeader bool
-	validJSON  bool
-	hasTitle   bool
-	formatBtn  ui.Element
+	value      *ui.Signal[string]
+	readOnlyFn *ui.Signal[func() bool]
+	disabledFn *ui.Signal[func() bool]
+	invalidFn  *ui.Signal[func() bool]
+	hideHeader *ui.Signal[bool]
+	titleFn    *ui.Signal[func() string]
+	placeFn    *ui.Signal[func() string]
+	readOnly   *ui.Memo[bool]
+	disabled   *ui.Memo[bool]
+	invalid    *ui.Memo[bool]
+	validJSON  *ui.Memo[bool]
 }
 
-// CodeEditor creates an editable code editor bound to *value for the given language.
-func CodeEditor(c *ui.Context, value *string, lang CodeLang) *CodeEditorEl {
-	return newCodeEditor(c, value, lang, false)
+// CodeEditor creates an editable code editor bound to value for the given language.
+func CodeEditor(value *ui.Signal[string], lang CodeLang) *CodeEditorEl {
+	if value == nil {
+		value = ui.NewSignal("")
+	}
+	return newCodeEditor(value, lang, false)
 }
 
 // CodeView creates a read-only syntax-highlighted code viewer with Copy support.
-func CodeView(c *ui.Context, code string, lang CodeLang) *CodeEditorEl {
-	val := code
-	return newCodeEditor(c, &val, lang, true)
+func CodeView[V ui.StringValue](code V, lang CodeLang) *CodeEditorEl {
+	getCode, reactive := stringGetterReactive(code)
+	val := ui.NewSignal(ui.Untrack(getCode)).OwnedWrite()
+	if reactive {
+		ui.Watch(getCode, func(v, _ string) {
+			val.Set(v)
+		})
+	}
+	return newCodeEditor(val, lang, true)
 }
 
-func newCodeEditor(c *ui.Context, value *string, lang CodeLang, readOnly bool) *CodeEditorEl {
-	if value == nil {
-		empty := ""
-		value = &empty
+func newCodeEditor(value *ui.Signal[string], lang CodeLang, defaultReadOnly bool) *CodeEditorEl {
+	ce := &CodeEditorEl{
+		lang:       lang,
+		value:      value,
+		readOnlyFn: ui.NewSignalFunc(func() bool { return defaultReadOnly }, nil).OwnedWrite(),
+		disabledFn: ui.NewSignalFunc(func() bool { return false }, nil).OwnedWrite(),
+		invalidFn:  ui.NewSignalFunc(func() bool { return false }, nil).OwnedWrite(),
+		hideHeader: ui.NewSignal(false).OwnedWrite(),
+		titleFn:    ui.NewSignalFunc(func() string { return "" }, nil).OwnedWrite(),
+		placeFn:    ui.NewSignalFunc(func() string { return "" }, nil).OwnedWrite(),
 	}
-	tok := theme.Current(c)
-
-	root := ui.Column(c).
-		FillWidth().
-		MinHeight(120).
-		Radius(tok.Radius.Container).
-		Clip().
-		Transition(motion.ColorTransition())
-
-	st := ui.Local(root, codeEditorStateKey{}, func() codeEditorState {
-		return codeEditorState{readOnly: readOnly}
+	tokSig := theme.Signal()
+	ce.readOnly = ui.NewMemo(func() bool { return defaultReadOnly || ce.readOnlyFn.Get()() })
+	ce.disabled = ui.NewMemo(func() bool { return ce.disabledFn.Get()() })
+	ce.invalid = ui.NewMemo(func() bool { return ce.invalidFn.Get()() })
+	ce.validJSON = ui.NewMemo(func() bool {
+		if lang != LangJSON {
+			return true
+		}
+		txt := value.Get()
+		if strings.TrimSpace(txt) == "" {
+			return true
+		}
+		return json.Valid([]byte(txt))
 	})
-	if st == nil {
-		st = &codeEditorState{readOnly: readOnly}
-	}
-	if readOnly {
-		st.readOnly = true
-	}
 
-	var headerRow, titleSlot, formatBtn, edEl ui.Element
+	copied := ui.NewSignal(false)
+	var copyCancel func()
+	ui.OnCleanup(func() {
+		if copyCancel != nil {
+			copyCancel()
+			copyCancel = nil
+		}
+	})
 
-	trimmed := strings.TrimSpace(*value)
-	isJSONValid := lang != LangJSON || trimmed == "" || json.Valid([]byte(*value))
-	lineCount := 1 + strings.Count(*value, "\n")
+	formatDisabled := ui.NewMemo(func() bool {
+		return ce.readOnly.Get() || ce.disabled.Get()
+	})
 
-	root.Children(func() {
-		headerBg := cachedMixOklab(tok.BgMuted, tok.BgSurface, 0.45)
-		headerRow = ui.Row(c).
-			FillWidth().
-			Height(32).
-			PaddingX(10).
-			Shrink(0).
-			Background(headerBg).
-			BorderWidth(0, 0, 1, 0).
-			BorderColor(tok.BorderSubtle).
-			Justify(ui.SpaceBetween).
-			AlignItems(ui.Center).
-			Gap(8)
+	var selfEditing bool
+	var skipAutoOnce bool
+	var handlingUserChange bool
+	prevRunes := []rune(value.Peek())
 
-		headerRow.Children(func() {
-			ui.Row(c).AlignItems(ui.Center).Gap(8).Shrink(0).Children(func() {
-				Badge(c, lang.label()).Tone(ToneAccent).Size(SizeSM).Mono()
-				titleSlot = ui.Row(c).AlignItems(ui.Center).Shrink(0)
-				if lang == LangJSON && trimmed != "" {
-					if isJSONValid {
-						Badge(c, "Valid").Tone(ToneSuccess).Size(SizeSM)
-					} else {
-						Badge(c, "Invalid JSON").Tone(ToneDanger).Size(SizeSM)
+	ce.root = ui.Column()
+	ce.root.
+		Style(
+			s.Width(s.Fill),
+			s.MinHeight(120),
+			s.BorderWidth(1),
+			s.Overflow(s.Clip),
+			motion.ColorTransition(),
+			s.Dynamic(func() s.Attr {
+				tok := tokSig.Get()
+				dis := ce.disabled.Get()
+				inv := ce.invalid.Get()
+				ro := ce.readOnly.Get()
+				foc := ce.root.FocusWithin()
+
+				bg := tok.BgSurface
+				border := tok.BorderSubtle
+				if dis {
+					bg = tok.BgMuted
+				} else if inv {
+					border = tok.Danger
+				} else if foc {
+					border = tok.Accent
+				}
+				if ro && !dis {
+					bg = cachedMixOklab(tok.BgMuted, tok.BgSurface, 0.35)
+				}
+				attrs := s.Of(
+					s.Radius(tok.Radius.Container),
+					s.Background(bg),
+					s.BorderColor(border),
+				)
+				if dis || inv || foc {
+					return attrs
+				}
+				return s.Of(
+					attrs,
+					s.Hover(s.BorderColor(tok.BorderStrong)),
+				)
+			}),
+		).
+		Children(func() {
+			ui.Show(func() bool { return !ce.hideHeader.Get() }, func() {
+				ui.Row().
+					Style(
+						s.Width(s.Fill),
+						s.Height(32),
+						s.PaddingX(10),
+						s.NoShrink(true),
+						s.BorderWidth(0, 0, 1, 0),
+						s.Justify(s.SpaceBetween),
+						s.Align(s.Center),
+						s.Gap(8),
+						s.Dynamic(func() s.Attr {
+							tok := tokSig.Get()
+							return s.Of(
+								s.Background(cachedMixOklab(tok.BgMuted, tok.BgSurface, 0.45)),
+								s.BorderColor(tok.BorderSubtle),
+							)
+						}),
+					).
+					Children(func() {
+						ui.Row().Style(s.Align(s.Center), s.Gap(8), s.NoShrink(true)).Children(func() {
+							Badge(lang.label()).Tone(ToneAccent).Size(SizeSM).Mono()
+
+							ui.Show(func() bool { return ce.titleFn.Get()() != "" }, func() {
+								ui.Text(func() string { return ce.titleFn.Get()() }).Style(
+									s.SingleLine(true),
+									s.Font("monospace"),
+									s.FontSize(11.5),
+									s.FontWeight(s.Medium),
+									s.Dynamic(func() s.Attr { return s.TextColor(tokSig.Get().TextSecondary) }),
+								)
+							})
+
+							if lang == LangJSON {
+								hasJSONContent := ui.NewMemo(func() bool { return strings.TrimSpace(value.Get()) != "" })
+								ui.Show(hasJSONContent, func() {
+									ui.Show(ce.validJSON, func() {
+										Badge("Valid").Tone(ToneSuccess).Size(SizeSM)
+									}, func() {
+										Badge("Invalid JSON").Tone(ToneDanger).Size(SizeSM)
+									})
+								})
+							}
+						})
+
+						ui.Row().Style(s.Align(s.Center), s.Gap(4), s.NoShrink(true)).Children(func() {
+							ui.Text(func() string {
+								return fmt.Sprintf("%d lines", 1+strings.Count(value.Get(), "\n"))
+							}).Style(
+								s.SingleLine(true),
+								s.MarginRight(4),
+								s.Font("monospace"),
+								s.FontSize(11),
+								s.Dynamic(func() s.Attr { return s.TextColor(tokSig.Get().TextSecondary) }),
+							)
+
+							if lang == LangJSON && !defaultReadOnly {
+								codeHeaderBtn("Format", 52, formatDisabled, func() {
+									if ce.readOnly.Peek() || ce.disabled.Peek() || ce.ed == nil {
+										return
+									}
+									raw := value.Peek()
+									var buf bytes.Buffer
+									if err := json.Indent(&buf, []byte(raw), "", "  "); err == nil {
+										formatted := buf.String()
+										totalRunes := len([]rune(raw))
+										selfEditing = true
+										ce.ed.ReplaceText(0, totalRunes, formatted)
+										ce.ed.SetTextSelection(0, 0)
+										prevRunes = []rune(value.Peek())
+										selfEditing = false
+									}
+								})
+							}
+
+							copyLabel := ui.NewMemo(func() string {
+								if copied.Get() {
+									return "Copied"
+								}
+								return "Copy"
+							})
+							codeHeaderBtn(copyLabel, 54, false, func() {
+								if c := ui.Current(); c != nil {
+									c.Clipboard().SetText(value.Peek())
+									copied.Set(true)
+									if copyCancel != nil {
+										copyCancel()
+									}
+									copyCancel = c.After(1200*time.Millisecond, func() {
+										copied.Set(false)
+									})
+								}
+							})
+						})
+					})
+			})
+
+			var ed *ui.TextAreaElement
+			ce.scroll, ce.ed = newScrollableTextArea(
+				value,
+				ce.disabled,
+				func(scroll ui.Element) {
+					scroll.Style(
+						s.Width(s.Fill),
+						s.Grow(1),
+						s.MinHeight(88),
+						s.Dynamic(func() s.Attr {
+							if ce.disabled.Get() {
+								return s.Cursor(s.CursorDefault)
+							}
+							return s.Cursor(s.CursorText)
+						}),
+					)
+				},
+				func(taEd *ui.TextAreaElement) {
+					ed = taEd
+					ed.Placeholder(func() string { return ce.placeFn.Get()() }).
+						ReadOnly(ce.readOnly).
+						TextRanges(func() []ui.TextRange {
+							return highlightCode(value.Get(), lang, tokSig.Get())
+						}).
+						FocusRing(false).
+						Disabled(ce.disabled).
+						Style(
+							s.Padding(10, 12),
+							s.Font("monospace"),
+							s.FontSize(12.5),
+							s.LineHeight(1.55),
+							s.TabSize(2),
+							s.Dynamic(func() s.Attr {
+								tok := tokSig.Get()
+								fg := tok.TextPrimary
+								if ce.disabled.Get() {
+									fg = tok.TextDisabled
+								}
+								return s.Of(
+									s.TextColor(fg),
+									s.PlaceholderColor(tok.TextDisabled),
+									s.CaretColor(tok.Accent),
+									s.SelectionColor(tok.Accent.Alpha(0.24)),
+								)
+							}),
+						)
+
+					if !defaultReadOnly {
+						ed.OnTextKey(func(k ui.TextKey) bool {
+							if ce.readOnly.Peek() || ce.disabled.Peek() {
+								return false
+							}
+							if k.Mods&(ui.Ctrl|ui.Cmd) != 0 {
+								skipAutoOnce = true
+								return false
+							}
+							curRunes := []rune(k.Text())
+							selS, selE := ed.TextSelection()
+							if selS > len(curRunes) {
+								selS = len(curRunes)
+							}
+							if selE > len(curRunes) {
+								selE = len(curRunes)
+							}
+
+							switch {
+							case k.Key == ui.KeyEnter && k.Mods == 0:
+								selfEditing = true
+								ce.applySmartEnter(curRunes, selS, selE)
+								prevRunes = []rune(value.Peek())
+								selfEditing = false
+								return true
+							case k.Key == ui.KeyTab && k.Mods == 0:
+								selfEditing = true
+								ce.applyTabIndent(curRunes, selS, selE)
+								prevRunes = []rune(value.Peek())
+								selfEditing = false
+								return true
+							case k.Key == ui.KeyTab && k.Mods == ui.Shift:
+								selfEditing = true
+								ce.applyTabOutdent(curRunes, selS, selE)
+								prevRunes = []rune(value.Peek())
+								selfEditing = false
+								return true
+							case k.Key == ui.KeyBackspace && k.Mods == 0:
+								if selS == selE && selS > 0 && selS < len(curRunes) && isMatchedPair(curRunes[selS-1], curRunes[selS]) {
+									selfEditing = true
+									ed.ReplaceText(selS-1, selS+1, "")
+									ed.SetTextSelection(selS-1, selS-1)
+									prevRunes = []rune(value.Peek())
+									selfEditing = false
+									return true
+								}
+							}
+							return false
+						})
+
+						ed.OnChange(func() {
+							curRunes := []rune(value.Peek())
+							defer func() {
+								prevRunes = []rune(value.Peek())
+								handlingUserChange = false
+							}()
+							handlingUserChange = true
+							skip := skipAutoOnce
+							skipAutoOnce = false
+							if selfEditing || skip || ce.readOnly.Peek() || ce.disabled.Peek() || ed.Composing() {
+								return
+							}
+							selS, selE := ed.TextSelection()
+							if selS > len(curRunes) {
+								selS = len(curRunes)
+							}
+							if selE > len(curRunes) {
+								selE = len(curRunes)
+							}
+							selfEditing = true
+							ce.applyAutoPairOrSkip(prevRunes, curRunes, selS, selE)
+							selfEditing = false
+						})
+
+						ui.Watch(value.Get, func(next, _ string) {
+							if !selfEditing && !handlingUserChange {
+								prevRunes = []rune(next)
+							}
+						})
 					}
-				}
-			})
-
-			ui.Row(c).AlignItems(ui.Center).Gap(4).Shrink(0).Children(func() {
-				meta := fmt.Sprintf("%d lines", lineCount)
-				ui.Text(c, meta).
-					SingleLine().
-					MarginRight(4).
-					Font("monospace").
-					FontSize(11).
-					TextColor(tok.TextSecondary)
-
-				if lang == LangJSON && !readOnly {
-					formatBtn = codeHeaderBtn(c, tok, "Format", 52, st.readOnly || st.disabled)
-				}
-
-				copyLabel := "Copy"
-				if time.Now().Before(st.copiedUntil) {
-					copyLabel = "Copied"
-				}
-				copyBtn := codeHeaderBtn(c, tok, copyLabel, 54, false)
-				if time.Now().Before(st.copiedUntil) {
-					copyBtn.Animate("copiedTimer", 1, 1200*time.Millisecond)
-				}
-				if copyBtn.Clicked() {
-					c.WriteClipboard(*value)
-					st.copiedUntil = time.Now().Add(1200 * time.Millisecond)
-				}
-			})
+				},
+			)
 		})
 
-		edEl = ContainScroll(ui.TextAreaBase(c, value).
-			FillWidth().
-			Grow(1).
-			MinHeight(88).
-			Padding(10, 12).
-			Font("monospace").
-			FontSize(12.5).
-			LineHeight(1.55).
-			TabSize(2).
-			CaretColor(tok.Accent).
-			SelectionColor(tok.Accent.Alpha(0.24)).
-			FocusRing(false))
-	})
-
-	ce := &CodeEditorEl{
-		c:         c,
-		root:      root,
-		headerRow: headerRow,
-		titleSlot: titleSlot,
-		el:        edEl,
-		tok:       tok,
-		lang:      lang,
-		value:     value,
-		state:     st,
-		readOnly:  readOnly,
-		validJSON: isJSONValid,
-		formatBtn: formatBtn,
-	}
-
-	if ce.formatBtn != (ui.Element{}) && ce.formatBtn.Clicked() && !st.readOnly && !st.disabled {
-		var buf bytes.Buffer
-		if err := json.Indent(&buf, []byte(*value), "", "  "); err == nil {
-			formatted := buf.String()
-			totalRunes := len([]rune(*value))
-			edEl.ReplaceText(0, totalRunes, formatted)
-			edEl.SetTextSelection(0, 0)
-		}
-	}
-
-	if !st.readOnly && !st.disabled {
-		ce.handleSmartEditing()
-	}
-
-	ce.applyHighlights()
-	ce.sync()
 	return ce
-}
-
-func (ce *CodeEditorEl) handleSmartEditing() {
-	el := ce.el
-	st := ce.state
-	if el == (ui.Element{}) || st == nil {
-		return
-	}
-
-	el.OnTextKey(func(k ui.TextKey) bool {
-		if k.Mods&(ui.Ctrl|ui.Cmd) != 0 {
-			st.skipAutoOnce = true
-			return false
-		}
-		switch {
-		case k.Key == ui.KeyEnter && k.Mods == 0:
-			st.pendingAction = codeActionEnter
-			return true
-		case k.Key == ui.KeyTab && k.Mods == 0:
-			st.pendingAction = codeActionTab
-			return true
-		case k.Key == ui.KeyTab && k.Mods == ui.Shift:
-			st.pendingAction = codeActionOutdent
-			return true
-		case k.Key == ui.KeyBackspace && k.Mods == 0:
-			if st.lastStart == st.lastEnd && st.lastStart > 0 && st.lastStart < len(st.lastRunes) && k.Text() == st.lastText {
-				if isMatchedPair(st.lastRunes[st.lastStart-1], st.lastRunes[st.lastStart]) {
-					st.pendingAction = codeActionDeletePair
-					return true
-				}
-			}
-			return false
-		default:
-			return false
-		}
-	})
-
-	curText := *ce.value
-	curRunes := []rune(curText)
-	selS, selE := el.TextSelection()
-	if selS > len(curRunes) {
-		selS = len(curRunes)
-	}
-	if selE > len(curRunes) {
-		selE = len(curRunes)
-	}
-
-	action := st.pendingAction
-	st.pendingAction = codeActionNone
-	skipAuto := st.skipAutoOnce
-	st.skipAutoOnce = false
-
-	if !st.initialized {
-		st.initialized = true
-		st.lastText = curText
-		st.lastRunes = curRunes
-		st.lastStart, st.lastEnd = selS, selE
-		return
-	}
-
-	switch action {
-	case codeActionEnter:
-		ce.applySmartEnter(curRunes, selS, selE)
-	case codeActionTab:
-		ce.applyTabIndent(curRunes, selS, selE)
-	case codeActionOutdent:
-		ce.applyTabOutdent(curRunes, selS, selE)
-	case codeActionDeletePair:
-		if selS == selE && selS > 0 && selS < len(curRunes) && isMatchedPair(curRunes[selS-1], curRunes[selS]) {
-			el.ReplaceText(selS-1, selS+1, "")
-			el.SetTextSelection(selS-1, selS-1)
-		}
-	default:
-		if el.Changed() && !skipAuto && !el.Composing() {
-			ce.applyAutoPairOrSkip(curRunes, selS, selE)
-		}
-	}
-
-	// Refresh snapshot after any programmatic replacement.
-	curText = *ce.value
-	st.lastText = curText
-	st.lastRunes = []rune(curText)
-	st.lastStart, st.lastEnd = el.TextSelection()
 }
 
 func (ce *CodeEditorEl) applySmartEnter(curRunes []rune, selS, selE int) {
@@ -334,9 +412,9 @@ func (ce *CodeEditorEl) applySmartEnter(curRunes []rune, selS, selE int) {
 
 	if isOpenBracket(prevR) && isMatchingBracket(prevR, nextR) {
 		insert := "\n" + indent + "  \n" + indent
-		ce.el.ReplaceText(selS, selE, insert)
+		ce.ed.ReplaceText(selS, selE, insert)
 		caret := selS + 1 + len([]rune(indent)) + 2
-		ce.el.SetTextSelection(caret, caret)
+		ce.ed.SetTextSelection(caret, caret)
 		return
 	}
 
@@ -345,16 +423,16 @@ func (ce *CodeEditorEl) applySmartEnter(curRunes []rune, selS, selE int) {
 		extra = "  "
 	}
 	insert := "\n" + indent + extra
-	ce.el.ReplaceText(selS, selE, insert)
+	ce.ed.ReplaceText(selS, selE, insert)
 	caret := selS + len([]rune(insert))
-	ce.el.SetTextSelection(caret, caret)
+	ce.ed.SetTextSelection(caret, caret)
 }
 
 func (ce *CodeEditorEl) applyTabIndent(curRunes []rune, selS, selE int) {
 	if selS == selE || !hasNewlineBetween(curRunes, selS, selE) {
-		ce.el.ReplaceText(selS, selE, "  ")
+		ce.ed.ReplaceText(selS, selE, "  ")
 		caret := selS + 2
-		ce.el.SetTextSelection(caret, caret)
+		ce.ed.SetTextSelection(caret, caret)
 		return
 	}
 
@@ -369,9 +447,9 @@ func (ce *CodeEditorEl) applyTabIndent(curRunes []rune, selS, selE int) {
 		lines[i] = "  " + lines[i]
 	}
 	replaced := strings.Join(lines, "\n")
-	ce.el.ReplaceText(blockStart, blockEnd, replaced)
+	ce.ed.ReplaceText(blockStart, blockEnd, replaced)
 	newEnd := blockStart + len([]rune(replaced))
-	ce.el.SetTextSelection(selS+2, newEnd)
+	ce.ed.SetTextSelection(selS+2, newEnd)
 }
 
 func (ce *CodeEditorEl) applyTabOutdent(curRunes []rune, selS, selE int) {
@@ -403,7 +481,7 @@ func (ce *CodeEditorEl) applyTabOutdent(curRunes []rune, selS, selE int) {
 		return
 	}
 	replaced := strings.Join(lines, "\n")
-	ce.el.ReplaceText(blockStart, lineEnd, replaced)
+	ce.ed.ReplaceText(blockStart, lineEnd, replaced)
 	newS := selS - removedFirst
 	if newS < blockStart {
 		newS = blockStart
@@ -412,24 +490,22 @@ func (ce *CodeEditorEl) applyTabOutdent(curRunes []rune, selS, selE int) {
 	if newE < newS {
 		newE = newS
 	}
-	ce.el.SetTextSelection(newS, newE)
+	ce.ed.SetTextSelection(newS, newE)
 }
 
-func (ce *CodeEditorEl) applyAutoPairOrSkip(curRunes []rune, selS, selE int) {
-	st := ce.state
-	s0, e0 := st.lastStart, st.lastEnd
-	if s0 < 0 || e0 < s0 || e0 > len(st.lastRunes) {
+func (ce *CodeEditorEl) applyAutoPairOrSkip(prevRunes, curRunes []rune, selS, selE int) {
+	if selS != selE || selS <= 0 || selS > len(curRunes) {
 		return
 	}
-	expectedLen := len(st.lastRunes) - (e0 - s0) + 1
-	if len(curRunes) != expectedLen || selS != selE || selS != s0+1 {
+	insPos := selS - 1
+	if insPos > len(prevRunes) || string(curRunes[:insPos]) != string(prevRunes[:insPos]) {
 		return
 	}
-	if string(curRunes[:s0]) != string(st.lastRunes[:s0]) || string(curRunes[selS:]) != string(st.lastRunes[e0:]) {
+	suffixLen := len(curRunes) - selS
+	if suffixLen > len(prevRunes) || string(curRunes[selS:]) != string(prevRunes[len(prevRunes)-suffixLen:]) {
 		return
 	}
 
-	insPos := s0
 	typed := curRunes[insPos]
 	var nextR rune
 	if selS < len(curRunes) {
@@ -441,8 +517,8 @@ func (ce *CodeEditorEl) applyAutoPairOrSkip(curRunes []rune, selS, selE int) {
 		if (typed == '"' || typed == '\'') && isEscapedRune(curRunes, insPos) {
 			return
 		}
-		ce.el.ReplaceText(insPos, selS, "")
-		ce.el.SetTextSelection(insPos+1, insPos+1)
+		ce.ed.ReplaceText(insPos, selS, "")
+		ce.ed.SetTextSelection(insPos+1, insPos+1)
 		return
 	}
 
@@ -476,206 +552,154 @@ func (ce *CodeEditorEl) applyAutoPairOrSkip(curRunes []rune, selS, selE int) {
 		return
 	}
 
-	ce.el.ReplaceText(selS, selS, string(closer))
-	ce.el.SetTextSelection(selS, selS)
+	ce.ed.ReplaceText(selS, selS, string(closer))
+	ce.ed.SetTextSelection(selS, selS)
 }
 
-func (ce *CodeEditorEl) applyHighlights() {
-	if ce.el == (ui.Element{}) || ce.state == nil {
-		return
-	}
-	st := ce.state
-	tok := ce.tok
-	text := *ce.value
-	if !st.hlValid || st.hlText != text || st.hlLang != ce.lang || st.hlDark != tok.IsDark || st.hlAccent != tok.Accent {
-		st.hlRanges = highlightCode(text, ce.lang, tok)
-		st.hlText = text
-		st.hlLang = ce.lang
-		st.hlDark = tok.IsDark
-		st.hlAccent = tok.Accent
-		st.hlValid = true
-	}
-	if len(st.hlRanges) > 0 {
-		ce.el.TextRanges(st.hlRanges...)
-	}
-}
-
-func (ce *CodeEditorEl) sync() {
-	tok := ce.tok
-	if ce.state != nil {
-		ce.state.readOnly = ce.readOnly
-		ce.state.disabled = ce.disabled
-	}
-
-	bg := tok.BgSurface
-	fg := tok.TextPrimary
-	border := tok.BorderSubtle
-
-	if ce.disabled {
-		bg = tok.BgMuted
-		fg = tok.TextDisabled
-	} else if ce.invalid {
-		border = tok.Danger
-	} else if ce.el != (ui.Element{}) && ce.el.Focused() {
-		border = tok.Accent
-	} else if ce.el != (ui.Element{}) && ce.el.Hovered() {
-		border = tok.BorderStrong
-	}
-
-	if ce.readOnly && !ce.disabled {
-		bg = cachedMixOklab(tok.BgMuted, tok.BgSurface, 0.35)
-	}
-
-	ce.root.Background(bg).Border(1, border)
-	if ce.el != (ui.Element{}) {
-		ce.el.TextColor(fg).PlaceholderColor(tok.TextDisabled)
-		ce.el.ReadOnly(ce.readOnly)
-		ce.el.Disabled(ce.disabled)
-	}
-	if ce.formatBtn != (ui.Element{}) {
-		ce.formatBtn.Disabled(ce.readOnly || ce.disabled)
-	}
-	if ce.headerRow != (ui.Element{}) && ce.hideHeader {
-		ce.headerRow.Height(0).PaddingX(0).BorderWidth(0, 0, 0, 0).Clip()
-	}
-	if ce.titleSlot != (ui.Element{}) {
-		if ce.hasTitle {
-			ce.titleSlot.MarginRight(4)
-		} else {
-			ce.titleSlot.MarginRight(0)
-		}
-	}
-}
-
-func codeHeaderBtn(c *ui.Context, tok theme.Tokens, label string, width float32, disabled bool) ui.Element {
-	btn := ui.ButtonBase(c).
-		Width(width).
-		Height(22).
-		Shrink(0).
-		Center().
-		Radius(4).
+func codeHeaderBtn[V ui.StringValue, D ui.BoolValue](label V, width float32, disabled D, onClick func()) ui.Element {
+	disFn := boolGetter(disabled)
+	tokSig := theme.Signal()
+	btn := ui.ButtonBase().
+		Group().
+		Label(label).
 		Disabled(disabled).
 		FocusRing(true).
-		FocusRingColor(tok.FocusRing).
 		FocusRingOffset(1).
-		Transition(motion.ColorTransition())
-
-	bg := ui.Transparent
-	fg := tok.TextSecondary
-	if disabled {
-		fg = tok.TextDisabled
-		btn.Cursor(ui.CursorDefault)
-	} else {
-		btn.Cursor(ui.CursorPointer)
-		if btn.Pressed() {
-			bg = tok.BgPressed
-			fg = tok.TextPrimary
-		} else if btn.Hovered() {
-			bg = tok.BgHover
-			fg = tok.TextPrimary
-		}
+		Style(
+			s.Width(width),
+			s.Height(22),
+			s.NoShrink(true),
+			s.Align(s.Center),
+			s.Justify(s.Center),
+			s.Radius(4),
+			motion.ColorTransition(),
+			s.Dynamic(func() s.Attr {
+				tok := tokSig.Get()
+				if disFn() {
+					return s.Of(s.Background(s.Transparent), s.Cursor(s.CursorDefault))
+				}
+				return s.Of(
+					s.Background(s.Transparent),
+					s.Cursor(s.CursorPointer),
+					s.Hover(s.Background(tok.BgHover)),
+					s.Pressed(s.Background(tok.BgPressed)),
+				)
+			}),
+		)
+	if onClick != nil {
+		btn.OnClick(onClick)
 	}
-
-	btn.Background(bg).Children(func() {
-		ui.Text(c, label).
-			SingleLine().
-			FontSize(11.5).
-			FontWeight(500).
-			TextColor(fg)
+	btn.Children(func() {
+		ui.Text(label).Style(
+			s.SingleLine(true),
+			s.FontSize(11.5),
+			s.FontWeight(s.Medium),
+			s.Dynamic(func() s.Attr {
+				tok := tokSig.Get()
+				if disFn() {
+					return s.TextColor(tok.TextDisabled)
+				}
+				return s.Of(
+					s.TextColor(tok.TextSecondary),
+					s.GroupHover(s.TextColor(tok.TextPrimary)),
+					s.GroupPressed(s.TextColor(tok.TextPrimary)),
+				)
+			}),
+		)
 	})
 	return btn
 }
 
 // Title mounts an optional filename or subtitle label inside the editor header.
-func (ce *CodeEditorEl) Title(s string) *CodeEditorEl {
-	if s == "" || ce.titleSlot == (ui.Element{}) {
-		return ce
-	}
-	ce.hasTitle = true
-	ce.titleSlot.Children(func() {
-		ui.Text(ce.c, s).
-			SingleLine().
-			Font("monospace").
-			FontSize(11.5).
-			FontWeight(500).
-			TextColor(ce.tok.TextSecondary)
-	})
-	ce.sync()
+// Accepts string, func() string, or ui.Reader[string].
+func (ce *CodeEditorEl) Title(t any) *CodeEditorEl {
+	ce.titleFn.Set(anyStringGetter(t))
 	return ce
 }
 
 // Placeholder sets placeholder text displayed when the editor is empty.
-func (ce *CodeEditorEl) Placeholder(s string) *CodeEditorEl {
-	ce.el.Placeholder(s)
+// Accepts string, func() string, or ui.Reader[string].
+func (ce *CodeEditorEl) Placeholder(p any) *CodeEditorEl {
+	ce.placeFn.Set(anyStringGetter(p))
 	return ce
 }
 
 // ReadOnly sets whether the editor can be modified while preserving syntax colors and copy.
-func (ce *CodeEditorEl) ReadOnly(ro bool) *CodeEditorEl {
-	ce.readOnly = ro
-	ce.sync()
+// Accepts bool, func() bool, or ui.Reader[bool].
+func (ce *CodeEditorEl) ReadOnly(ro any) *CodeEditorEl {
+	ce.readOnlyFn.Set(anyBoolGetter(ro))
 	return ce
 }
 
 // Disabled disables focus and editing.
-func (ce *CodeEditorEl) Disabled(d bool) *CodeEditorEl {
-	ce.disabled = d
-	ce.sync()
+// Accepts bool, func() bool, or ui.Reader[bool].
+func (ce *CodeEditorEl) Disabled(d any) *CodeEditorEl {
+	ce.disabledFn.Set(anyBoolGetter(d))
 	return ce
 }
 
 // Invalid marks the editor border with the semantic danger color.
-func (ce *CodeEditorEl) Invalid(bad bool) *CodeEditorEl {
-	ce.invalid = bad
-	ce.sync()
+// Accepts bool, func() bool, or ui.Reader[bool].
+func (ce *CodeEditorEl) Invalid(bad any) *CodeEditorEl {
+	ce.invalidFn.Set(anyBoolGetter(bad))
 	return ce
 }
 
 // HideHeader collapses the top language/toolbar header bar.
 func (ce *CodeEditorEl) HideHeader() *CodeEditorEl {
-	ce.hideHeader = true
-	ce.sync()
+	ce.hideHeader.Set(true)
 	return ce
 }
 
 // Height fixes the overall editor container height in DIPs.
 func (ce *CodeEditorEl) Height(h float32) *CodeEditorEl {
-	ce.root.Height(h)
+	ce.root.Style(s.Height(h))
 	return ce
 }
 
 // MinHeight sets the minimum container height in DIPs.
 func (ce *CodeEditorEl) MinHeight(h float32) *CodeEditorEl {
-	ce.root.MinHeight(h)
+	ce.root.Style(s.MinHeight(h))
 	return ce
 }
 
 // Fill stretches the editor to fill both width and height of its parent.
 func (ce *CodeEditorEl) Fill() *CodeEditorEl {
-	ce.root.Fill()
+	ce.root.Style(s.Width(s.Fill), s.Height(s.Fill))
 	return ce
 }
 
 // FillWidth stretches the editor horizontally.
 func (ce *CodeEditorEl) FillWidth() *CodeEditorEl {
-	ce.root.FillWidth()
+	ce.root.Style(s.Width(s.Fill))
 	return ce
 }
 
 // Grow sets the flex grow factor of the editor container.
 func (ce *CodeEditorEl) Grow(f float32) *CodeEditorEl {
-	ce.root.Grow(f)
+	ce.root.Style(s.Grow(f))
 	return ce
 }
 
-// Changed reports whether the text changed on the current frame.
-func (ce *CodeEditorEl) Changed() bool {
-	return ce.el.Changed()
+// TrackScroll binds a ScrollState to the editor's scrollable body.
+func (ce *CodeEditorEl) TrackScroll(sc *ui.ScrollState) *CodeEditorEl {
+	if sc != nil && ce.scroll.Valid() {
+		ce.scroll.TrackScroll(sc)
+	}
+	return ce
+}
+
+// OnChange registers a callback invoked when the user edits the text.
+func (ce *CodeEditorEl) OnChange(fn func()) *CodeEditorEl {
+	if ce.ed != nil {
+		ce.ed.OnChange(fn)
+	}
+	return ce
 }
 
 // ValidJSON reports whether the current text is empty or valid JSON.
 func (ce *CodeEditorEl) ValidJSON() bool {
-	return ce.validJSON
+	return ce.validJSON.Get()
 }
 
 // Element returns the root container ui.Element.
@@ -774,24 +798,24 @@ func hasNewlineBetween(runes []rune, start, end int) bool {
 // --- rune-indexed syntax highlighters ---
 
 type syntaxPalette struct {
-	key     ui.Color
-	str     ui.Color
-	num     ui.Color
-	boolNil ui.Color
-	comment ui.Color
-	punct   ui.Color
-	okCode  ui.Color
-	warn    ui.Color
-	errCode ui.Color
+	key     s.Color
+	str     s.Color
+	num     s.Color
+	boolNil s.Color
+	comment s.Color
+	punct   s.Color
+	okCode  s.Color
+	warn    s.Color
+	errCode s.Color
 }
 
 func makeSyntaxPalette(tok theme.Tokens) syntaxPalette {
 	if tok.IsDark {
 		return syntaxPalette{
 			key:     tok.Accent,
-			str:     ui.Hex("#86D696"),
-			num:     ui.Hex("#F0B266"),
-			boolNil: ui.Hex("#F28B82"),
+			str:     s.Hex("#86D696"),
+			num:     s.Hex("#F0B266"),
+			boolNil: s.Hex("#F28B82"),
 			comment: tok.TextDisabled,
 			punct:   tok.TextSecondary,
 			okCode:  tok.Success,
@@ -801,9 +825,9 @@ func makeSyntaxPalette(tok theme.Tokens) syntaxPalette {
 	}
 	return syntaxPalette{
 		key:     tok.Accent,
-		str:     ui.Hex("#1B7A43"),
-		num:     ui.Hex("#B45309"),
-		boolNil: ui.Hex("#C43E3E"),
+		str:     s.Hex("#1B7A43"),
+		num:     s.Hex("#B45309"),
+		boolNil: s.Hex("#C43E3E"),
 		comment: tok.TextDisabled,
 		punct:   tok.TextSecondary,
 		okCode:  tok.Success,

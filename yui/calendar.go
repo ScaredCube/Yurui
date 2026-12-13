@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/ScaredCube/Yurui/motion"
@@ -16,453 +17,512 @@ type CalendarMarker struct {
 	Tone Tone
 }
 
-type calendarStateKey struct{}
-
-type calendarState struct {
-	initialized bool
-	viewYear    int
-	viewMonth   time.Month
-	lastSel     time.Time
-	navDir      float32
-	jumpSeq     int
-
-	firstDay time.Weekday
-	hasMin   bool
-	minDate  time.Time
-	hasMax   bool
-	maxDate  time.Time
-	markers  []CalendarMarker
-	cfgPulse float32
-}
-
 // CalendarEl is a Warm & Quiet month-grid date picker with customizable week
 // start day, today shortcut, min/max bounds, and event dot markers.
 type CalendarEl struct {
-	root     ui.Element
-	state    *calendarState
-	tok      theme.Tokens
-	width    float32
-	bordered bool
-	changed  bool
+	root      ui.Element
+	firstDay  *ui.Signal[time.Weekday]
+	minDate   *ui.Signal[time.Time]
+	maxDate   *ui.Signal[time.Time]
+	markersFn *ui.Signal[func() []CalendarMarker]
+	width     *ui.Signal[float32]
+	bordered  *ui.Signal[bool]
+	viewYM    *ui.Signal[int]
+	navDir    *ui.Signal[float32]
+	date      *ui.Signal[time.Time]
+	onChange  func()
 }
 
-// Calendar creates a month calendar bound to *date (defaults to Sunday start).
-func Calendar(c *ui.Context, date *time.Time) *CalendarEl {
-	return buildCalendar(c, date, time.Sunday, false, time.Time{}, false, time.Time{}, nil, true)
+func anyMarkersGetter(v any) func() []CalendarMarker {
+	switch x := v.(type) {
+	case []CalendarMarker:
+		cp := make([]CalendarMarker, len(x))
+		copy(cp, x)
+		return func() []CalendarMarker { return cp }
+	case func() []CalendarMarker:
+		if x == nil {
+			return func() []CalendarMarker { return nil }
+		}
+		return x
+	case interface{ Get() []CalendarMarker }:
+		if x == nil {
+			return func() []CalendarMarker { return nil }
+		}
+		return x.Get
+	default:
+		return func() []CalendarMarker { return nil }
+	}
+}
+
+// Calendar creates a month calendar bound to date (defaults to Sunday start).
+func Calendar(date *ui.Signal[time.Time]) *CalendarEl {
+	return buildCalendar(date, time.Sunday, time.Time{}, time.Time{}, nil, true)
 }
 
 func buildCalendar(
-	c *ui.Context,
-	date *time.Time,
+	date *ui.Signal[time.Time],
 	defaultFirstDay time.Weekday,
-	defaultHasMin bool,
 	defaultMinDate time.Time,
-	defaultHasMax bool,
 	defaultMaxDate time.Time,
-	defaultMarkers []CalendarMarker,
+	defaultMarkers any,
 	bordered bool,
 ) *CalendarEl {
-	tok := theme.Current(c)
-	root := ui.Column(c).
-		Width(280).
-		Padding(12).
-		Gap(8).
-		Shrink(0).
-		Radius(tok.Radius.Container).
-		Background(tok.BgSurface)
-
-	now := time.Now()
-	cur := now
-	if date != nil && !date.IsZero() {
-		cur = *date
+	c := ui.Current()
+	nowFn := func() time.Time {
+		if c != nil {
+			return c.Now()
+		}
+		return time.Now()
 	}
 
-	st := ui.Local(root, calendarStateKey{}, func() calendarState {
-		var cp []CalendarMarker
-		if len(defaultMarkers) > 0 {
-			cp = make([]CalendarMarker, len(defaultMarkers))
-			copy(cp, defaultMarkers)
-		}
-		return calendarState{
-			initialized: true,
-			viewYear:    cur.Year(),
-			viewMonth:   cur.Month(),
-			lastSel:     cur,
-			navDir:      1,
-			firstDay:    defaultFirstDay,
-			hasMin:      defaultHasMin,
-			minDate:     defaultMinDate,
-			hasMax:      defaultHasMax,
-			maxDate:     defaultMaxDate,
-			markers:     cp,
-		}
-	})
-	if st == nil {
-		st = &calendarState{
-			initialized: true,
-			viewYear:    cur.Year(),
-			viewMonth:   cur.Month(),
-			lastSel:     cur,
-			navDir:      1,
-			firstDay:    defaultFirstDay,
-			hasMin:      defaultHasMin,
-			minDate:     defaultMinDate,
-			hasMax:      defaultHasMax,
-			maxDate:     defaultMaxDate,
-			markers:     defaultMarkers,
-		}
+	cur := nowFn()
+	if date != nil && !date.Peek().IsZero() {
+		cur = date.Peek()
 	}
-
-	if date != nil && !date.IsZero() && !sameCalendarDay(st.lastSel, *date) {
-		curYM := st.viewYear*12 + int(st.viewMonth)
-		newYM := date.Year()*12 + int(date.Month())
-		if newYM > curYM {
-			st.navDir = 1
-		} else if newYM < curYM {
-			st.navDir = -1
-		}
-		st.viewYear = date.Year()
-		st.viewMonth = date.Month()
-		st.lastSel = *date
-	}
+	initYM := cur.Year()*12 + int(cur.Month()) - 1
 
 	cal := &CalendarEl{
-		root:     root,
-		state:    st,
-		tok:      tok,
-		width:    280,
-		bordered: bordered,
+		firstDay:  ui.NewSignal(defaultFirstDay).OwnedWrite(),
+		minDate:   ui.NewSignal(defaultMinDate).OwnedWrite(),
+		maxDate:   ui.NewSignal(defaultMaxDate).OwnedWrite(),
+		markersFn: ui.NewSignalFunc(anyMarkersGetter(defaultMarkers), nil).OwnedWrite(),
+		width:     ui.NewSignal(float32(280)).OwnedWrite(),
+		bordered:  ui.NewSignal(bordered).OwnedWrite(),
+		viewYM:    ui.NewSignal(initYM).OwnedWrite(),
+		navDir:    ui.NewSignal(float32(1)).OwnedWrite(),
+		date:      date,
 	}
+	tokSig := theme.Signal()
 
-	// Build marker lookup keyed by YYYY-MM-DD integer (Y*10000 + M*100 + D).
-	markerMap := make(map[int][]Tone, len(st.markers))
-	for _, m := range st.markers {
-		if m.Date.IsZero() {
-			continue
-		}
-		k := dateIntKey(m.Date)
-		if len(markerMap[k]) < 3 {
-			markerMap[k] = append(markerMap[k], m.Tone)
-		}
-	}
-
-	firstDay := st.firstDay
-	weekdayNames := [7]string{"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"}
-
-	root.Children(func() {
-		// Header: Month/Year + < Today >
-		ui.Row(c).FillWidth().Justify(ui.SpaceBetween).AlignItems(ui.Center).Children(func() {
-			monthLabel := time.Date(st.viewYear, st.viewMonth, 1, 0, 0, 0, 0, time.Local).Format("January 2006")
-			ui.Text(c, monthLabel).
-				SingleLine().
-				FontSize(tok.Type.Body).
-				FontWeight(600).
-				TextColor(tok.TextPrimary)
-
-			ui.Row(c).Gap(2).AlignItems(ui.Center).Children(func() {
-				if IconButton(c, "Previous month", IconChevronLeft()).Size(SizeSM).Clicked() {
-					m := time.Date(st.viewYear, st.viewMonth, 1, 0, 0, 0, 0, time.Local).AddDate(0, -1, 0)
-					st.navDir = -1
-					st.viewYear, st.viewMonth = m.Year(), m.Month()
+	lastSel := cur
+	if date != nil {
+		ui.Watch(date.Get, func(next, _ time.Time) {
+			if !next.IsZero() && !sameCalendarDay(lastSel, next) {
+				targetYM := next.Year()*12 + int(next.Month()) - 1
+				curYM := cal.viewYM.Peek()
+				if targetYM > curYM {
+					cal.navDir.Set(1)
+				} else if targetYM < curYM {
+					cal.navDir.Set(-1)
 				}
-
-				todayBtn := ui.ButtonBase(c).
-					Height(24).
-					PaddingX(8).
-					Center().
-					Radius(tok.Radius.Control).
-					Label("Today").
-					Cursor(ui.CursorPointer).
-					Transition(motion.ColorTransition())
-				tBg := ui.Transparent
-				if todayBtn.Pressed() {
-					tBg = tok.BgPressed
-				} else if todayBtn.Hovered() {
-					tBg = tok.BgHover
-				}
-				todayBtn.Background(tBg).Children(func() {
-					ui.Text(c, "Today").
-						SingleLine().
-						FontSize(11).
-						FontWeight(500).
-						TextColor(tok.Accent)
-				})
-				if todayBtn.Clicked() {
-					today := time.Now()
-					curYM := st.viewYear*12 + int(st.viewMonth)
-					todayYM := today.Year()*12 + int(today.Month())
-					if todayYM > curYM {
-						st.navDir = 1
-					} else if todayYM < curYM {
-						st.navDir = -1
-					}
-					st.viewYear, st.viewMonth = today.Year(), today.Month()
-					if date != nil && !dateDisabled(today, st) {
-						if applyPickedDate(date, today) {
-							st.lastSel = *date
-							cal.changed = true
-						}
-					}
-				}
-
-				if IconButton(c, "Next month", IconChevronRight()).Size(SizeSM).Clicked() {
-					m := time.Date(st.viewYear, st.viewMonth, 1, 0, 0, 0, 0, time.Local).AddDate(0, 1, 0)
-					st.navDir = 1
-					st.viewYear, st.viewMonth = m.Year(), m.Month()
-				}
-			})
-		})
-
-		// Weekday labels row.
-		ui.Row(c).FillWidth().Children(func() {
-			for i := 0; i < 7; i++ {
-				wd := (int(firstDay) + i) % 7
-				ui.Row(c).Grow(1).Height(22).Center().Children(func() {
-					ui.Text(c, weekdayNames[wd]).
-						SingleLine().
-						FontSize(11).
-						FontWeight(500).
-						TextColor(tok.TextSecondary)
-				})
+				cal.viewYM.Set(targetYM)
+				lastSel = next
 			}
 		})
+	}
 
-		// 6x7 day grid with directional slide + fade month transition.
-		firstOfMonth := time.Date(st.viewYear, st.viewMonth, 1, 0, 0, 0, 0, time.Local)
-		offset := (int(firstOfMonth.Weekday()) - int(firstDay) + 7) % 7
-		gridStart := firstOfMonth.AddDate(0, 0, -offset)
+	ymYearMonth := func(ym int) (int, time.Month) {
+		return ym / 12, time.Month(ym%12 + 1)
+	}
 
-		monthKey := st.viewYear*12 + int(st.viewMonth)
-		dir := st.navDir
-		if dir == 0 {
-			dir = 1
+	markerMapMemo := ui.NewMemoFunc(func() map[int][]Tone {
+		ms := cal.markersFn.Get()()
+		out := make(map[int][]Tone, len(ms))
+		for _, m := range ms {
+			if m.Date.IsZero() {
+				continue
+			}
+			k := dateIntKey(m.Date)
+			if len(out[k]) < 3 {
+				out[k] = append(out[k], m.Tone)
+			}
 		}
-		gridHost := ui.Column(c).FillWidth().Height(214).Clip()
-		gridHost.ChildExit(motion.TabPageExitMotion(dir, 18))
-		gridHost.Children(func() {
-			ui.Column(c.Key(monthKey)).
-				Absolute().
-				Fill().
-				Gap(2).
-				Transition(motion.TabPageTransition(dir, 18)).
+		return out
+	}, nil)
+
+	isDateDisabled := func(d time.Time) bool {
+		dk := dateIntKey(d)
+		minD := cal.minDate.Get()
+		maxD := cal.maxDate.Get()
+		if !minD.IsZero() && dk < dateIntKey(minD) {
+			return true
+		}
+		if !maxD.IsZero() && dk > dateIntKey(maxD) {
+			return true
+		}
+		return false
+	}
+
+	firePick := func(day time.Time) {
+		if date == nil {
+			return
+		}
+		prev := date.Peek()
+		next, ok := computePickedDate(prev, day)
+		lastSel = next
+		yr, mo := day.Year(), day.Month()
+		cal.viewYM.Set(yr*12 + int(mo) - 1)
+		if ok {
+			date.Set(next)
+		}
+		if cal.onChange != nil {
+			cal.onChange()
+		}
+	}
+
+	weekdayNames := [7]string{"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"}
+
+	cal.root = ui.Column().
+		Style(
+			s.Padding(12),
+			s.Gap(8),
+			s.NoShrink(true),
+			s.BorderWidth(1),
+			s.Dynamic(func() s.Attr {
+				tok := tokSig.Get()
+				w := cal.width.Get()
+				if cal.bordered.Get() {
+					return s.Of(
+						s.Width(w),
+						s.Radius(tok.Radius.Container),
+						s.Background(tok.BgSurface),
+						s.BorderColor(tok.BorderSubtle),
+					)
+				}
+				return s.Of(
+					s.Width(w),
+					s.Radius(tok.Radius.Container),
+					s.Background(s.Transparent),
+					s.BorderColor(s.Transparent),
+				)
+			}),
+		).
+		Children(func() {
+			// Header: Month/Year + < Today >
+			ui.Row().Style(s.Width(s.Fill), s.Justify(s.SpaceBetween), s.Align(s.Center)).Children(func() {
+				ui.Text(func() string {
+					y, m := ymYearMonth(cal.viewYM.Get())
+					return time.Date(y, m, 1, 0, 0, 0, 0, time.Local).Format("January 2006")
+				}).Style(
+					s.SingleLine(true),
+					s.FontWeight(s.Semibold),
+					s.Dynamic(func() s.Attr {
+						tok := tokSig.Get()
+						return s.Of(s.FontSize(tok.Type.Body), s.TextColor(tok.TextPrimary))
+					}),
+				)
+
+				ui.Row().Style(s.Gap(2), s.Align(s.Center)).Children(func() {
+					IconButton("Previous month", IconChevronLeft()).Size(SizeSM).OnClick(func() {
+						cal.navDir.Set(-1)
+						cal.viewYM.Set(cal.viewYM.Peek() - 1)
+					})
+
+					ui.ButtonBase().
+						Label("Today").
+						Style(
+							s.Height(24),
+							s.PaddingX(8),
+							s.Align(s.Center),
+							s.Justify(s.Center),
+							s.Cursor(s.CursorPointer),
+							motion.ColorTransition(),
+							s.Dynamic(func() s.Attr {
+								tok := tokSig.Get()
+								return s.Of(
+									s.Radius(tok.Radius.Control),
+									s.Background(s.Transparent),
+									s.Hover(s.Background(tok.BgHover)),
+									s.Pressed(s.Background(tok.BgPressed)),
+								)
+							}),
+						).
+						OnClick(func() {
+							today := nowFn()
+							todayYM := today.Year()*12 + int(today.Month()) - 1
+							curYM := cal.viewYM.Peek()
+							if todayYM > curYM {
+								cal.navDir.Set(1)
+							} else if todayYM < curYM {
+								cal.navDir.Set(-1)
+							}
+							cal.viewYM.Set(todayYM)
+							minD, maxD := cal.minDate.Peek(), cal.maxDate.Peek()
+							dk := dateIntKey(today)
+							if (minD.IsZero() || dk >= dateIntKey(minD)) && (maxD.IsZero() || dk <= dateIntKey(maxD)) {
+								firePick(today)
+							}
+						}).
+						Children(func() {
+							ui.Text("Today").Style(
+								s.SingleLine(true),
+								s.FontSize(11),
+								s.FontWeight(s.Medium),
+								s.Dynamic(func() s.Attr { return s.TextColor(tokSig.Get().Accent) }),
+							)
+						})
+
+					IconButton("Next month", IconChevronRight()).Size(SizeSM).OnClick(func() {
+						cal.navDir.Set(1)
+						cal.viewYM.Set(cal.viewYM.Peek() + 1)
+					})
+				})
+			})
+
+			// Weekday labels row.
+			ui.Row().Style(s.Width(s.Fill)).Children(func() {
+				for i := 0; i < 7; i++ {
+					colIdx := i
+					ui.Row().Style(s.Grow(1), s.Height(22), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+						ui.Text(func() string {
+							wd := (int(cal.firstDay.Get()) + colIdx) % 7
+							return weekdayNames[wd]
+						}).Style(
+							s.SingleLine(true),
+							s.FontSize(11),
+							s.FontWeight(s.Medium),
+							s.Dynamic(func() s.Attr { return s.TextColor(tokSig.Get().TextSecondary) }),
+						)
+					})
+				}
+			})
+
+			// 6x7 day grid with directional slide + fade month transition.
+			ui.Column().
+				Style(s.Width(s.Fill), s.Height(214), s.Overflow(s.Clip)).
+				ChildExit(s.Dynamic(func() s.Attr {
+					dir := cal.navDir.Peek()
+					if dir == 0 {
+						dir = 1
+					}
+					return motion.TabPageExitAttr(dir, 18)
+				})).
 				Children(func() {
-					for week := 0; week < 6; week++ {
-						ui.Row(c).FillWidth().Gap(2).Children(func() {
-							for col := 0; col < 7; col++ {
-								day := gridStart.AddDate(0, 0, week*7+col)
-								inMonth := day.Month() == st.viewMonth
-								isToday := sameCalendarDay(day, now)
-								isSel := date != nil && !date.IsZero() && sameCalendarDay(day, *date)
-								dis := dateDisabled(day, st)
-								dots := markerMap[dateIntKey(day)]
+					ui.DynamicOn(func() int {
+						return cal.viewYM.Get()*8 + int(cal.firstDay.Get())
+					}, func(combinedKey int) {
+						ym := combinedKey / 8
+						firstDay := time.Weekday(combinedKey % 8)
+						yr, mo := ymYearMonth(ym)
+						firstOfMonth := time.Date(yr, mo, 1, 0, 0, 0, 0, time.Local)
+						offset := (int(firstOfMonth.Weekday()) - int(firstDay) + 7) % 7
+						gridStart := firstOfMonth.AddDate(0, 0, -offset)
 
-								cellBtn := ui.ButtonBase(c).
-									Grow(1).
-									Height(34).
-									Column().
-									Center().
-									Gap(2).
-									Radius(6).
-									Disabled(dis).
-									Label(day.Format("2006-01-02")).
-									FocusRing(true).
-									FocusRingColor(tok.FocusRing).
-									FocusRingOffset(1).
-									Transition(motion.ColorTransition())
-
-								bg := ui.Transparent
-								fg := tok.TextPrimary
-								fw := 400
-
-								if !inMonth {
-									fg = tok.TextDisabled
-								}
-								if isToday && !isSel {
-									fg = tok.Accent
-									fw = 600
-								}
-								if dis {
-									fg = tok.TextDisabled
-									cellBtn.Cursor(ui.CursorDefault)
-								} else {
-									cellBtn.Cursor(ui.CursorPointer)
-									if isSel {
-										bg = tok.Accent
-										fg = tok.AccentText
-										fw = 600
-										if cellBtn.Pressed() {
-											bg = tok.AccentPressed
-										} else if cellBtn.Hovered() {
-											bg = tok.AccentHover
-										}
-									} else if cellBtn.Pressed() {
-										bg = tok.BgPressed
-									} else if cellBtn.Hovered() {
-										bg = tok.BgHover
-									}
-								}
-
-								cellBtn.Background(bg)
-								if isToday && !isSel {
-									cellBtn.Border(1, tok.Accent.Alpha(0.55))
-								} else {
-									cellBtn.Border(0, ui.Transparent)
-								}
-
-								cellBtn.Children(func() {
-									ui.Text(c, fmt.Sprintf("%d", day.Day())).
-										SingleLine().
-										FontSize(12).
-										FontWeight(fw).
-										TextColor(fg)
-
-									if len(dots) > 0 {
-										ui.Row(c).Gap(2).Height(4).Center().Children(func() {
-											for _, tone := range dots {
-												dotCol, _, _, _ := toneColors(tok, tone)
-												if tone == ToneNeutral {
-													dotCol = tok.TextSecondary
-												}
-												if isSel {
-													dotCol = tok.AccentText.Alpha(0.88)
-												} else if !inMonth || dis {
-													dotCol = dotCol.Alpha(0.45)
-												}
-												ui.Box(c).Size(4, 4).Radius(2).Background(dotCol)
+						dir := cal.navDir.Peek()
+						if dir == 0 {
+							dir = 1
+						}
+						ui.Column().Style(
+							s.Position(s.Absolute),
+							s.Insets(0),
+							s.Gap(2),
+							motion.TabPageTransition(dir, 18),
+						).Children(func() {
+							for week := 0; week < 6; week++ {
+								ui.Row().Style(s.Width(s.Fill), s.Gap(2)).Children(func() {
+									for col := 0; col < 7; col++ {
+										day := gridStart.AddDate(0, 0, week*7+col)
+										inMonth := day.Month() == mo
+										dis := ui.NewMemo(func() bool { return isDateDisabled(day) })
+										isSel := ui.NewMemo(func() bool {
+											if date == nil {
+												return false
 											}
+											d := date.Get()
+											return !d.IsZero() && sameCalendarDay(day, d)
 										})
-									} else {
-										ui.Box(c).Height(4)
+										isToday := sameCalendarDay(day, nowFn())
+
+										cellBtn := ui.ButtonBase().
+											Label(day.Format("2006-01-02")).
+											Disabled(dis).
+											FocusRing(true).
+											FocusRingOffset(1).
+											Style(
+												s.Grow(1),
+												s.Height(34),
+												s.Direction(s.Vertical),
+												s.Align(s.Center),
+												s.Justify(s.Center),
+												s.Gap(2),
+												s.Radius(6),
+												motion.ColorTransition(),
+												s.Dynamic(func() s.Attr {
+													tok := tokSig.Get()
+													d := dis.Get()
+													sel := isSel.Get()
+
+													bg := s.Transparent
+													bw := float32(0)
+													bc := s.Transparent
+													if isToday && !sel {
+														bw = 1
+														bc = tok.Accent.Alpha(0.55)
+													}
+													if d {
+														return s.Of(
+															s.Background(bg),
+															s.BorderWidth(bw),
+															s.BorderColor(bc),
+															s.Cursor(s.CursorDefault),
+														)
+													}
+													if sel {
+														return s.Of(
+															s.Background(tok.Accent),
+															s.BorderWidth(0),
+															s.BorderColor(s.Transparent),
+															s.Cursor(s.CursorPointer),
+															s.Hover(s.Background(tok.AccentHover)),
+															s.Pressed(s.Background(tok.AccentPressed)),
+														)
+													}
+													return s.Of(
+														s.Background(bg),
+														s.BorderWidth(bw),
+														s.BorderColor(bc),
+														s.Cursor(s.CursorPointer),
+														s.Hover(s.Background(tok.BgHover)),
+														s.Pressed(s.Background(tok.BgPressed)),
+													)
+												}),
+											).
+											OnClick(func() {
+												if !dis.Peek() {
+													firePick(day)
+												}
+											})
+
+										cellBtn.Children(func() {
+											ui.Text(fmt.Sprintf("%d", day.Day())).Style(
+												s.SingleLine(true),
+												s.FontSize(12),
+												s.Dynamic(func() s.Attr {
+													tok := tokSig.Get()
+													fg := tok.TextPrimary
+													fw := s.Regular
+													if !inMonth {
+														fg = tok.TextDisabled
+													}
+													if isToday && !isSel.Get() {
+														fg = tok.Accent
+														fw = s.Semibold
+													}
+													if dis.Get() {
+														fg = tok.TextDisabled
+													} else if isSel.Get() {
+														fg = tok.AccentText
+														fw = s.Semibold
+													}
+													return s.Of(s.TextColor(fg), s.FontWeight(fw))
+												}),
+											)
+
+											dk := dateIntKey(day)
+											hasDots := ui.NewMemo(func() bool { return len(markerMapMemo.Get()[dk]) > 0 })
+											ui.Show(hasDots, func() {
+												ui.Row().Style(s.Gap(2), s.Height(4), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+													ui.DynamicOn(func() int { return len(markerMapMemo.Get()[dk]) }, func(nDots int) {
+														for idx := 0; idx < nDots; idx++ {
+															dotIdx := idx
+															ui.Box().Style(
+																s.Width(4),
+																s.Height(4),
+																s.Radius(2),
+																s.Dynamic(func() s.Attr {
+																	tok := tokSig.Get()
+																	dots := markerMapMemo.Get()[dk]
+																	if dotIdx >= len(dots) {
+																		return s.Background(s.Transparent)
+																	}
+																	tone := dots[dotIdx]
+																	dotCol, _, _, _ := toneColors(tok, tone)
+																	if tone == ToneNeutral {
+																		dotCol = tok.TextSecondary
+																	}
+																	if isSel.Get() {
+																		dotCol = tok.AccentText.Alpha(0.88)
+																	} else if !inMonth || dis.Get() {
+																		dotCol = dotCol.Alpha(0.45)
+																	}
+																	return s.Background(dotCol)
+																}),
+															)
+														}
+													})
+												})
+											}, func() {
+												ui.Box().Style(s.Height(4))
+											})
+										})
 									}
 								})
-
-								if !dis && cellBtn.Clicked() && date != nil {
-									if applyPickedDate(date, day) {
-										st.lastSel = *date
-										st.viewYear, st.viewMonth = day.Year(), day.Month()
-										cal.changed = true
-									}
-								}
 							}
 						})
-					}
+					})
 				})
 		})
-	})
 
-	cal.sync()
 	return cal
-}
-
-func (cal *CalendarEl) sync() {
-	cal.root.Width(cal.width)
-	if cal.bordered {
-		cal.root.Background(cal.tok.BgSurface).Border(1, cal.tok.BorderSubtle)
-	} else {
-		cal.root.Background(ui.Transparent).Border(0, ui.Transparent)
-	}
-}
-
-func (cal *CalendarEl) requestRefresh() {
-	if cal.state != nil {
-		cal.state.cfgPulse = 1 - cal.state.cfgPulse
-		cal.root.AnimateTo("cfg", cal.state.cfgPulse, motion.ColorFade)
-	}
 }
 
 // FirstWeekday sets the first column of the calendar grid (default time.Sunday).
 func (cal *CalendarEl) FirstWeekday(d time.Weekday) *CalendarEl {
-	if cal.state != nil && cal.state.firstDay != d {
-		cal.state.firstDay = d
-		cal.requestRefresh()
-	}
+	cal.firstDay.Set(d)
 	return cal
 }
 
 // MinDate disables selecting dates earlier than min (date-only comparison).
 func (cal *CalendarEl) MinDate(min time.Time) *CalendarEl {
-	if cal.state != nil && (!cal.state.hasMin || !sameCalendarDay(cal.state.minDate, min)) {
-		cal.state.hasMin = !min.IsZero()
-		cal.state.minDate = min
-		cal.requestRefresh()
-	}
+	cal.minDate.Set(min)
 	return cal
 }
 
 // MaxDate disables selecting dates later than max (date-only comparison).
 func (cal *CalendarEl) MaxDate(max time.Time) *CalendarEl {
-	if cal.state != nil && (!cal.state.hasMax || !sameCalendarDay(cal.state.maxDate, max)) {
-		cal.state.hasMax = !max.IsZero()
-		cal.state.maxDate = max
-		cal.requestRefresh()
-	}
+	cal.maxDate.Set(max)
 	return cal
 }
 
 // Markers sets semantic dot indicators shown beneath matching calendar dates.
-func (cal *CalendarEl) Markers(m []CalendarMarker) *CalendarEl {
-	if cal.state != nil {
-		changed := len(cal.state.markers) != len(m)
-		if !changed {
-			for i := range m {
-				if !sameCalendarDay(cal.state.markers[i].Date, m[i].Date) || cal.state.markers[i].Tone != m[i].Tone {
-					changed = true
-					break
-				}
-			}
-		}
-		if changed {
-			cp := make([]CalendarMarker, len(m))
-			copy(cp, m)
-			cal.state.markers = cp
-			cal.requestRefresh()
-		}
-	}
+// Accepts []CalendarMarker, func() []CalendarMarker, or ui.Reader[[]CalendarMarker].
+func (cal *CalendarEl) Markers(m any) *CalendarEl {
+	cal.markersFn.Set(anyMarkersGetter(m))
 	return cal
 }
 
 // Width fixes the calendar card width in DIPs (default 280).
 func (cal *CalendarEl) Width(w float32) *CalendarEl {
 	if w > 0 {
-		cal.width = w
-		cal.sync()
+		cal.width.Set(w)
 	}
 	return cal
 }
 
 // Borderless removes the outer 1px border (useful inside Popover).
 func (cal *CalendarEl) Borderless() *CalendarEl {
-	cal.bordered = false
-	cal.sync()
+	cal.bordered.Set(false)
 	return cal
 }
 
-// JumpSeq jumps the visible month back to the bound date whenever seq changes
-// (even if the bound date itself was unchanged while browsing other months).
-func (cal *CalendarEl) JumpSeq(seq int) *CalendarEl {
-	if cal.state != nil && seq != cal.state.jumpSeq {
-		cal.state.jumpSeq = seq
-		target := cal.state.lastSel
-		if target.IsZero() {
+// JumpToSelected jumps the visible month back to the bound date (or today if zero).
+func (cal *CalendarEl) JumpToSelected() *CalendarEl {
+	var target time.Time
+	if cal.date != nil {
+		target = cal.date.Peek()
+	}
+	if target.IsZero() {
+		if c := ui.Current(); c != nil {
+			target = c.Now()
+		} else {
 			target = time.Now()
 		}
-		curYM := cal.state.viewYear*12 + int(cal.state.viewMonth)
-		targetYM := target.Year()*12 + int(target.Month())
-		if targetYM > curYM {
-			cal.state.navDir = 1
-		} else if targetYM < curYM {
-			cal.state.navDir = -1
-		}
-		cal.state.viewYear = target.Year()
-		cal.state.viewMonth = target.Month()
-		cal.requestRefresh()
 	}
+	targetYM := target.Year()*12 + int(target.Month()) - 1
+	curYM := cal.viewYM.Peek()
+	if targetYM > curYM {
+		cal.navDir.Set(1)
+	} else if targetYM < curYM {
+		cal.navDir.Set(-1)
+	}
+	cal.viewYM.Set(targetYM)
 	return cal
 }
 
-// Changed reports whether the selected date changed on the current frame.
-func (cal *CalendarEl) Changed() bool {
-	return cal.changed
+// OnChange registers a callback invoked when a date or Today is picked.
+func (cal *CalendarEl) OnChange(fn func()) *CalendarEl {
+	cal.onChange = fn
+	return cal
 }
 
 // Element returns the underlying ui.Element.
@@ -481,35 +541,14 @@ func sameCalendarDay(a, b time.Time) bool {
 	return a.Year() == b.Year() && a.Month() == b.Month() && a.Day() == b.Day()
 }
 
-func dateDisabled(d time.Time, st *calendarState) bool {
-	if st == nil {
-		return false
-	}
-	dk := dateIntKey(d)
-	if st.hasMin && !st.minDate.IsZero() && dk < dateIntKey(st.minDate) {
-		return true
-	}
-	if st.hasMax && !st.maxDate.IsZero() && dk > dateIntKey(st.maxDate) {
-		return true
-	}
-	return false
-}
-
-func applyPickedDate(dst *time.Time, picked time.Time) bool {
-	if dst == nil {
-		return false
-	}
+func computePickedDate(cur, picked time.Time) (time.Time, bool) {
 	loc := time.Local
 	hr, min, sec, nsec := 0, 0, 0, 0
-	if !dst.IsZero() {
-		loc = dst.Location()
-		hr, min, sec = dst.Clock()
-		nsec = dst.Nanosecond()
+	if !cur.IsZero() {
+		loc = cur.Location()
+		hr, min, sec = cur.Clock()
+		nsec = cur.Nanosecond()
 	}
 	next := time.Date(picked.Year(), picked.Month(), picked.Day(), hr, min, sec, nsec, loc)
-	if sameCalendarDay(*dst, next) {
-		return false
-	}
-	*dst = next
-	return true
+	return next, !sameCalendarDay(cur, next)
 }

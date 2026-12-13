@@ -1,9 +1,11 @@
 package yui
 
 import (
+	"slices"
+
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/ScaredCube/Yurui/motion"
 	"github.com/ScaredCube/Yurui/theme"
 )
 
@@ -21,10 +23,10 @@ func initColFracs(specs []colSpec) []float32 {
 	}
 	fracs := make([]float32, n)
 	var sum float32
-	for i, s := range specs {
-		w := s.weight
+	for i, sp := range specs {
+		w := sp.weight
 		if w <= 0 {
-			w = s.minWidth
+			w = sp.minWidth
 			if w < 160 {
 				w = 160
 			}
@@ -154,89 +156,114 @@ func dragColDivider(availW float32, fracs, minWidths []float32, dividerIdx int, 
 	}
 }
 
-func applyResolvedColSize(el ui.Element, px, fracs []float32, idx int) {
+func colSizeAttr(px, fracs []float32, idx int) s.Attr {
 	if len(px) == len(fracs) && idx >= 0 && idx < len(px) {
-		el.Width(px[idx]).Shrink(0)
-		return
+		return s.Of(s.Width(px[idx]), s.NoShrink(true))
 	}
 	var g float32 = 1
 	if idx >= 0 && idx < len(fracs) && fracs[idx] > 0 {
 		g = fracs[idx]
 	}
-	el.Grow(g).Shrink(1).MinWidth(0)
+	return s.Of(s.Grow(g), s.Shrink(1), s.MinWidth(0))
 }
 
-type tableStateKey struct{}
+func colResizeHandle(
+	h float32,
+	availW ui.Reader[float32],
+	fracs *ui.Signal[[]float32],
+	specs []colSpec,
+	minWidths []float32,
+	idx int,
+) ui.Element {
+	held := ui.NewSignal(false)
+	hovered := ui.NewSignal(false)
+	var lastWinX float32
+	tokSig := theme.Signal()
 
-type tableInternalState struct {
-	list        ui.ListState
-	selIdx      int
-	selInit     bool
-	lastAutoSel ui.Color
-	wasFocused  bool
-	fracs       []float32
-	colCount    int
-	rowMenu     func(m *MenuScope, row int)
-	cfgPulse    float32
-}
+	handle := ui.Box().
+		Style(
+			s.Width(colDividerWidth),
+			s.Height(h),
+			s.NoShrink(true),
+			s.Cursor(s.CursorResizeEW),
+		).
+		OnHover(func(hv bool) { hovered.Set(hv) }).
+		OnPointer(func(ev ui.PointerEvent) {
+			switch ev.Kind {
+			case ui.PointerPress:
+				if ev.Button == 0 {
+					if ev.Clicks == 2 {
+						fracs.Set(initColFracs(specs))
+						held.Set(false)
+						return
+					}
+					held.Set(true)
+					lastWinX = ev.Window.X
+				}
+			case ui.PointerMove:
+				if held.Peek() {
+					dx := ev.Window.X - lastWinX
+					lastWinX = ev.Window.X
+					aw := availW.Peek()
+					if dx != 0 && aw > 1 {
+						next := slices.Clone(fracs.Peek())
+						dragColDivider(aw, next, minWidths, idx, dx)
+						fracs.Set(next)
+					}
+				}
+			case ui.PointerRelease, ui.PointerCancel:
+				held.Set(false)
+			}
+		}).
+		Draw(func(p *ui.Painter, r ui.Rect) {
+			tok := tokSig.Peek()
+			lineCol := tok.BorderSubtle
+			if held.Peek() || hovered.Peek() {
+				lineCol = tok.Accent
+			}
+			p.Fill(ui.Rect{
+				X: r.X + (r.W-1)/2,
+				Y: r.Y + 3,
+				W: 1,
+				H: r.H - 6,
+			}, lineCol, 0)
+		})
 
-type tableRowMenuKey struct{}
-
-type tableRowMenuState struct {
-	open bool
+	ui.Effect(func() {
+		tokSig.Get()
+		held.Get()
+		hovered.Get()
+		handle.Repaint()
+	})
+	return handle
 }
 
 // TableEl is a themed fluent-builder table where columns fill 100% of the
 // table width and dragging dividers strictly redistributes width between
 // adjacent columns.
-type TableEl struct {
-	root     ui.Element
-	list     ui.Element
-	state    *ui.ListState
-	internal *tableInternalState
-	tok      theme.Tokens
-	bordered bool
+type TableEl[T any, K comparable] struct {
+	root         ui.Element
+	list         *ui.ListElement[T, K]
+	sel          *ui.Signal[K]
+	customSel    *ui.Signal[s.Color]
+	hasCustomSel *ui.Signal[bool]
+	bordered     *ui.Signal[bool]
+	rowMenu      *ui.Signal[func(m *MenuScope, item T)]
 }
 
 // Table creates a virtualized desktop table styled with Warm & Quiet surface
 // and border tokens. Column dividers redistribute width between adjacent columns
 // without pushing content outside the table bounds.
-func Table(c *ui.Context, state *ui.ListState, cols []ui.TableColumn, n int, cell func(row, col int)) *TableEl {
-	tok := theme.Current(c)
-	root := ui.Column(c).
-		FillWidth().
-		Background(tok.BgSurface).
-		Radius(tok.Radius.Container).
-		Clip()
-
-	ist := ui.Local(root, tableStateKey{}, func() tableInternalState {
-		return tableInternalState{
-			selIdx:  -1,
-			selInit: true,
-		}
-	})
-	if ist != nil && !ist.selInit {
-		ist.selIdx = -1
-		ist.selInit = true
+func Table[T any, K comparable, V ui.ListValue[T]](items V, key func(T) K, cols []ui.TableColumn, cell func(item T, col int)) *TableEl[T, K] {
+	var zero K
+	t := &TableEl[T, K]{
+		sel:          ui.NewSignal(zero).OwnedWrite(),
+		customSel:    ui.NewSignal(s.Color{}).OwnedWrite(),
+		hasCustomSel: ui.NewSignal(false).OwnedWrite(),
+		bordered:     ui.NewSignal(true).OwnedWrite(),
+		rowMenu:      ui.NewSignalFunc[func(*MenuScope, T)](nil, nil).OwnedWrite(),
 	}
-	if state == nil && ist != nil {
-		state = &ist.list
-	}
-	if state != nil {
-		if state.Selected == nil && state.Selection == nil && ist != nil {
-			state.Selected = &ist.selIdx
-		}
-		// Use a subtle theme-aware accent tint with KeepAccent so row selection
-		// adapts cleanly to both dark and light modes and keeps text legible.
-		autoSel := cachedMixOklab(tok.Accent, tok.BgSurface, 0.85)
-		if state.SelectionColor == (ui.Color{}) || (ist != nil && state.SelectionColor == ist.lastAutoSel) {
-			state.SelectionColor = autoSel
-			if ist != nil {
-				ist.lastAutoSel = autoSel
-			}
-		}
-		state.KeepAccent = true
-	}
+	tokSig := theme.Signal()
 
 	specs := make([]colSpec, len(cols))
 	minWidths := make([]float32, len(cols))
@@ -251,244 +278,262 @@ func Table(c *ui.Context, state *ui.ListState, cols []ui.TableColumn, n int, cel
 		specs[i] = colSpec{weight: col.Width, minWidth: minW}
 		minWidths[i] = minW
 	}
+	fracs := ui.NewSignalFunc(initColFracs(specs), nil)
 
-	if ist != nil && (ist.colCount != len(cols) || len(ist.fracs) != len(cols)) {
-		ist.fracs = initColFracs(specs)
-		ist.colCount = len(cols)
-	}
-	var fracs []float32
-	if ist != nil {
-		fracs = ist.fracs
-	} else {
-		fracs = initColFracs(specs)
+	divCount := 0
+	if len(cols) > 1 {
+		divCount = len(cols) - 1
 	}
 
-	var listEl ui.Element
-	root.Children(func() {
-		headRow := ui.Row(c).
-			FillWidth().
-			Height(32).
-			PaddingX(4).
-			Shrink(0).
-			Background(cachedMixOklab(tok.BgMuted, tok.BgSurface, 0.45)).
-			BorderWidth(0, 0, 1, 0).
-			BorderColor(tok.BorderSubtle).
-			AlignItems(ui.Center).
-			Clip()
-
-		divCount := 0
-		if len(cols) > 1 {
-			divCount = len(cols) - 1
-		}
-		availW := headRow.Bounds().W - 8 - float32(divCount)*colDividerWidth
-		px := resolveColWidths(availW, fracs, minWidths)
-
-		headRow.Children(func() {
-			for i, col := range cols {
-				idx := i
-				hCell := ui.Row(c).
-					Height(32).
-					PaddingX(8).
-					AlignItems(ui.Center).
-					Clip()
-				switch col.Align {
-				case ui.Center:
-					hCell.Justify(ui.Center)
-				case ui.End:
-					hCell.Justify(ui.End)
+	t.root = ui.Column().
+		Style(
+			s.Width(s.Fill),
+			s.Overflow(s.Clip),
+			s.Dynamic(func() s.Attr {
+				tok := tokSig.Get()
+				bw := float32(0)
+				bc := s.Transparent
+				if t.bordered.Get() {
+					bw = 1
+					bc = tok.BorderSubtle
 				}
-				applyResolvedColSize(hCell, px, fracs, idx)
-				hCell.Children(func() {
-					ui.Text(c, col.Title).
-						SingleLine().
-						FontSize(11.5).
-						FontWeight(600).
-						TextColor(tok.TextSecondary)
-				})
+				return s.Of(
+					s.Background(tok.BgSurface),
+					s.Radius(tok.Radius.Container),
+					s.BorderWidth(bw),
+					s.BorderColor(bc),
+				)
+			}),
+		).
+		Children(func() {
+			var availW *ui.Memo[float32]
+			var pxMemo *ui.Memo[[]float32]
 
-				if idx < len(cols)-1 {
-					handle := ui.Box(c).
-						Width(colDividerWidth).
-						Height(22).
-						Shrink(0).
-						Cursor(ui.CursorResizeEW)
-					dx, _, held := handle.Dragged()
-					if handle.DoubleClicked() && ist != nil {
-						reset := initColFracs(specs)
-						copy(ist.fracs, reset)
-					} else if held && dx != 0 && availW > 1 {
-						dragColDivider(availW, fracs, minWidths, idx, dx)
-					}
+			headRow := ui.Row().
+				Style(
+					s.Width(s.Fill),
+					s.Height(32),
+					s.PaddingX(4),
+					s.NoShrink(true),
+					s.Align(s.Center),
+					s.Overflow(s.Clip),
+					s.BorderWidth(0, 0, 1, 0),
+					s.Dynamic(func() s.Attr {
+						tok := tokSig.Get()
+						return s.Of(
+							s.Background(cachedMixOklab(tok.BgMuted, tok.BgSurface, 0.45)),
+							s.BorderColor(tok.BorderSubtle),
+						)
+					}),
+				)
 
-					lineCol := tok.BorderSubtle
-					if held || handle.Hovered() {
-						lineCol = tok.Accent
-					}
-					handle.Draw(func(p *ui.Painter, r ui.Rect) {
-						p.Fill(ui.Rect{
-							X: r.X + (r.W-1)/2,
-							Y: r.Y + 3,
-							W: 1,
-							H: r.H - 6,
-						}, lineCol, 0)
-					})
-				}
-			}
-		})
+			availW = ui.NewMemo(func() float32 {
+				return headRow.Size().Get().Width - 8 - float32(divCount)*colDividerWidth
+			})
+			pxMemo = ui.NewMemoFunc(func() []float32 {
+				return resolveColWidths(availW.Get(), fracs.Get(), minWidths)
+			}, nil)
 
-		anyRowMenuOpen := false
-		listEl = ContainScroll(ui.List(c, state, n, func(row int) {
-			rowIdx := row
-			rowEl := ui.Row(c).
-				FillWidth().
-				MinHeight(34).
-				PaddingX(4).
-				AlignItems(ui.Center).
-				BorderWidth(0, 0, 1, 0).
-				BorderColor(tok.BorderSubtle.Alpha(0.55)).
-				Clip()
-
-			rowEl.Children(func() {
-				for colIdx, col := range cols {
-					cBox := ui.Row(c).
-						Padding(6, 8).
-						AlignItems(ui.Center).
-						Clip()
+			headRow.Children(func() {
+				for i, col := range cols {
+					idx := i
+					justify := s.Start
 					switch col.Align {
-					case ui.Center:
-						cBox.Justify(ui.Center)
-					case ui.End:
-						cBox.Justify(ui.End)
+					case s.Center:
+						justify = s.Center
+					case s.End:
+						justify = s.End
 					}
-					applyResolvedColSize(cBox, px, fracs, colIdx)
-					cBox.Children(func() {
-						if cell != nil {
-							cell(rowIdx, colIdx)
-						}
-					})
+					ui.Row().
+						Style(
+							s.Height(32),
+							s.PaddingX(8),
+							s.Align(s.Center),
+							s.Justify(justify),
+							s.Overflow(s.Clip),
+							s.Dynamic(func() s.Attr {
+								return colSizeAttr(pxMemo.Get(), fracs.Get(), idx)
+							}),
+						).
+						Children(func() {
+							ui.Text(col.Title).Style(
+								s.SingleLine(true),
+								s.FontSize(11.5),
+								s.FontWeight(600),
+								s.Dynamic(func() s.Attr { return s.TextColor(tokSig.Get().TextSecondary) }),
+							)
+						})
 
-					if colIdx < len(cols)-1 {
-						ui.Box(c).Width(colDividerWidth).Shrink(0)
+					if idx < len(cols)-1 {
+						colResizeHandle(22, availW, fracs, specs, minWidths, idx)
 					}
 				}
 			})
 
-			if ist != nil && ist.rowMenu != nil {
-				rm := ui.Local(rowEl, tableRowMenuKey{}, func() tableRowMenuState {
-					return tableRowMenuState{}
-				})
-				if rm != nil {
-					if rm.open {
-						anyRowMenuOpen = true
-						if state != nil && state.Selected != nil {
-							*state.Selected = rowIdx
+			// Do NOT wrap ui.List in ContainScroll: Element.OnScroll overwrites List's internal wheel handler.
+			t.list = ui.List(items, key, func(item T, r ui.ListRow) {
+				ui.Row().
+					Style(
+						s.Width(s.Fill),
+						s.MinHeight(34),
+						s.PaddingX(4),
+						s.Align(s.Center),
+						s.Overflow(s.Clip),
+						s.BorderWidth(0, 0, 1, 0),
+						s.Dynamic(func() s.Attr {
+							return s.BorderColor(tokSig.Get().BorderSubtle.Alpha(0.55))
+						}),
+					).
+					Children(func() {
+						for colIdx, col := range cols {
+							cIdx := colIdx
+							justify := s.Start
+							switch col.Align {
+							case s.Center:
+								justify = s.Center
+							case s.End:
+								justify = s.End
+							}
+							ui.Row().
+								Style(
+									s.Padding(6, 8),
+									s.Align(s.Center),
+									s.Justify(justify),
+									s.Overflow(s.Clip),
+									s.Dynamic(func() s.Attr {
+										return colSizeAttr(pxMemo.Get(), fracs.Get(), cIdx)
+									}),
+								).
+								Children(func() {
+									if cell != nil {
+										cell(item, cIdx)
+									}
+								})
+
+							if cIdx < len(cols)-1 {
+								ui.Box().Style(s.Width(colDividerWidth), s.NoShrink(true))
+							}
 						}
-					}
-					ContextMenu(c, rowEl, &rm.open, func(m *MenuScope) {
-						ist.rowMenu(m, rowIdx)
 					})
+
+				ui.Show(func() bool { return t.rowMenu.Get() != nil }, func() {
+					rmOpen := ui.NewSignal(false)
+					ui.Watch(rmOpen.Get, func(open, _ bool) {
+						if open && t.rowMenu.Peek() != nil {
+							t.sel.Set(key(item))
+						}
+					})
+					ContextMenu(r.Element(), rmOpen, func(m *MenuScope) {
+						if fn := t.rowMenu.Peek(); fn != nil {
+							fn(m, item)
+						}
+					})
+				})
+			}).
+				Select(t.sel).
+				KeepAccent().
+				RowStyle(s.Of(s.Radius(0), s.Padding(0))).
+				Style(s.Width(s.Fill), s.Grow(1))
+
+			ui.Effect(func() {
+				tok := tokSig.Get()
+				selBg := cachedMixOklab(tok.Accent, tok.BgSurface, 0.85)
+				if t.hasCustomSel.Get() {
+					selBg = t.customSel.Get()
 				}
-			}
-		}).Fill())
+				t.list.SelectionColor(selBg)
+			})
+		})
 
-		if state != nil && ist != nil {
-			focused := state.FocusWithin(c)
-			if ist.wasFocused && !focused && !anyRowMenuOpen && state.Selected != nil && *state.Selected >= 0 {
-				*state.Selected = -1
-			}
-			ist.wasFocused = focused
-		}
-	})
-
-	t := &TableEl{
-		root:     root,
-		list:     listEl,
-		state:    state,
-		internal: ist,
-		tok:      tok,
-		bordered: true,
-	}
-	t.sync()
+	containScrollGuard(t.root, t.list.Element)
 	return t
 }
 
-func (t *TableEl) sync() {
-	if t.bordered {
-		t.root.Border(1, t.tok.BorderSubtle)
-	} else {
-		t.root.Border(0, ui.Transparent)
+// Select binds row selection to an external key signal.
+func (t *TableEl[T, K]) Select(sig *ui.Signal[K]) *TableEl[T, K] {
+	if sig != nil {
+		t.sel = sig
+		if t.list != nil {
+			t.list.Select(sig)
+		}
 	}
+	return t
 }
 
 // SelectionColor overrides the selected row highlight background color.
-func (t *TableEl) SelectionColor(c ui.Color) *TableEl {
-	if t.state != nil {
-		t.state.SelectionColor = c
-	}
+func (t *TableEl[T, K]) SelectionColor(c s.Color) *TableEl[T, K] {
+	t.customSel.Set(c)
+	t.hasCustomSel.Set(c.IsSet())
 	return t
 }
 
 // Fill stretches the table container to fill both width and height of its parent.
-func (t *TableEl) Fill() *TableEl {
-	t.root.Fill()
+func (t *TableEl[T, K]) Fill() *TableEl[T, K] {
+	t.root.Style(s.Width(s.Fill), s.Height(s.Fill))
 	return t
 }
 
 // FillWidth stretches the table container horizontally.
-func (t *TableEl) FillWidth() *TableEl {
-	t.root.FillWidth()
+func (t *TableEl[T, K]) FillWidth() *TableEl[T, K] {
+	t.root.Style(s.Width(s.Fill))
 	return t
 }
 
 // Height fixes the table height in DIPs.
-func (t *TableEl) Height(h float32) *TableEl {
-	t.root.Height(h)
+func (t *TableEl[T, K]) Height(h float32) *TableEl[T, K] {
+	t.root.Style(s.Height(h))
 	return t
 }
 
 // MinHeight sets the minimum table height in DIPs.
-func (t *TableEl) MinHeight(h float32) *TableEl {
-	t.root.MinHeight(h)
+func (t *TableEl[T, K]) MinHeight(h float32) *TableEl[T, K] {
+	t.root.Style(s.MinHeight(h))
 	return t
 }
 
 // Grow sets the flex grow factor of the table container.
-func (t *TableEl) Grow(f float32) *TableEl {
-	t.root.Grow(f)
+func (t *TableEl[T, K]) Grow(f float32) *TableEl[T, K] {
+	t.root.Style(s.Grow(f))
 	return t
 }
 
 // Borderless removes the outer 1px border (useful when embedded inside a Card or Split).
-func (t *TableEl) Borderless() *TableEl {
-	t.bordered = false
-	t.sync()
+func (t *TableEl[T, K]) Borderless() *TableEl[T, K] {
+	t.bordered.Set(false)
 	return t
 }
 
-// Changed reports whether row selection changed on the current frame.
-func (t *TableEl) Changed() bool {
-	return t.list.Changed()
+// OnChange registers a callback invoked when row selection changes.
+func (t *TableEl[T, K]) OnChange(fn func()) *TableEl[T, K] {
+	if t.list != nil {
+		t.list.OnChange(fn)
+	}
+	return t
 }
 
-// Submitted reports whether a row was double-clicked or activated with Enter.
-func (t *TableEl) Submitted() bool {
-	return t.list.Submitted()
+// OnActivate registers a callback invoked when a row is double-clicked or activated with Enter.
+func (t *TableEl[T, K]) OnActivate(fn func(item T)) *TableEl[T, K] {
+	if t.list != nil {
+		t.list.OnActivate(fn)
+	}
+	return t
 }
 
 // RowMenu attaches a right-click context menu to every table row.
-func (t *TableEl) RowMenu(fn func(m *MenuScope, row int)) *TableEl {
-	if t.internal != nil {
-		needRefresh := t.internal.rowMenu == nil && fn != nil
-		t.internal.rowMenu = fn
-		if needRefresh {
-			t.internal.cfgPulse = 1 - t.internal.cfgPulse
-			t.root.AnimateTo("cfg", t.internal.cfgPulse, motion.ColorFade)
-		}
+func (t *TableEl[T, K]) RowMenu(fn func(m *MenuScope, item T)) *TableEl[T, K] {
+	t.rowMenu.Set(fn)
+	return t
+}
+
+// TrackScroll binds a ScrollState to the table's internal list scroller.
+func (t *TableEl[T, K]) TrackScroll(sc *ui.ScrollState) *TableEl[T, K] {
+	if sc != nil && t.list != nil {
+		t.list.TrackScroll(sc)
 	}
 	return t
 }
 
 // Element returns the underlying table container ui.Element.
-func (t *TableEl) Element() ui.Element {
+func (t *TableEl[T, K]) Element() ui.Element {
 	return t.root
 }

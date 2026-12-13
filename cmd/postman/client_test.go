@@ -191,13 +191,15 @@ func TestBuildExportJSONAndCURL(t *testing.T) {
 
 func TestPostmanEmptyViewRendersCleanly(t *testing.T) {
 	app := newPostmanApp()
-	if len(app.activeReq.Headers) != 5 {
-		t.Fatalf("expected 5 default preset headers, got %d", len(app.activeReq.Headers))
+	req := app.snapshotActiveRequest()
+	if len(req.Headers) != 5 {
+		t.Fatalf("expected 5 default preset headers, got %d", len(req.Headers))
 	}
-	if app.activeReq.Headers[0].Key != "Accept" || !app.activeReq.Headers[0].Enabled {
-		t.Fatalf("unexpected first preset header: %+v", app.activeReq.Headers[0])
+	if req.Headers[0].Key != "Accept" || !req.Headers[0].Enabled {
+		t.Fatalf("unexpected first preset header: %+v", req.Headers[0])
 	}
 	tester := ui.NewTester(app.view, 1180, 760)
+	defer tester.Close()
 	tester.Frame()
 	if !tester.HasText("No saved requests") {
 		t.Fatalf("expected empty collections message in initial view")
@@ -208,18 +210,28 @@ func TestPostmanEmptyViewRendersCleanly(t *testing.T) {
 	if !tester.HasText("Headers (3)") {
 		t.Fatalf("expected Headers (3) tab label reflecting 3 enabled preset headers")
 	}
+	if u := tester.Untracked(); len(u) > 0 {
+		t.Fatalf("unexpected untracked reads: %v", u)
+	}
+	if se := tester.StaticEffects(); len(se) > 0 {
+		t.Fatalf("unexpected static effects: %v", se)
+	}
+	if ow := tester.OwnedWrites(); len(ow) > 0 {
+		t.Fatalf("unexpected owned writes: %v", ow)
+	}
 }
 
 func TestEnvDialogOpenAndClose(t *testing.T) {
 	app := newPostmanApp()
 	tester := ui.NewTester(app.view, 1180, 760)
+	defer tester.Close()
 	tester.Frame()
 
 	if err := tester.Click("Env"); err != nil {
 		t.Fatalf("click Env: %v", err)
 	}
 	tester.Frame()
-	if !app.envDialogOpen {
+	if !app.envDialogOpen.Peek() {
 		t.Fatalf("expected envDialogOpen to be true")
 	}
 	tester.Advance(300 * time.Millisecond)
@@ -230,11 +242,21 @@ func TestEnvDialogOpenAndClose(t *testing.T) {
 	tester.Frame()
 	tester.Advance(300 * time.Millisecond)
 	tester.Frame()
+	if u := tester.Untracked(); len(u) > 0 {
+		t.Fatalf("unexpected untracked reads: %v", u)
+	}
+	if se := tester.StaticEffects(); len(se) > 0 {
+		t.Fatalf("unexpected static effects: %v", se)
+	}
+	if ow := tester.OwnedWrites(); len(ow) > 0 {
+		t.Fatalf("unexpected owned writes: %v", ow)
+	}
 }
 
 func TestTabPanelsSwitchSmoothly(t *testing.T) {
 	app := newPostmanApp()
 	tester := ui.NewTester(app.view, 1180, 760)
+	defer tester.Close()
 	tester.Frame()
 
 	// Switch sidebar tab: Collections -> History -> Collections
@@ -259,5 +281,14 @@ func TestTabPanelsSwitchSmoothly(t *testing.T) {
 	}
 	if !tester.HasText("No Authentication") {
 		t.Fatalf("expected Auth tab content after switching")
+	}
+	if u := tester.Untracked(); len(u) > 0 {
+		t.Fatalf("unexpected untracked reads: %v", u)
+	}
+	if se := tester.StaticEffects(); len(se) > 0 {
+		t.Fatalf("unexpected static effects: %v", se)
+	}
+	if ow := tester.OwnedWrites(); len(ow) > 0 {
+		t.Fatalf("unexpected owned writes: %v", ow)
 	}
 }

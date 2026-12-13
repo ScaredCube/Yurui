@@ -5,6 +5,7 @@ import (
 	"sort"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/ScaredCube/Yurui/motion"
@@ -29,206 +30,253 @@ type ScheduleEvent struct {
 	Start    time.Time
 	End      time.Time
 	Tone     Tone
-	Color    ui.Color // optional custom color override
-}
-
-type scheduleStateKey struct{}
-
-type scheduleState struct {
-	firstDay    time.Weekday
-	startHour   int
-	endHour     int
-	viewIdx     int // 0 = Week, 1 = Agenda
-	hourHeight  float32
-	selectedID  string
-	navDir      float32
-	lastDateKey int
-	lastViewIdx int
-	cfgPulse    float32
+	Color    s.Color // optional custom color override
 }
 
 // ScheduleEl is a Warm & Quiet week-timeline and day-agenda schedule component.
 type ScheduleEl struct {
-	root       ui.Element
-	state      *scheduleState
-	tok        theme.Tokens
-	changed    bool
-	clickedEv  ScheduleEvent
-	hasClicked bool
-	bordered   bool
+	root         ui.Element
+	firstDay     *ui.Signal[time.Weekday]
+	startHour    *ui.Signal[int]
+	endHour      *ui.Signal[int]
+	viewIdx      *ui.Signal[int]
+	hourHeight   float32
+	selectedID   *ui.Signal[string]
+	bordered     *ui.Signal[bool]
+	onChange     func()
+	onEventClick func(ScheduleEvent)
+	tokSig       ui.Reader[theme.Tokens]
 }
 
-// Schedule creates an interactive schedule widget bound to *selectedDate
+// Schedule creates an interactive schedule widget bound to selectedDate
 // (defaults to Sunday week start and 08:00–21:00 timeline).
-func Schedule(c *ui.Context, selectedDate *time.Time, events []ScheduleEvent) *ScheduleEl {
-	tok := theme.Current(c)
-	root := ui.Column(c).
-		FillWidth().
-		Background(tok.BgSurface).
-		Radius(tok.Radius.Container).
-		Clip()
-
-	st := ui.Local(root, scheduleStateKey{}, func() scheduleState {
-		return scheduleState{
-			firstDay:   time.Sunday,
-			startHour:  8,
-			endHour:    21,
-			viewIdx:    int(ScheduleWeek),
-			hourHeight: 48,
+func Schedule[V ui.ListValue[ScheduleEvent]](selectedDate *ui.Signal[time.Time], events V) *ScheduleEl {
+	readEvents := listGetter[ScheduleEvent](events)
+	c := ui.Current()
+	nowFn := func() time.Time {
+		if c != nil {
+			return c.Now()
 		}
-	})
-	if st == nil {
-		st = &scheduleState{
-			firstDay:   time.Sunday,
-			startHour:  8,
-			endHour:    21,
-			viewIdx:    int(ScheduleWeek),
-			hourHeight: 48,
-		}
-	}
-
-	now := time.Now()
-	cur := now
-	if selectedDate != nil && !selectedDate.IsZero() {
-		cur = *selectedDate
+		return time.Now()
 	}
 
 	sc := &ScheduleEl{
-		root:     root,
-		state:    st,
-		tok:      tok,
-		bordered: true,
+		firstDay:   ui.NewSignal(time.Sunday).OwnedWrite(),
+		startHour:  ui.NewSignal(8).OwnedWrite(),
+		endHour:    ui.NewSignal(21).OwnedWrite(),
+		viewIdx:    ui.NewSignal(int(ScheduleWeek)).OwnedWrite(),
+		hourHeight: 48,
+		selectedID: ui.NewSignal("").OwnedWrite(),
+		bordered:   ui.NewSignal(true).OwnedWrite(),
+		tokSig:     theme.Signal(),
 	}
 
-	weekStart := startOfWeek(cur, st.firstDay)
-	weekEnd := weekStart.AddDate(0, 0, 6)
-
-	root.Children(func() {
-		// Top toolbar: < Today > + range label on left, Week / Agenda tabs on right.
-		ui.Row(c).
-			FillWidth().
-			Padding(10, 12).
-			Justify(ui.SpaceBetween).
-			AlignItems(ui.Center).
-			Gap(10).
-			Shrink(0).
-			BorderWidth(0, 0, 1, 0).
-			BorderColor(tok.BorderSubtle).
-			Children(func() {
-				ui.Row(c).AlignItems(ui.Center).Gap(6).Children(func() {
-					stepDays := 7
-					if ScheduleView(st.viewIdx) == ScheduleAgenda {
-						stepDays = 1
-					}
-
-					if IconButton(c, "Previous", IconChevronLeft()).Size(SizeSM).Clicked() && selectedDate != nil {
-						*selectedDate = cur.AddDate(0, 0, -stepDays)
-						sc.changed = true
-					}
-
-					todayBtn := ui.ButtonBase(c).
-						Height(26).
-						PaddingX(10).
-						Center().
-						Radius(tok.Radius.Control).
-						Border(1, tok.BorderSubtle).
-						Label("Today").
-						Cursor(ui.CursorPointer).
-						Transition(motion.ColorTransition())
-					tBg := tok.BgMuted
-					if todayBtn.Pressed() {
-						tBg = tok.BgPressed
-					} else if todayBtn.Hovered() {
-						tBg = tok.BgHover
-					}
-					todayBtn.Background(tBg).Children(func() {
-						ui.Text(c, "Today").
-							SingleLine().
-							FontSize(12).
-							FontWeight(500).
-							TextColor(tok.TextPrimary)
-					})
-					if todayBtn.Clicked() && selectedDate != nil {
-						if applyPickedDate(selectedDate, now) {
-							sc.changed = true
-						}
-					}
-
-					if IconButton(c, "Next", IconChevronRight()).Size(SizeSM).Clicked() && selectedDate != nil {
-						*selectedDate = cur.AddDate(0, 0, stepDays)
-						sc.changed = true
-					}
-
-					var rangeTitle string
-					if ScheduleView(st.viewIdx) == ScheduleAgenda {
-						rangeTitle = cur.Format("Mon, Jan 2, 2006")
-					} else if weekStart.Month() == weekEnd.Month() {
-						rangeTitle = fmt.Sprintf("%s %d – %d, %d", weekStart.Format("Jan"), weekStart.Day(), weekEnd.Day(), weekEnd.Year())
-					} else {
-						rangeTitle = fmt.Sprintf("%s – %s, %d", weekStart.Format("Jan 2"), weekEnd.Format("Jan 2"), weekEnd.Year())
-					}
-					ui.Text(c, rangeTitle).
-						SingleLine().
-						MarginLeft(4).
-						FontSize(tok.Type.Body).
-						FontWeight(600).
-						TextColor(tok.TextPrimary)
-				})
-
-				Tabs(c, &st.viewIdx, "Week", "Agenda").Size(SizeSM)
-			})
-
-		curDateKey := dateIntKey(weekStart)
-		if ScheduleView(st.viewIdx) == ScheduleAgenda {
-			curDateKey = dateIntKey(cur)
+	currentDate := ui.NewMemo(func() time.Time {
+		if selectedDate != nil && !selectedDate.Get().IsZero() {
+			return selectedDate.Get()
 		}
-		if st.lastDateKey == 0 {
-			st.lastDateKey = curDateKey
-			st.lastViewIdx = st.viewIdx
-			st.navDir = 1
-		} else if st.viewIdx != st.lastViewIdx {
-			if st.viewIdx > st.lastViewIdx {
-				st.navDir = 1
-			} else {
-				st.navDir = -1
-			}
-			st.lastViewIdx = st.viewIdx
-			st.lastDateKey = curDateKey
-		} else if curDateKey != st.lastDateKey {
-			if curDateKey > st.lastDateKey {
-				st.navDir = 1
-			} else {
-				st.navDir = -1
-			}
-			st.lastDateKey = curDateKey
-		}
-
-		type schedulePageKey struct {
-			view int
-			date int
-		}
-		dir := st.navDir
-		if dir == 0 {
-			dir = 1
-		}
-		bodyHost := ui.Column(c).FillWidth().Grow(1).Clip()
-		bodyHost.ChildExit(motion.TabPageExitMotion(dir, 24))
-		bodyHost.Children(func() {
-			ui.Column(c.Key(schedulePageKey{view: st.viewIdx, date: curDateKey})).
-				Absolute().
-				Fill().
-				Transition(motion.TabPageTransition(dir, 24)).
-				Children(func() {
-					if ScheduleView(st.viewIdx) == ScheduleAgenda {
-						sc.renderAgenda(c, tok, cur, events)
-					} else {
-						sc.renderWeekGrid(c, tok, selectedDate, cur, now, weekStart, events)
-					}
-				})
-		})
+		return nowFn()
+	})
+	weekStartMemo := ui.NewMemo(func() time.Time {
+		return startOfWeek(currentDate.Get(), sc.firstDay.Get())
 	})
 
-	sc.sync()
+	navDir := float32(1)
+	lastDateKey := dateIntKey(weekStartMemo.Peek())
+	lastViewIdx := sc.viewIdx.Peek()
+
+	pageKey := func() struct {
+		view int
+		date int
+	} {
+		v := sc.viewIdx.Get()
+		cur := currentDate.Get()
+		ws := weekStartMemo.Get()
+		dk := dateIntKey(ws)
+		if ScheduleView(v) == ScheduleAgenda {
+			dk = dateIntKey(cur)
+		}
+		if v != lastViewIdx {
+			if v > lastViewIdx {
+				navDir = 1
+			} else {
+				navDir = -1
+			}
+			lastViewIdx = v
+			lastDateKey = dk
+		} else if dk != lastDateKey {
+			if dk > lastDateKey {
+				navDir = 1
+			} else {
+				navDir = -1
+			}
+			lastDateKey = dk
+		}
+		return struct {
+			view int
+			date int
+		}{view: v, date: dk}
+	}
+
+	stepDate := func(days int) {
+		if selectedDate == nil {
+			return
+		}
+		cur := currentDate.Peek()
+		selectedDate.Set(cur.AddDate(0, 0, days))
+		if sc.onChange != nil {
+			sc.onChange()
+		}
+	}
+
+	pickDate := func(day time.Time) {
+		if selectedDate == nil {
+			return
+		}
+		next, ok := computePickedDate(selectedDate.Peek(), day)
+		if ok {
+			selectedDate.Set(next)
+			if sc.onChange != nil {
+				sc.onChange()
+			}
+		}
+	}
+
+	sc.root = ui.Column().
+		Style(
+			s.Width(s.Fill),
+			s.Overflow(s.Clip),
+			s.BorderWidth(1),
+			s.Dynamic(func() s.Attr {
+				tok := sc.tokSig.Get()
+				if sc.bordered.Get() {
+					return s.Of(
+						s.Background(tok.BgSurface),
+						s.Radius(tok.Radius.Container),
+						s.BorderColor(tok.BorderSubtle),
+					)
+				}
+				return s.Of(
+					s.Background(tok.BgSurface),
+					s.Radius(tok.Radius.Container),
+					s.BorderColor(s.Transparent),
+				)
+			}),
+		).
+		Children(func() {
+			// Top toolbar: < Today > + range label on left, Week / Agenda tabs on right.
+			ui.Row().
+				Style(
+					s.Width(s.Fill),
+					s.Padding(10, 12),
+					s.Justify(s.SpaceBetween),
+					s.Align(s.Center),
+					s.Gap(10),
+					s.NoShrink(true),
+					s.BorderWidth(0, 0, 1, 0),
+					s.Dynamic(func() s.Attr { return s.BorderColor(sc.tokSig.Get().BorderSubtle) }),
+				).
+				Children(func() {
+					ui.Row().Style(s.Align(s.Center), s.Gap(6)).Children(func() {
+						IconButton("Previous", IconChevronLeft()).Size(SizeSM).OnClick(func() {
+							stepDays := 7
+							if ScheduleView(sc.viewIdx.Peek()) == ScheduleAgenda {
+								stepDays = 1
+							}
+							stepDate(-stepDays)
+						})
+
+						ui.ButtonBase().
+							Label("Today").
+							Style(
+								s.Height(26),
+								s.PaddingX(10),
+								s.Align(s.Center),
+								s.Justify(s.Center),
+								s.BorderWidth(1),
+								s.Cursor(s.CursorPointer),
+								motion.ColorTransition(),
+								s.Dynamic(func() s.Attr {
+									tok := sc.tokSig.Get()
+									return s.Of(
+										s.Radius(tok.Radius.Control),
+										s.Background(tok.BgMuted),
+										s.BorderColor(tok.BorderSubtle),
+										s.Hover(s.Background(tok.BgHover)),
+										s.Pressed(s.Background(tok.BgPressed)),
+									)
+								}),
+							).
+							OnClick(func() {
+								pickDate(nowFn())
+							}).
+							Children(func() {
+								ui.Text("Today").Style(
+									s.SingleLine(true),
+									s.FontSize(12),
+									s.FontWeight(s.Medium),
+									s.Dynamic(func() s.Attr { return s.TextColor(sc.tokSig.Get().TextPrimary) }),
+								)
+							})
+
+						IconButton("Next", IconChevronRight()).Size(SizeSM).OnClick(func() {
+							stepDays := 7
+							if ScheduleView(sc.viewIdx.Peek()) == ScheduleAgenda {
+								stepDays = 1
+							}
+							stepDate(stepDays)
+						})
+
+						ui.Text(func() string {
+							cur := currentDate.Get()
+							if ScheduleView(sc.viewIdx.Get()) == ScheduleAgenda {
+								return cur.Format("Mon, Jan 2, 2006")
+							}
+							ws := weekStartMemo.Get()
+							we := ws.AddDate(0, 0, 6)
+							if ws.Month() == we.Month() {
+								return fmt.Sprintf("%s %d – %d, %d", ws.Format("Jan"), ws.Day(), we.Day(), we.Year())
+							}
+							return fmt.Sprintf("%s – %s, %d", ws.Format("Jan 2"), we.Format("Jan 2"), we.Year())
+						}).Style(
+							s.SingleLine(true),
+							s.MarginLeft(4),
+							s.FontWeight(s.Semibold),
+							s.Dynamic(func() s.Attr {
+								tok := sc.tokSig.Get()
+								return s.Of(s.FontSize(tok.Type.Body), s.TextColor(tok.TextPrimary))
+							}),
+						)
+					})
+
+					Tabs(sc.viewIdx, "Week", "Agenda").Size(SizeSM)
+				})
+
+			ui.Column().
+				Style(s.Width(s.Fill), s.Grow(1), s.Overflow(s.Clip)).
+				ChildExit(s.Dynamic(func() s.Attr {
+					return motion.TabPageExitAttr(navDir, 24)
+				})).
+				Children(func() {
+					ui.DynamicOn(pageKey, func(k struct {
+						view int
+						date int
+					}) {
+						ui.Column().Style(
+							s.Position(s.Absolute),
+							s.Insets(0),
+							motion.TabPageTransition(navDir, 24),
+						).Children(func() {
+							if ScheduleView(k.view) == ScheduleAgenda {
+								sc.renderAgenda(currentDate.Peek(), readEvents)
+							} else {
+								sc.renderWeekGrid(pickDate, currentDate.Peek(), nowFn, weekStartMemo.Peek(), readEvents)
+							}
+						})
+					})
+				})
+		})
+
 	return sc
 }
 
@@ -240,371 +288,494 @@ type placedEvent struct {
 	laneCount int
 }
 
-func (sc *ScheduleEl) renderWeekGrid(c *ui.Context, tok theme.Tokens, selectedDate *time.Time, cur, now, weekStart time.Time, events []ScheduleEvent) {
-	st := sc.state
-	startH, endH := st.startHour, st.endHour
-	if endH <= startH {
-		startH, endH = 8, 21
-	}
-	hourH := st.hourHeight
-	if hourH <= 0 {
-		hourH = 48
-	}
-	totalH := float32(endH-startH) * hourH
+func (sc *ScheduleEl) renderWeekGrid(
+	pickDate func(time.Time),
+	cur time.Time,
+	nowFn func() time.Time,
+	weekStart time.Time,
+	readEvents func() []ScheduleEvent,
+) {
+	now := nowFn()
 	const gutterW = float32(54)
 
 	// Day column header strip.
-	ui.Row(c).
-		FillWidth().
-		Height(40).
-		Shrink(0).
-		Background(cachedMixOklab(tok.BgMuted, tok.BgSurface, 0.55)).
-		BorderWidth(0, 0, 1, 0).
-		BorderColor(tok.BorderSubtle).
+	ui.Row().
+		Style(
+			s.Width(s.Fill),
+			s.Height(40),
+			s.NoShrink(true),
+			s.BorderWidth(0, 0, 1, 0),
+			s.Dynamic(func() s.Attr {
+				tok := sc.tokSig.Get()
+				return s.Of(
+					s.Background(cachedMixOklab(tok.BgMuted, tok.BgSurface, 0.55)),
+					s.BorderColor(tok.BorderSubtle),
+				)
+			}),
+		).
 		Children(func() {
-			ui.Box(c).Width(gutterW).Height(40).Shrink(0).
-				BorderWidth(0, 1, 0, 0).BorderColor(tok.BorderSubtle)
+			ui.Box().Style(
+				s.Width(gutterW),
+				s.Height(40),
+				s.NoShrink(true),
+				s.BorderWidth(0, 1, 0, 0),
+				s.Dynamic(func() s.Attr { return s.BorderColor(sc.tokSig.Get().BorderSubtle) }),
+			)
 
 			for d := 0; d < 7; d++ {
-				day := weekStart.AddDate(0, 0, d)
+				dayIdx := d
+				day := weekStart.AddDate(0, 0, dayIdx)
 				isToday := sameCalendarDay(day, now)
 				isSel := sameCalendarDay(day, cur)
 
-				colHead := ui.ButtonBase(c).
-					Grow(1).
-					Height(40).
-					Center().
-					Gap(5).
-					Cursor(ui.CursorPointer).
-					BorderWidth(0, 1, 0, 0).
-					BorderColor(tok.BorderSubtle.Alpha(0.6)).
-					Transition(motion.ColorTransition())
-
-				if d == 6 {
-					colHead.BorderWidth(0, 0, 0, 0)
+				borderRight := float32(1)
+				if dayIdx == 6 {
+					borderRight = 0
 				}
 
-				bg := ui.Transparent
-				if isSel {
-					bg = tok.BgSurface
-				} else if colHead.Hovered() {
-					bg = tok.BgHover
-				}
-				colHead.Background(bg).Children(func() {
-					wdCol := tok.TextSecondary
-					if isToday {
-						wdCol = tok.Accent
-					}
-					ui.Text(c, day.Format("Mon")).
-						SingleLine().
-						FontSize(11).
-						FontWeight(500).
-						TextColor(wdCol)
+				ui.ButtonBase().
+					Label(day.Format("Mon Jan 2")).
+					Style(
+						s.Grow(1),
+						s.Height(40),
+						s.Align(s.Center),
+						s.Justify(s.Center),
+						s.Gap(5),
+						s.Cursor(s.CursorPointer),
+						s.BorderWidth(0, borderRight, 0, 0),
+						motion.ColorTransition(),
+						s.Dynamic(func() s.Attr {
+							tok := sc.tokSig.Get()
+							if isSel {
+								return s.Of(s.Background(tok.BgSurface), s.BorderColor(tok.BorderSubtle.Alpha(0.6)))
+							}
+							return s.Of(
+								s.Background(s.Transparent),
+								s.BorderColor(tok.BorderSubtle.Alpha(0.6)),
+								s.Hover(s.Background(tok.BgHover)),
+							)
+						}),
+					).
+					OnClick(func() { pickDate(day) }).
+					Children(func() {
+						ui.Text(day.Format("Mon")).Style(
+							s.SingleLine(true),
+							s.FontSize(11),
+							s.FontWeight(s.Medium),
+							s.Dynamic(func() s.Attr {
+								tok := sc.tokSig.Get()
+								if isToday {
+									return s.TextColor(tok.Accent)
+								}
+								return s.TextColor(tok.TextSecondary)
+							}),
+						)
 
-					numBox := ui.Row(c).Size(22, 22).Center().Radius(11)
-					numFg := tok.TextPrimary
-					if isToday {
-						numBox.Background(tok.Accent)
-						numFg = tok.AccentText
-					} else if isSel {
-						numBox.Background(tok.BgMuted)
-					}
-					numBox.Children(func() {
-						ui.Text(c, fmt.Sprintf("%d", day.Day())).
-							SingleLine().
-							FontSize(11.5).
-							FontWeight(600).
-							TextColor(numFg)
+						ui.Row().Style(
+							s.Width(22),
+							s.Height(22),
+							s.Align(s.Center),
+							s.Justify(s.Center),
+							s.Radius(11),
+							s.Dynamic(func() s.Attr {
+								tok := sc.tokSig.Get()
+								if isToday {
+									return s.Background(tok.Accent)
+								}
+								if isSel {
+									return s.Background(tok.BgMuted)
+								}
+								return s.Background(s.Transparent)
+							}),
+						).Children(func() {
+							ui.Text(fmt.Sprintf("%d", day.Day())).Style(
+								s.SingleLine(true),
+								s.FontSize(11.5),
+								s.FontWeight(s.Semibold),
+								s.Dynamic(func() s.Attr {
+									tok := sc.tokSig.Get()
+									if isToday {
+										return s.TextColor(tok.AccentText)
+									}
+									return s.TextColor(tok.TextPrimary)
+								}),
+							)
+						})
 					})
-				})
-
-				if colHead.Clicked() && selectedDate != nil {
-					if applyPickedDate(selectedDate, day) {
-						sc.changed = true
-					}
-				}
 			}
 		})
 
+	hourH := sc.hourHeight
+	if hourH <= 0 {
+		hourH = 48
+	}
+
 	// Scrollable timeline body.
-	Scroll(c).FillWidth().Grow(1).Children(func() {
-		ui.Row(c).FillWidth().Height(totalH).Children(func() {
-			// Left hour gutter.
-			ui.Column(c).Width(gutterW).Height(totalH).Shrink(0).
-				BorderWidth(0, 1, 0, 0).BorderColor(tok.BorderSubtle).
-				Children(func() {
+	Scroll().Style(s.Width(s.Fill), s.Grow(1)).Children(func() {
+		ui.DynamicOn(func() int {
+			return sc.startHour.Get()*100 + sc.endHour.Get()
+		}, func(hrKey int) {
+			startH, endH := hrKey/100, hrKey%100
+			if endH <= startH {
+				startH, endH = 8, 21
+			}
+			totalH := float32(endH-startH) * hourH
+
+			ui.Row().Style(s.Width(s.Fill), s.Height(totalH)).Children(func() {
+				// Left hour gutter.
+				ui.Column().Style(
+					s.Width(gutterW),
+					s.Height(totalH),
+					s.NoShrink(true),
+					s.BorderWidth(0, 1, 0, 0),
+					s.Dynamic(func() s.Attr { return s.BorderColor(sc.tokSig.Get().BorderSubtle) }),
+				).Children(func() {
 					for h := startH; h < endH; h++ {
-						ui.Row(c).FillWidth().Height(hourH).Padding(4, 8, 0, 4).Justify(ui.End).Children(func() {
-							ui.Text(c, fmt.Sprintf("%02d:00", h)).
-								SingleLine().
-								Font("monospace").
-								FontSize(10.5).
-								TextColor(tok.TextSecondary)
+						ui.Row().Style(s.Width(s.Fill), s.Height(hourH), s.Padding(4, 8, 0, 4), s.Justify(s.End)).Children(func() {
+							ui.Text(fmt.Sprintf("%02d:00", h)).Style(
+								s.SingleLine(true),
+								s.Font("monospace"),
+								s.FontSize(10.5),
+								s.Dynamic(func() s.Attr { return s.TextColor(sc.tokSig.Get().TextSecondary) }),
+							)
 						})
 					}
 				})
 
-			// 7 Day columns.
-			for d := 0; d < 7; d++ {
-				day := weekStart.AddDate(0, 0, d)
-				isToday := sameCalendarDay(day, now)
-				dayStart := time.Date(day.Year(), day.Month(), day.Day(), 0, 0, 0, 0, day.Location())
-				gridMin := time.Date(day.Year(), day.Month(), day.Day(), startH, 0, 0, 0, day.Location())
-				gridMax := time.Date(day.Year(), day.Month(), day.Day(), endH, 0, 0, 0, day.Location())
+				// 7 Day columns.
+				for d := 0; d < 7; d++ {
+					dayIdx := d
+					day := weekStart.AddDate(0, 0, dayIdx)
+					isToday := sameCalendarDay(day, now)
+					dayStart := time.Date(day.Year(), day.Month(), day.Day(), 0, 0, 0, 0, day.Location())
+					gridMin := time.Date(day.Year(), day.Month(), day.Day(), startH, 0, 0, 0, day.Location())
+					gridMax := time.Date(day.Year(), day.Month(), day.Day(), endH, 0, 0, 0, day.Location())
 
-				placed := layoutDayEvents(dayStart, gridMin, gridMax, startH, endH, events)
-
-				colBox := ui.Box(c).
-					Grow(1).
-					Height(totalH).
-					Clip()
-				if isToday {
-					colBox.Background(tok.Accent.Alpha(0.035))
-				}
-				if d < 6 {
-					colBox.BorderWidth(0, 1, 0, 0).BorderColor(tok.BorderSubtle.Alpha(0.55))
-				}
-
-				colW := colBox.Bounds().W
-				if colW <= 1 {
-					colW = 110
-				}
-
-				// Draw horizontal hour grid lines directly on colBox.
-				lineCol := tok.BorderSubtle.Alpha(0.50)
-				halfCol := tok.BorderSubtle.Alpha(0.22)
-				colBox.Draw(func(p *ui.Painter, r ui.Rect) {
-					for h := 1; h < endH-startH; h++ {
-						y := r.Y + float32(h)*hourH
-						p.Fill(ui.Rect{X: r.X, Y: y, W: r.W, H: 1}, lineCol, 0)
+					borderRight := float32(1)
+					if dayIdx == 6 {
+						borderRight = 0
 					}
-					for h := 0; h < endH-startH; h++ {
-						y := r.Y + float32(h)*hourH + hourH/2
-						p.Fill(ui.Rect{X: r.X, Y: y, W: r.W, H: 1}, halfCol, 0)
-					}
-				})
 
-				colBox.Children(func() {
-					for i := range placed {
-						pe := placed[i]
-						topY := (pe.startMin / 60.0) * hourH
-						evH := ((pe.endMin - pe.startMin) / 60.0) * hourH
-						if evH < 22 {
-							evH = 22
+					colBox := ui.Box().Style(
+						s.Grow(1),
+						s.Height(totalH),
+						s.Overflow(s.Clip),
+						s.BorderWidth(0, borderRight, 0, 0),
+						s.Dynamic(func() s.Attr {
+							tok := sc.tokSig.Get()
+							bg := s.Transparent
+							if isToday {
+								bg = tok.Accent.Alpha(0.035)
+							}
+							return s.Of(s.Background(bg), s.BorderColor(tok.BorderSubtle.Alpha(0.55)))
+						}),
+					).Draw(func(p *ui.Painter, r ui.Rect) {
+						tok := sc.tokSig.Peek()
+						lineCol := tok.BorderSubtle.Alpha(0.50)
+						halfCol := tok.BorderSubtle.Alpha(0.22)
+						for h := 1; h < endH-startH; h++ {
+							y := r.Y + float32(h)*hourH
+							p.Fill(ui.Rect{X: r.X, Y: y, W: r.W, H: 1}, lineCol, 0)
 						}
+						for h := 0; h < endH-startH; h++ {
+							y := r.Y + float32(h)*hourH + hourH/2
+							p.Fill(ui.Rect{X: r.X, Y: y, W: r.W, H: 1}, halfCol, 0)
+						}
+					})
 
-						lanes := pe.laneCount
-						if lanes < 1 {
-							lanes = 1
-						}
-						avail := colW - 4
-						laneW := avail/float32(lanes) - 2
-						if laneW < 24 {
-							laneW = 24
-						}
-						leftX := 2 + (avail/float32(lanes))*float32(pe.lane)
+					ui.Watch(sc.tokSig.Get, func(_, _ theme.Tokens) {
+						colBox.Repaint()
+					})
 
-						accent, _, _, fg := toneColors(tok, pe.ev.Tone)
-						if pe.ev.Tone == ToneNeutral {
-							accent = tok.Accent
-							fg = tok.Accent
-						}
-						if pe.ev.Color != (ui.Color{}) {
-							accent = pe.ev.Color
-							fg = pe.ev.Color
-						}
+					colBox.Children(func() {
+						placedMemo := ui.NewMemoFunc(func() []placedEvent {
+							return layoutDayEvents(dayStart, gridMin, gridMax, startH, endH, readEvents())
+						}, nil)
 
-						mixRatio := float32(0.84)
-						if tok.IsDark {
-							mixRatio = 0.76
-						}
-						evBg := cachedMixOklab(accent, tok.BgSurface, mixRatio)
-						isSelected := st.selectedID != "" && st.selectedID == pe.ev.ID
+						ui.For(placedMemo.Get, func(pe placedEvent) string {
+							return fmt.Sprintf("%s|%s|%s|%d|%d|%d", pe.ev.ID, pe.ev.Title, pe.ev.Location, pe.ev.Start.UnixNano(), pe.ev.End.UnixNano(), pe.lane)
+						}, func(pe placedEvent) {
+							topY := (pe.startMin / 60.0) * hourH
+							evH := ((pe.endMin - pe.startMin) / 60.0) * hourH
+							if evH < 22 {
+								evH = 22
+							}
+							lanes := pe.laneCount
+							if lanes < 1 {
+								lanes = 1
+							}
 
-						evBtn := ui.ButtonBase(c).
-							Absolute().
-							Left(leftX).
-							Top(topY+1).
-							Width(laneW).
-							Height(evH-2).
-							Row().
-							AlignItems(ui.Start).
-							Padding(3, 5, 3, 4).
-							Gap(5).
-							Radius(6).
-							Clip().
-							Cursor(ui.CursorPointer).
-							Label(pe.ev.Title).
-							Transition(motion.ColorTransition())
+							isSelected := ui.NewMemo(func() bool {
+								sid := sc.selectedID.Get()
+								return sid != "" && sid == pe.ev.ID
+							})
 
-						if evBtn.Pressed() {
-							evBg = cachedMixOklab(accent, tok.BgSurface, mixRatio-0.12)
-						} else if evBtn.Hovered() || isSelected {
-							evBg = cachedMixOklab(accent, tok.BgSurface, mixRatio-0.06)
-						}
-						evBtn.Background(evBg)
-						if isSelected {
-							evBtn.Border(1.25, accent)
-						} else {
-							evBtn.Border(1, accent.Alpha(0.28))
-						}
+							colWReader := colBox.Size()
 
-						evBtn.Children(func() {
-							ui.Box(c).Width(3).FillHeight().Radius(1.5).Shrink(0).Background(accent)
-							ui.Column(c).Grow(1).Gap(1).Clip().Children(func() {
-								ui.Text(c, pe.ev.Title).
-									SingleLine().
-									FontSize(11).
-									FontWeight(600).
-									TextColor(tok.TextPrimary)
-								timeStr := fmt.Sprintf("%s–%s", pe.ev.Start.Format("15:04"), pe.ev.End.Format("15:04"))
-								if evH >= 38 {
-									ui.Text(c, timeStr).
-										SingleLine().
-										Font("monospace").
-										FontSize(10).
-										TextColor(fg)
-								}
-								if evH >= 56 && pe.ev.Location != "" {
-									ui.Text(c, pe.ev.Location).
-										SingleLine().
-										FontSize(10).
-										TextColor(tok.TextSecondary)
-								}
+							evBtn := ui.ButtonBase().
+								Label(pe.ev.Title).
+								Style(
+									s.Position(s.Absolute),
+									s.Direction(s.Horizontal),
+									s.Align(s.Start),
+									s.Padding(3, 5, 3, 4),
+									s.Gap(5),
+									s.Radius(6),
+									s.Overflow(s.Clip),
+									s.Cursor(s.CursorPointer),
+									motion.ColorTransition(),
+									s.Dynamic(func() s.Attr {
+										tok := sc.tokSig.Get()
+										colW := colWReader.Get().Width
+										if colW <= 1 {
+											colW = 110
+										}
+										avail := colW - 4
+										laneW := avail/float32(lanes) - 2
+										if laneW < 24 {
+											laneW = 24
+										}
+										leftX := 2 + (avail/float32(lanes))*float32(pe.lane)
+
+										accent, _, _ := resolveEventAccent(tok, pe.ev)
+										mixRatio := float32(0.84)
+										if tok.IsDark {
+											mixRatio = 0.76
+										}
+										evBg := cachedMixOklab(accent, tok.BgSurface, mixRatio)
+										sel := isSelected.Get()
+										bw := float32(1)
+										bc := accent.Alpha(0.28)
+										if sel {
+											bw = 1.25
+											bc = accent
+											evBg = cachedMixOklab(accent, tok.BgSurface, mixRatio-0.06)
+										}
+										return s.Of(
+											s.Left(leftX),
+											s.Top(topY+1),
+											s.Width(laneW),
+											s.Height(evH-2),
+											s.Background(evBg),
+											s.BorderWidth(bw),
+											s.BorderColor(bc),
+											s.Hover(s.Background(cachedMixOklab(accent, tok.BgSurface, mixRatio-0.06))),
+											s.Pressed(s.Background(cachedMixOklab(accent, tok.BgSurface, mixRatio-0.12))),
+										)
+									}),
+								).
+								OnClick(func() {
+									sc.selectedID.Set(pe.ev.ID)
+									if sc.onEventClick != nil {
+										sc.onEventClick(pe.ev)
+									}
+								})
+
+							evBtn.Children(func() {
+								ui.Box().Style(
+									s.Width(3),
+									s.Height(s.Fill),
+									s.Radius(1.5),
+									s.NoShrink(true),
+									s.Dynamic(func() s.Attr {
+										accent, _, _ := resolveEventAccent(sc.tokSig.Get(), pe.ev)
+										return s.Background(accent)
+									}),
+								)
+								ui.Column().Style(s.Grow(1), s.Gap(1), s.Overflow(s.Clip)).Children(func() {
+									ui.Text(pe.ev.Title).Style(
+										s.SingleLine(true),
+										s.FontSize(11),
+										s.FontWeight(s.Semibold),
+										s.Dynamic(func() s.Attr { return s.TextColor(sc.tokSig.Get().TextPrimary) }),
+									)
+									if evH >= 38 {
+										timeStr := fmt.Sprintf("%s–%s", pe.ev.Start.Format("15:04"), pe.ev.End.Format("15:04"))
+										ui.Text(timeStr).Style(
+											s.SingleLine(true),
+											s.Font("monospace"),
+											s.FontSize(10),
+											s.Dynamic(func() s.Attr {
+												_, fg, _ := resolveEventAccent(sc.tokSig.Get(), pe.ev)
+												return s.TextColor(fg)
+											}),
+										)
+									}
+									if evH >= 56 && pe.ev.Location != "" {
+										ui.Text(pe.ev.Location).Style(
+											s.SingleLine(true),
+											s.FontSize(10),
+											s.Dynamic(func() s.Attr { return s.TextColor(sc.tokSig.Get().TextSecondary) }),
+										)
+									}
+								})
 							})
 						})
 
-						if evBtn.Clicked() {
-							st.selectedID = pe.ev.ID
-							sc.clickedEv = pe.ev
-							sc.hasClicked = true
+						// Current time indicator line on Today.
+						if isToday {
+							nowMin := float32(now.Hour()-startH)*60 + float32(now.Minute())
+							if nowMin >= 0 && nowMin <= float32(endH-startH)*60 {
+								nowY := (nowMin / 60.0) * hourH
+								ui.Box().Style(
+									s.Position(s.Absolute),
+									s.Left(0),
+									s.Right(0),
+									s.Top(nowY),
+									s.Height(1.5),
+									s.Dynamic(func() s.Attr { return s.Background(sc.tokSig.Get().Danger) }),
+								)
+								ui.Box().Style(
+									s.Position(s.Absolute),
+									s.Left(-3),
+									s.Top(nowY-2.25),
+									s.Width(6),
+									s.Height(6),
+									s.Radius(3),
+									s.Dynamic(func() s.Attr { return s.Background(sc.tokSig.Get().Danger) }),
+								)
+							}
 						}
-					}
-
-					// Current time indicator line on Today.
-					if isToday {
-						nowMin := float32(now.Hour()-startH)*60 + float32(now.Minute())
-						if nowMin >= 0 && nowMin <= float32(endH-startH)*60 {
-							nowY := (nowMin / 60.0) * hourH
-							ui.Box(c).
-								Absolute().
-								Left(0).
-								Right(0).
-								Top(nowY).
-								Height(1.5).
-								Background(tok.Danger)
-							ui.Box(c).
-								Absolute().
-								Left(-3).
-								Top(nowY-2.25).
-								Size(6, 6).
-								Radius(3).
-								Background(tok.Danger)
-						}
-					}
-				})
-			}
+					})
+				}
+			})
 		})
 	})
 }
 
-func (sc *ScheduleEl) renderAgenda(c *ui.Context, tok theme.Tokens, cur time.Time, events []ScheduleEvent) {
-	st := sc.state
+func resolveEventAccent(tok theme.Tokens, ev ScheduleEvent) (accent, fg s.Color, ok bool) {
+	accent, _, _, fg = toneColors(tok, ev.Tone)
+	if ev.Tone == ToneNeutral {
+		accent = tok.Accent
+		fg = tok.Accent
+	}
+	if ev.Color.IsSet() {
+		accent = ev.Color
+		fg = ev.Color
+	}
+	return accent, fg, true
+}
+
+func (sc *ScheduleEl) renderAgenda(cur time.Time, readEvents func() []ScheduleEvent) {
 	dayStart := time.Date(cur.Year(), cur.Month(), cur.Day(), 0, 0, 0, 0, cur.Location())
 	dayEnd := dayStart.AddDate(0, 0, 1)
 
-	var dayEvents []ScheduleEvent
-	for _, ev := range events {
-		if ev.End.After(dayStart) && ev.Start.Before(dayEnd) {
-			dayEvents = append(dayEvents, ev)
+	dayEventsMemo := ui.NewMemoFunc(func() []ScheduleEvent {
+		var list []ScheduleEvent
+		for _, ev := range readEvents() {
+			if ev.End.After(dayStart) && ev.Start.Before(dayEnd) {
+				list = append(list, ev)
+			}
 		}
-	}
-	sort.Slice(dayEvents, func(i, j int) bool {
-		return dayEvents[i].Start.Before(dayEvents[j].Start)
-	})
+		sort.Slice(list, func(i, j int) bool {
+			return list[i].Start.Before(list[j].Start)
+		})
+		return list
+	}, nil)
 
-	Scroll(c).FillWidth().Grow(1).Children(func() {
-		if len(dayEvents) == 0 {
-			EmptyState(c, "No Events Scheduled", fmt.Sprintf("Nothing planned for %s.", cur.Format("Jan 2, 2006"))).
+	Scroll().Style(s.Width(s.Fill), s.Grow(1)).Children(func() {
+		ui.Show(func() bool { return len(dayEventsMemo.Get()) == 0 }, func() {
+			EmptyState("No Events Scheduled", fmt.Sprintf("Nothing planned for %s.", cur.Format("Jan 2, 2006"))).
 				Compact().
 				Fill()
-			return
-		}
-
-		ui.Column(c).FillWidth().Padding(12).Gap(8).Children(func() {
-			for _, ev := range dayEvents {
-				item := ev
-				accent, _, _, fg := toneColors(tok, item.Tone)
-				if item.Tone == ToneNeutral {
-					accent = tok.Accent
-					fg = tok.Accent
-				}
-				if item.Color != (ui.Color{}) {
-					accent = item.Color
-					fg = item.Color
-				}
-
-				isSel := st.selectedID != "" && st.selectedID == item.ID
-				card := ui.ButtonBase(c).
-					FillWidth().
-					Padding(10, 12).
-					Row().
-					AlignItems(ui.Center).
-					Gap(12).
-					Radius(8).
-					Cursor(ui.CursorPointer).
-					Transition(motion.ColorTransition())
-
-				bg := tok.BgCanvas
-				border := tok.BorderSubtle
-				if isSel {
-					border = accent
-					bg = cachedMixOklab(accent, tok.BgSurface, 0.86)
-				} else if card.Pressed() {
-					bg = tok.BgPressed
-				} else if card.Hovered() {
-					bg = tok.BgHover
-					border = tok.BorderStrong
-				}
-
-				card.Background(bg).Border(1, border).Children(func() {
-					ui.Box(c).Width(3).Height(30).Radius(1.5).Shrink(0).Background(accent)
-
-					ui.Column(c).Width(92).Shrink(0).Gap(2).Children(func() {
-						ui.Text(c, item.Start.Format("15:04")).
-							SingleLine().
-							Font("monospace").
-							FontSize(12).
-							FontWeight(600).
-							TextColor(fg)
-						ui.Text(c, item.End.Format("15:04")).
-							SingleLine().
-							Font("monospace").
-							FontSize(11).
-							TextColor(tok.TextSecondary)
+		}, func() {
+			ui.Column().Style(s.Width(s.Fill), s.Padding(12), s.Gap(8)).Children(func() {
+				ui.For(dayEventsMemo.Get, func(ev ScheduleEvent) string {
+					return fmt.Sprintf("%s|%s|%s|%d|%d", ev.ID, ev.Title, ev.Location, ev.Start.UnixNano(), ev.End.UnixNano())
+				}, func(item ScheduleEvent) {
+					isSel := ui.NewMemo(func() bool {
+						sid := sc.selectedID.Get()
+						return sid != "" && sid == item.ID
 					})
 
-					ui.Column(c).Grow(1).Gap(2).Children(func() {
-						ui.Text(c, item.Title).
-							SingleLine().
-							FontSize(tok.Type.Body).
-							FontWeight(600).
-							TextColor(tok.TextPrimary)
-						if item.Location != "" {
-							ui.Text(c, item.Location).
-								SingleLine().
-								FontSize(tok.Type.Caption).
-								TextColor(tok.TextSecondary)
-						}
-					})
+					ui.ButtonBase().
+						Label(item.Title).
+						Style(
+							s.Width(s.Fill),
+							s.Padding(10, 12),
+							s.Direction(s.Horizontal),
+							s.Align(s.Center),
+							s.Gap(12),
+							s.Radius(8),
+							s.BorderWidth(1),
+							s.Cursor(s.CursorPointer),
+							motion.ColorTransition(),
+							s.Dynamic(func() s.Attr {
+								tok := sc.tokSig.Get()
+								accent, _, _ := resolveEventAccent(tok, item)
+								if isSel.Get() {
+									return s.Of(
+										s.Background(cachedMixOklab(accent, tok.BgSurface, 0.86)),
+										s.BorderColor(accent),
+									)
+								}
+								return s.Of(
+									s.Background(tok.BgCanvas),
+									s.BorderColor(tok.BorderSubtle),
+									s.Hover(s.Background(tok.BgHover), s.BorderColor(tok.BorderStrong)),
+									s.Pressed(s.Background(tok.BgPressed)),
+								)
+							}),
+						).
+						OnClick(func() {
+							sc.selectedID.Set(item.ID)
+							if sc.onEventClick != nil {
+								sc.onEventClick(item)
+							}
+						}).
+						Children(func() {
+							ui.Box().Style(
+								s.Width(3),
+								s.Height(30),
+								s.Radius(1.5),
+								s.NoShrink(true),
+								s.Dynamic(func() s.Attr {
+									accent, _, _ := resolveEventAccent(sc.tokSig.Get(), item)
+									return s.Background(accent)
+								}),
+							)
+
+							ui.Column().Style(s.Width(92), s.NoShrink(true), s.Gap(2)).Children(func() {
+								ui.Text(item.Start.Format("15:04")).Style(
+									s.SingleLine(true),
+									s.Font("monospace"),
+									s.FontSize(12),
+									s.FontWeight(s.Semibold),
+									s.Dynamic(func() s.Attr {
+										_, fg, _ := resolveEventAccent(sc.tokSig.Get(), item)
+										return s.TextColor(fg)
+									}),
+								)
+								ui.Text(item.End.Format("15:04")).Style(
+									s.SingleLine(true),
+									s.Font("monospace"),
+									s.FontSize(11),
+									s.Dynamic(func() s.Attr { return s.TextColor(sc.tokSig.Get().TextSecondary) }),
+								)
+							})
+
+							ui.Column().Style(s.Grow(1), s.Gap(2)).Children(func() {
+								ui.Text(item.Title).Style(
+									s.SingleLine(true),
+									s.FontWeight(s.Semibold),
+									s.Dynamic(func() s.Attr {
+										tok := sc.tokSig.Get()
+										return s.Of(s.FontSize(tok.Type.Body), s.TextColor(tok.TextPrimary))
+									}),
+								)
+								if item.Location != "" {
+									ui.Text(item.Location).Style(
+										s.SingleLine(true),
+										s.Dynamic(func() s.Attr {
+											tok := sc.tokSig.Get()
+											return s.Of(s.FontSize(tok.Type.Caption), s.TextColor(tok.TextSecondary))
+										}),
+									)
+								}
+							})
+						})
 				})
-
-				if card.Clicked() {
-					st.selectedID = item.ID
-					sc.clickedEv = item
-					sc.hasClicked = true
-				}
-			}
+			})
 		})
 	})
 }
@@ -616,16 +787,16 @@ func layoutDayEvents(dayStart, gridMin, gridMax time.Time, startH, endH int, eve
 		if !ev.End.After(gridMin) || !ev.Start.Before(gridMax) {
 			continue
 		}
-		s := ev.Start
-		if s.Before(gridMin) {
-			s = gridMin
+		st := ev.Start
+		if st.Before(gridMin) {
+			st = gridMin
 		}
-		e := ev.End
-		if e.After(gridMax) {
-			e = gridMax
+		en := ev.End
+		if en.After(gridMax) {
+			en = gridMax
 		}
-		sMin := float32(s.Sub(gridMin).Minutes())
-		eMin := float32(e.Sub(gridMin).Minutes())
+		sMin := float32(st.Sub(gridMin).Minutes())
+		eMin := float32(en.Sub(gridMin).Minutes())
 		if sMin < 0 {
 			sMin = 0
 		}
@@ -694,86 +865,60 @@ func startOfWeek(d time.Time, first time.Weekday) time.Time {
 	return time.Date(d.Year(), d.Month(), d.Day()-diff, 0, 0, 0, 0, d.Location())
 }
 
-func (sc *ScheduleEl) sync() {
-	if sc.bordered {
-		sc.root.Border(1, sc.tok.BorderSubtle)
-	} else {
-		sc.root.Border(0, ui.Transparent)
-	}
-}
-
-func (sc *ScheduleEl) requestRefresh() {
-	if sc.state != nil {
-		sc.state.cfgPulse = 1 - sc.state.cfgPulse
-		sc.root.AnimateTo("cfg", sc.state.cfgPulse, motion.ColorFade)
-	}
-}
-
 // FirstWeekday sets the first column weekday in Week view (default time.Sunday).
 func (sc *ScheduleEl) FirstWeekday(d time.Weekday) *ScheduleEl {
-	if sc.state != nil && sc.state.firstDay != d {
-		sc.state.firstDay = d
-		sc.requestRefresh()
-	}
+	sc.firstDay.Set(d)
 	return sc
 }
 
 // HourRange sets the visible start and end hours (24h, e.g. 8, 21).
 func (sc *ScheduleEl) HourRange(startHour, endHour int) *ScheduleEl {
-	if sc.state != nil && endHour > startHour && startHour >= 0 && endHour <= 24 {
-		if sc.state.startHour != startHour || sc.state.endHour != endHour {
-			sc.state.startHour = startHour
-			sc.state.endHour = endHour
-			sc.requestRefresh()
-		}
+	if endHour > startHour && startHour >= 0 && endHour <= 24 {
+		sc.startHour.Set(startHour)
+		sc.endHour.Set(endHour)
 	}
 	return sc
 }
 
 // View switches between ScheduleWeek and ScheduleAgenda.
 func (sc *ScheduleEl) View(v ScheduleView) *ScheduleEl {
-	if sc.state != nil && sc.state.viewIdx != int(v) {
-		sc.state.viewIdx = int(v)
-		sc.requestRefresh()
-	}
+	sc.viewIdx.Set(int(v))
 	return sc
 }
 
 // Height fixes the schedule widget height in DIPs.
 func (sc *ScheduleEl) Height(h float32) *ScheduleEl {
-	sc.root.Height(h)
+	sc.root.Style(s.Height(h))
 	return sc
 }
 
 // Fill stretches the schedule widget to fill its parent.
 func (sc *ScheduleEl) Fill() *ScheduleEl {
-	sc.root.Fill()
+	sc.root.Style(s.Width(s.Fill), s.Height(s.Fill))
 	return sc
 }
 
 // Borderless removes the outer 1px border.
 func (sc *ScheduleEl) Borderless() *ScheduleEl {
-	sc.bordered = false
-	sc.sync()
+	sc.bordered.Set(false)
 	return sc
 }
 
 // SelectedID returns the ID of the currently selected event, if any.
 func (sc *ScheduleEl) SelectedID() string {
-	if sc.state == nil {
-		return ""
-	}
-	return sc.state.selectedID
+	return sc.selectedID.Get()
 }
 
-// ClickedEvent reports whether an event block or agenda card was clicked this frame.
-func (sc *ScheduleEl) ClickedEvent() (ScheduleEvent, bool) {
-	return sc.clickedEv, sc.hasClicked
+// OnChange registers a callback invoked when the selected date changes via navigation controls.
+func (sc *ScheduleEl) OnChange(fn func()) *ScheduleEl {
+	sc.onChange = fn
+	return sc
 }
 
-// Changed reports whether the active date changed via navigation controls.
-func (sc *ScheduleEl) Changed() bool {
-	return sc.changed
+// OnEventClick registers a callback invoked when an event block or agenda card is clicked.
+func (sc *ScheduleEl) OnEventClick(fn func(ScheduleEvent)) *ScheduleEl {
+	sc.onEventClick = fn
+	return sc
 }
 
 // Element returns the underlying ui.Element.

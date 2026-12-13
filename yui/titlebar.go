@@ -3,6 +3,7 @@ package yui
 import (
 	"reflect"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/ScaredCube/Yurui/motion"
@@ -26,20 +27,20 @@ type WindowController interface {
 	Close()
 }
 
-func paintWindowMinimize(p *ui.Painter, r ui.Rect, col ui.Color) {
+func paintWindowMinimize(p *ui.Painter, r ui.Rect, col s.Color) {
 	cx := r.X + r.W/2
 	cy := r.Y + r.H/2
 	p.Fill(ui.Rect{X: cx - 5, Y: cy - 0.6, W: 10, H: 1.2}, col, 0.6)
 }
 
-func paintWindowMaximize(p *ui.Painter, r ui.Rect, maximized bool, col ui.Color) {
+func paintWindowMaximize(p *ui.Painter, r ui.Rect, maximized bool, col s.Color) {
 	cx := r.X + r.W/2
 	cy := r.Y + r.H/2
 	if !maximized {
-		p.Stroke(ui.Rect{X: cx - 4.5, Y: cy - 4.5, W: 9, H: 9}, col, 1.5, 1.2)
+		p.Border(ui.Rect{X: cx - 4.5, Y: cy - 4.5, W: 9, H: 9}, col, 1.2, 1.5)
 		return
 	}
-	p.Stroke(ui.Rect{X: cx - 4.5, Y: cy - 2.5, W: 7.5, H: 7.5}, col, 1.2, 1.2)
+	p.Border(ui.Rect{X: cx - 4.5, Y: cy - 2.5, W: 7.5, H: 7.5}, col, 1.2, 1.2)
 	var back ui.Path
 	back.MoveTo(cx-2.5, cy-2.5).
 		LineTo(cx-2.5, cy-4.5).
@@ -49,7 +50,7 @@ func paintWindowMaximize(p *ui.Painter, r ui.Rect, maximized bool, col ui.Color)
 	p.StrokePath(&back, 1.2, col)
 }
 
-func paintWindowClose(p *ui.Painter, r ui.Rect, col ui.Color) {
+func paintWindowClose(p *ui.Painter, r ui.Rect, col s.Color) {
 	cx := r.X + r.W/2
 	cy := r.Y + r.H/2
 	var d1, d2 ui.Path
@@ -63,265 +64,317 @@ func paintWindowClose(p *ui.Painter, r ui.Rect, col ui.Color) {
 // maximize support and theme-aware active/inactive states.
 type TitleBarEl struct {
 	root         ui.Element
-	leadRow      ui.Element
 	iconSlot     ui.Element
 	trailingSlot ui.Element
-	minBtn       ui.Element
-	maxBtn       ui.Element
-	closeBtn     ui.Element
-	tok          theme.Tokens
-	height       float32
-	leftInset    float32
-	rightInset   float32
-	bg           ui.Color
-	hasBg        bool
-	borderBottom bool
-	hasIcon      bool
-	hasTrailing  bool
-	active       bool
+	height       *ui.Signal[float32]
+	bg           *ui.Signal[s.Color]
+	hasBg        *ui.Signal[bool]
+	borderBottom *ui.Signal[bool]
+	hasIcon      *ui.Signal[bool]
+	hasTrailing  *ui.Signal[bool]
+	maxOverride  *ui.Signal[func() bool]
+	hasMaxOver   *ui.Signal[bool]
 }
 
 // TitleBar creates a custom draggable title bar styled from the active theme.
 // Pass "" for subtitle to omit it.
-func TitleBar(c *ui.Context, title, subtitle string, win WindowController) *TitleBarEl {
-	tok := theme.Current(c)
-	tb := c.TitleBar()
-
-	h := float32(36)
-	if tb.Height > h {
-		h = tb.Height
+func TitleBar[T, S ui.StringValue](title T, subtitle S, win WindowController) *TitleBarEl {
+	c := ui.Current()
+	var tbReader ui.Reader[ui.TitleBar]
+	var activeReader ui.Reader[bool]
+	if c != nil {
+		tbReader = c.TitleBar()
+		activeReader = c.WindowActive()
+	} else {
+		tbReader = ui.NewSignal(ui.TitleBar{})
+		activeReader = ui.NewSignal(true)
 	}
-	leftInset := float32(14)
-	if tb.Left > 0 && tb.Left+10 > leftInset {
-		leftInset = tb.Left + 10
-	}
-	rightInset := tb.Right
-	active := c.WindowActive()
 
-	root := ui.Row(c).
-		FillWidth().
-		Shrink(0).
+	t := &TitleBarEl{
+		height:       ui.NewSignal(float32(0)).OwnedWrite(),
+		bg:           ui.NewSignal(s.Color{}).OwnedWrite(),
+		hasBg:        ui.NewSignal(false).OwnedWrite(),
+		borderBottom: ui.NewSignal(false).OwnedWrite(),
+		hasIcon:      ui.NewSignal(false).OwnedWrite(),
+		hasTrailing:  ui.NewSignal(false).OwnedWrite(),
+		maxOverride:  ui.NewSignalFunc(func() bool { return false }, nil).OwnedWrite(),
+		hasMaxOver:   ui.NewSignal(false).OwnedWrite(),
+	}
+	tokSig := theme.Signal()
+
+	barHeight := ui.NewMemo(func() float32 {
+		h := float32(36)
+		if override := t.height.Get(); override > 0 {
+			h = override
+		} else if tb := tbReader.Get(); tb.Height > h {
+			h = tb.Height
+		}
+		return h
+	})
+	leftInset := ui.NewMemo(func() float32 {
+		left := float32(14)
+		if tb := tbReader.Get(); tb.Left > 0 && tb.Left+10 > left {
+			left = tb.Left + 10
+		}
+		return left
+	})
+	rightInset := ui.NewMemo(func() float32 {
+		return tbReader.Get().Right
+	})
+
+	isMaximized := ui.NewMemo(func() bool {
+		if t.hasMaxOver.Get() {
+			return t.maxOverride.Get()()
+		}
+		return !isNilWindow(win) && win.IsMaximized()
+	})
+
+	getSubtitle := stringGetter(subtitle)
+
+	t.root = ui.Row().
 		DragWindow().
-		AlignItems(ui.Center).
-		Justify(ui.SpaceBetween)
-
-	var leadRow, iconSlot, trailingSlot, minBtn, maxBtn, closeBtn ui.Element
-
-	root.Children(func() {
-		leadRow = ui.Row(c).AlignItems(ui.Center).Shrink(0)
-		leadRow.Children(func() {
-			iconSlot = ui.Row(c).AlignItems(ui.Center).Shrink(0)
-
-			ui.Row(c).AlignItems(ui.Center).Gap(6).Shrink(0).Children(func() {
-				titleCol := tok.TextPrimary
-				if !active {
-					titleCol = tok.TextSecondary
+		Style(
+			s.Width(s.Fill),
+			s.NoShrink(true),
+			s.Align(s.Center),
+			s.Justify(s.SpaceBetween),
+			s.Dynamic(func() s.Attr {
+				tok := tokSig.Get()
+				bg := tok.BgSurface
+				if t.hasBg.Get() {
+					bg = t.bg.Get()
 				}
-				ui.Text(c, title).
-					SingleLine().
-					FontSize(12.5).
-					FontWeight(600).
-					TextColor(titleCol)
+				bw := float32(0)
+				bc := s.Transparent
+				if t.borderBottom.Get() {
+					bw = 1
+					bc = tok.BorderSubtle
+				}
+				return s.Of(
+					s.Height(barHeight.Get()),
+					s.Padding(0, rightInset.Get(), 0, leftInset.Get()),
+					s.Background(bg),
+					s.BorderWidth(0, 0, bw, 0),
+					s.BorderColor(bc),
+				)
+			}),
+		).
+		Children(func() {
+			ui.Row().Style(s.Align(s.Center), s.NoShrink(true)).Children(func() {
+				t.iconSlot = ui.Row().Style(
+					s.Align(s.Center),
+					s.NoShrink(true),
+					s.Dynamic(func() s.Attr {
+						if !t.hasIcon.Get() {
+							return s.MarginRight(0)
+						}
+						op := float32(1)
+						if !activeReader.Get() {
+							op = 0.65
+						}
+						return s.Of(s.MarginRight(8), s.Opacity(op))
+					}),
+				)
 
-				if subtitle != "" {
-					subCol := tok.TextSecondary
-					if !active {
-						subCol = tok.TextDisabled
+				ui.Row().Style(s.Align(s.Center), s.Gap(6), s.NoShrink(true)).Children(func() {
+					ui.Text(title).Style(
+						s.SingleLine(true),
+						s.FontSize(12.5),
+						s.FontWeight(600),
+						s.Dynamic(func() s.Attr {
+							tok := tokSig.Get()
+							col := tok.TextPrimary
+							if !activeReader.Get() {
+								col = tok.TextSecondary
+							}
+							return s.TextColor(col)
+						}),
+					)
+
+					ui.Show(func() bool { return getSubtitle() != "" }, func() {
+						ui.Row().Style(s.Align(s.Center), s.Gap(6), s.NoShrink(true)).Children(func() {
+							ui.Text("·").Style(
+								s.SingleLine(true),
+								s.FontSize(12),
+								s.Dynamic(func() s.Attr { return s.TextColor(tokSig.Get().TextDisabled) }),
+							)
+							ui.Text(getSubtitle).Style(
+								s.SingleLine(true),
+								s.FontSize(12),
+								s.Dynamic(func() s.Attr {
+									tok := tokSig.Get()
+									col := tok.TextSecondary
+									if !activeReader.Get() {
+										col = tok.TextDisabled
+									}
+									return s.TextColor(col)
+								}),
+							)
+						})
+					})
+				})
+			})
+
+			ui.Box().Style(s.Grow(1))
+
+			t.trailingSlot = ui.Row().Style(
+				s.Align(s.Center),
+				s.Gap(6),
+				s.NoShrink(true),
+				s.Dynamic(func() s.Attr {
+					if t.hasTrailing.Get() {
+						return s.MarginRight(10)
 					}
-					ui.Text(c, "·").
-						SingleLine().
-						FontSize(12).
-						TextColor(tok.TextDisabled)
-					ui.Text(c, subtitle).
-						SingleLine().
-						FontSize(12).
-						TextColor(subCol)
+					return s.MarginRight(0)
+				}),
+			)
+
+			ui.Show(func() bool { return rightInset.Get() == 0 && !isNilWindow(win) }, func() {
+				captionGlyph := func(p *ui.Painter, tok theme.Tokens) s.Color {
+					if p.Pressed() || p.Hovered() {
+						return tok.TextPrimary
+					}
+					if !activeReader.Peek() {
+						return tok.TextDisabled
+					}
+					return tok.TextSecondary
 				}
+
+				ui.Row().Style(s.NoShrink(true), s.Align(s.Center)).Children(func() {
+					minBtn := ui.ButtonBase().
+						Label("Minimize").
+						Style(
+							s.Width(46),
+							motion.ColorTransition(),
+							s.Dynamic(func() s.Attr {
+								tok := tokSig.Get()
+								return s.Of(
+									s.Height(barHeight.Get()),
+									s.Background(s.Transparent),
+									s.Hover(s.Background(tok.BgHover)),
+									s.Pressed(s.Background(tok.BgPressed)),
+								)
+							}),
+						).
+						OnClick(win.Minimize).
+						Draw(func(p *ui.Painter, r ui.Rect) {
+							paintWindowMinimize(p, r, captionGlyph(p, tokSig.Peek()))
+						})
+
+					var lastMax bool
+					maxBtn := ui.ButtonBase().
+						MaximizeButton().
+						Label(func() string {
+							if isMaximized.Get() {
+								return "Restore"
+							}
+							return "Maximize"
+						}).
+						Style(
+							s.Width(46),
+							motion.ColorTransition(),
+							s.Dynamic(func() s.Attr {
+								tok := tokSig.Get()
+								return s.Of(
+									s.Height(barHeight.Get()),
+									s.Background(s.Transparent),
+									s.Hover(s.Background(tok.BgHover)),
+									s.Pressed(s.Background(tok.BgPressed)),
+								)
+							}),
+						).
+						OnClick(win.ToggleMaximize).
+						Draw(func(p *ui.Painter, r ui.Rect) {
+							paintWindowMaximize(p, r, lastMax, captionGlyph(p, tokSig.Peek()))
+						})
+
+					closeBtn := ui.ButtonBase().
+						Label("Close").
+						Style(
+							s.Width(46),
+							motion.ColorTransition(),
+							s.Dynamic(func() s.Attr {
+								return s.Of(
+									s.Height(barHeight.Get()),
+									s.Background(s.Transparent),
+									s.Hover(s.Background(s.Hex("#C42B1C"))),
+									s.Pressed(s.Background(s.Hex("#A42619"))),
+								)
+							}),
+						).
+						OnClick(win.Close).
+						Draw(func(p *ui.Painter, r ui.Rect) {
+							tok := tokSig.Peek()
+							fg := captionGlyph(p, tok)
+							if p.Hovered() || p.Pressed() {
+								fg = s.Hex("#FFFFFF")
+							}
+							paintWindowClose(p, r, fg)
+						})
+
+					ui.Effect(func() {
+						tokSig.Get()
+						activeReader.Get()
+						lastMax = isMaximized.Get()
+						minBtn.Repaint()
+						maxBtn.Repaint()
+						closeBtn.Repaint()
+					})
+				})
 			})
 		})
 
-		ui.Box(c).Grow(1)
-
-		trailingSlot = ui.Row(c).AlignItems(ui.Center).Gap(6).Shrink(0)
-
-		if tb.Right == 0 && !isNilWindow(win) {
-			idleGlyph := tok.TextSecondary
-			if !active {
-				idleGlyph = tok.TextDisabled
-			}
-
-			ui.Row(c).Shrink(0).AlignItems(ui.Center).Children(func() {
-				minBtn = ui.ButtonBase(c).
-					Width(46).
-					Center().
-					Label("Minimize").
-					Transition(motion.ColorTransition())
-				minBg, minFg := ui.Transparent, idleGlyph
-				if minBtn.Pressed() {
-					minBg, minFg = tok.BgPressed, tok.TextPrimary
-				} else if minBtn.Hovered() {
-					minBg, minFg = tok.BgHover, tok.TextPrimary
-				}
-				minBtn.Background(minBg).Draw(func(p *ui.Painter, r ui.Rect) {
-					paintWindowMinimize(p, r, minFg)
-				})
-				if minBtn.Clicked() {
-					win.Minimize()
-				}
-
-				maximized := win.IsMaximized()
-				maxLabel := "Maximize"
-				if maximized {
-					maxLabel = "Restore"
-				}
-				maxBtn = ui.ButtonBase(c).
-					Width(46).
-					Center().
-					MaximizeButton().
-					Label(maxLabel).
-					Transition(motion.ColorTransition())
-				maxBg, maxFg := ui.Transparent, idleGlyph
-				if maxBtn.Pressed() {
-					maxBg, maxFg = tok.BgPressed, tok.TextPrimary
-				} else if maxBtn.Hovered() {
-					maxBg, maxFg = tok.BgHover, tok.TextPrimary
-				}
-				maxBtn.Background(maxBg).Draw(func(p *ui.Painter, r ui.Rect) {
-					paintWindowMaximize(p, r, maximized, maxFg)
-				})
-				if maxBtn.Clicked() {
-					win.ToggleMaximize()
-				}
-
-				closeBtn = ui.ButtonBase(c).
-					Width(46).
-					Center().
-					Label("Close").
-					Transition(motion.ColorTransition())
-				closeBg, closeFg := ui.Transparent, idleGlyph
-				if closeBtn.Pressed() {
-					closeBg, closeFg = ui.Hex("#A42619"), ui.Hex("#FFFFFF")
-				} else if closeBtn.Hovered() {
-					closeBg, closeFg = ui.Hex("#C42B1C"), ui.Hex("#FFFFFF")
-				}
-				closeBtn.Background(closeBg).Draw(func(p *ui.Painter, r ui.Rect) {
-					paintWindowClose(p, r, closeFg)
-				})
-				if closeBtn.Clicked() {
-					win.Close()
-				}
-			})
-		}
-	})
-
-	t := &TitleBarEl{
-		root:         root,
-		leadRow:      leadRow,
-		iconSlot:     iconSlot,
-		trailingSlot: trailingSlot,
-		minBtn:       minBtn,
-		maxBtn:       maxBtn,
-		closeBtn:     closeBtn,
-		tok:          tok,
-		height:       h,
-		leftInset:    leftInset,
-		rightInset:   rightInset,
-		active:       active,
-	}
-	t.sync()
 	return t
 }
 
-func (t *TitleBarEl) sync() {
-	tok := t.tok
-	bg := tok.BgSurface
-	if t.hasBg {
-		bg = t.bg
-	}
-
-	t.root.
-		Height(t.height).
-		Padding(0, t.rightInset, 0, t.leftInset).
-		Background(bg)
-
-	if t.borderBottom {
-		t.root.BorderWidth(0, 0, 1, 0).BorderColor(tok.BorderSubtle)
-	} else {
-		t.root.BorderWidth(0, 0, 0, 0).BorderColor(ui.Transparent)
-	}
-
-	if t.iconSlot != (ui.Element{}) {
-		if t.hasIcon {
-			opacity := float32(1)
-			if !t.active {
-				opacity = 0.65
-			}
-			t.iconSlot.MarginRight(8).Opacity(opacity)
-		} else {
-			t.iconSlot.MarginRight(0)
-		}
-	}
-
-	if t.trailingSlot != (ui.Element{}) {
-		if t.hasTrailing {
-			t.trailingSlot.MarginRight(10)
-		} else {
-			t.trailingSlot.MarginRight(0)
-		}
-	}
-
-	for _, btn := range []ui.Element{t.minBtn, t.maxBtn, t.closeBtn} {
-		if btn != (ui.Element{}) {
-			btn.Height(t.height)
-		}
-	}
+// Maximized binds an optional reactive maximized state override (such as a window signal).
+// Accepts bool, func() bool, or ui.Reader[bool].
+func (t *TitleBarEl) Maximized(v any) *TitleBarEl {
+	t.maxOverride.Set(anyBoolGetter(v))
+	t.hasMaxOver.Set(true)
+	return t
 }
 
 // Height sets the title bar height in DIPs.
 func (t *TitleBarEl) Height(h float32) *TitleBarEl {
 	if h > 0 {
-		t.height = h
+		t.height.Set(h)
 	}
-	t.sync()
 	return t
 }
 
 // Background overrides the title bar surface background color.
-func (t *TitleBarEl) Background(c ui.Color) *TitleBarEl {
-	t.bg = c
-	t.hasBg = true
-	t.sync()
+func (t *TitleBarEl) Background(c s.Color) *TitleBarEl {
+	t.bg.Set(c)
+	t.hasBg.Set(c.IsSet())
 	return t
 }
 
 // BorderBottom toggles a 1px bottom hairline border on the title bar.
 func (t *TitleBarEl) BorderBottom(show bool) *TitleBarEl {
-	t.borderBottom = show
-	t.sync()
+	t.borderBottom.Set(show)
 	return t
 }
 
 // Icon renders a custom leading icon before the title. When omitted (or fn is nil),
 // no icon slot or spacing is shown.
 func (t *TitleBarEl) Icon(fn func()) *TitleBarEl {
-	if fn == nil || t.iconSlot == (ui.Element{}) {
+	if fn == nil || !t.iconSlot.Valid() {
 		return t
 	}
-	t.hasIcon = true
+	t.hasIcon.Set(true)
 	t.iconSlot.Children(fn)
-	t.sync()
 	return t
 }
 
 // Trailing mounts custom toolbar controls on the right side of the title bar
 // before the window caption buttons.
 func (t *TitleBarEl) Trailing(fn func()) *TitleBarEl {
-	if fn == nil || t.trailingSlot == (ui.Element{}) {
+	if fn == nil || !t.trailingSlot.Valid() {
 		return t
 	}
-	t.hasTrailing = true
+	t.hasTrailing.Set(true)
 	t.trailingSlot.Children(fn)
-	t.sync()
 	return t
 }
 
