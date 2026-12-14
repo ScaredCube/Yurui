@@ -20,6 +20,13 @@ type PopoverScope struct {
 // Popover renders a floating panel anchored to anchor while open is true.
 // Clicking outside or pressing Escape closes the popover automatically.
 func Popover(anchor ui.Element, open *ui.Signal[bool], fn func(p *PopoverScope), place ...ui.Placement) {
+	if len(place) == 0 {
+		place = []ui.Placement{{Side: ui.SideBottom, Align: s.Start, Offset: 6}}
+	} else if place[0].Offset == 0 {
+		p := place[0]
+		p.Offset = 6
+		place = []ui.Placement{p}
+	}
 	tokSig := theme.Signal()
 	ui.PopoverBase(anchor, open, func(panel ui.Element) {
 		frosted := ui.NewSignal(false).OwnedWrite()
@@ -28,7 +35,6 @@ func Popover(anchor ui.Element, open *ui.Signal[bool], fn func(p *PopoverScope),
 			s.MinWidth(220),
 			s.Padding(14),
 			s.Gap(10),
-			s.MarginTop(6),
 			s.BorderWidth(1),
 			motion.OverlayTransition(),
 			s.Dynamic(func() s.Attr {

@@ -2,12 +2,14 @@ package yui_test
 
 import (
 	"fmt"
+	"slices"
 	"testing"
 	"time"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"github.com/ScaredCube/Yurui/motion"
 	"github.com/ScaredCube/Yurui/theme"
 	"github.com/ScaredCube/Yurui/yui"
 )
@@ -46,6 +48,9 @@ func TestReactiveGraphZeroDiagnostics(t *testing.T) {
 	sliderVal := ui.NewSignal(0.5)
 	stepVal := ui.NewSignal(5.0)
 	inputVal := ui.NewSignal("hello")
+	passVal := ui.NewSignal("secret-123")
+	totp4Val := ui.NewSignal("1234")
+	totp6Val := ui.NewSignal("482916")
 	areaVal := ui.NewSignal("multi\nline")
 	codeVal := ui.NewSignal(`{"ok":true}`)
 	ddVal := ui.NewSignal(0)
@@ -58,74 +63,131 @@ func TestReactiveGraphZeroDiagnostics(t *testing.T) {
 	editRows := ui.NewSignalFunc([]testEditRow{
 		{ID: 1, Enabled: ui.NewSignal(true), Key: ui.NewSignal("HOST")},
 	}, nil)
+	sbMode := ui.NewSignal(yui.SidebarExpanded)
+	sbSel := ui.NewSignal("nav-1")
+	sbWidth := ui.NewSignal[float32](220)
+	sbSecOpen := ui.NewSignal(true)
+	inspOpen := ui.NewSignal(false)
+	drawerOpen := ui.NewSignal(false)
+	splitSize := ui.NewSignal[float32](160)
+	splitCollapsed := ui.NewSignal(false)
 
 	tt := ui.NewTester(func() {
 		theme.Apply(theme.Dark(theme.PresetLavender))
-		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
-			yui.TitleBar("Yurui", "Diagnostics", nil)
-			yui.Scroll().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
-				ui.Column().Style(s.Width(s.Fill), s.Gap(8), s.Padding(12)).Children(func() {
-					btn := yui.Button("Action")
-					yui.Tooltip(btn.Element(), "Button tooltip")
-					yui.IconButton("Icon Action", yui.IconPlus())
-
-					popBtn := yui.Button("Open Popover").OnClick(func() { popOpen.Set(!popOpen.Peek()) })
-					yui.Popover(popBtn.Element(), popOpen, func(p *yui.PopoverScope) {
-						p.Width(180)
-						ui.Text("Popover body")
-					})
-					yui.Button("Open Dialog").OnClick(func() { dlgOpen.Set(true) })
-					yui.Button("Trigger Toast").OnClick(func() {
-						yui.ShowToast("Saved", "Diagnostic toast", yui.ToneSuccess)
-					})
-
-					yui.Checkbox(checked, "Accept terms")
-					yui.Switch(switched, "Enable sync")
-					yui.RadioGroup(func() {
-						yui.Radio(radioVal, "one", "Option One")
-						yui.Radio(radioVal, "two", "Option Two")
-					})
-					yui.Slider(sliderVal, 0, 1).Width(200)
-					yui.StepSlider(stepVal, 0, 10, 1).Width(200)
-					yui.Input(inputVal).Label("Search").Width(200)
-					yui.TextArea(areaVal).Label("Notes").Width(240).Height(72)
-					yui.Dropdown(ddVal, []string{"GET", "POST", "PUT"}).Width(140)
-
-					yui.Tabs(tabVal, "Overview", "Details")
-					yui.TabPanels(tabVal, func(idx int) {
-						if idx == 0 {
-							ui.Text("Panel 0")
-						} else {
-							ui.Text("Panel 1")
-						}
-					})
-
-					yui.Table(tableRows, func(r testRow) int { return r.ID }, []ui.TableColumn{
-						{Title: "Name", Width: 160},
-					}, func(r testRow, _ int) {
-						ui.Text(r.Name)
-					}).Select(tableSel).Height(120).FillWidth()
-
-					yui.EditTable(editRows, func(r testEditRow) uint64 { return r.ID }, []yui.EditColumn{
-						{Title: "Key", Grow: 1, MinWidth: 100},
-					}, func(r testEditRow) yui.EditRowMeta {
-						return yui.EditRowMeta{Key: r.ID, Enabled: r.Enabled}
-					}, func(r testEditRow, _ int) {
-						yui.InlineInput(r.Key).Label("Row Key")
-					})
-
-					yui.CodeEditor(codeVal, yui.LangJSON).Height(100).FillWidth()
-					yui.Calendar(calDate)
+		yui.AppShell(func(sh *yui.AppShellScope) {
+			sh.Top(func() {
+				yui.TitleBar("Yurui", "Diagnostics", nil).Trailing(func() {
+					yui.SidebarToggle(sbMode).Size(yui.SizeSM)
 				})
 			})
-
-			yui.Dialog(dlgOpen, func(d *yui.DialogScope) {
-				d.Header("Sample Dialog", "Verify dialog lifecycle")
-				d.Body(func() { ui.Text("Inside dialog") })
-				d.Footer(func() { yui.Button("Close Dialog").OnClick(d.Close) })
+			sh.Sidebar(func() {
+				yui.Sidebar(sbMode, sbSel, func(sc *yui.SidebarScope) {
+					sc.Header(func() { ui.Text("Workspace") })
+					sc.CollapsibleSection("MAIN", sbSecOpen, func() {
+						sc.Item("nav-1", yui.IconLayoutGrid(), "Overview").Badge("3").Shortcut("Ctrl+1")
+						sc.Item("nav-2", yui.IconSettings(), "Settings")
+					})
+					sc.Footer(func() { ui.Text("v1") })
+				}).Resizable(sbWidth, 160, 300)
 			})
-			yui.ToastViewport()
+			sh.Main(func() {
+				yui.PageHeader("Diagnostics", "Zero reactive warnings").Actions(func() {
+					yui.Button("Open Drawer").OnClick(func() { drawerOpen.Set(true) })
+				})
+				yui.Toolbar().Compact().
+					Leading(func() {
+						yui.Badge("Ready")
+						yui.VDivider().Height(14)
+					}).
+					Trailing(func() {
+						yui.Spacer()
+					})
+				yui.Scroll().Style(s.Width(s.Fill), s.Grow(1), s.MinHeight(0)).Children(func() {
+					ui.Column().Style(s.Width(s.Fill), s.Gap(8), s.Padding(12)).Children(func() {
+						btn := yui.Button("Action")
+						yui.Tooltip(btn.Element(), "Button tooltip", ui.Placement{Side: ui.SideRight})
+						yui.IconButton("Icon Action", yui.IconPlus())
+
+						popBtn := yui.Button("Open Popover").OnClick(func() { popOpen.Set(!popOpen.Peek()) })
+						yui.Popover(popBtn.Element(), popOpen, func(p *yui.PopoverScope) {
+							p.Width(180)
+							ui.Text("Popover body")
+						})
+						yui.Button("Open Dialog").OnClick(func() { dlgOpen.Set(true) })
+						yui.Button("Trigger Toast").OnClick(func() {
+							yui.ShowToast("Saved", "Diagnostic toast", yui.ToneSuccess)
+						})
+
+						yui.Checkbox(checked, "Accept terms")
+						yui.Switch(switched, "Enable sync")
+						yui.RadioGroup(func() {
+							yui.Radio(radioVal, "one", "Option One")
+							yui.Radio(radioVal, "two", "Option Two")
+						})
+						yui.Slider(sliderVal, 0, 1).Width(200)
+						yui.StepSlider(stepVal, 0, 10, 1).Width(200)
+						yui.Input(inputVal).Label("Search").Width(200)
+						yui.PasswordInput(passVal).Label("Secret").Width(200)
+						yui.TOTP4(totp4Val).Label("PIN")
+						yui.TOTP6(totp6Val).Label("TOTP")
+						yui.TextArea(areaVal).Label("Notes").Width(240).Height(72)
+						yui.Dropdown(ddVal, []string{"GET", "POST", "PUT"}).Width(140)
+
+						yui.Tabs(tabVal, "Overview", "Details")
+						yui.TabPanels(tabVal, func(idx int) {
+							if idx == 0 {
+								ui.Text("Panel 0")
+							} else {
+								ui.Text("Panel 1")
+							}
+						})
+
+						yui.Split(splitSize, func() {
+							ui.Text("Pane A")
+						}, func() {
+							ui.Text("Pane B")
+						}).Collapsed(splitCollapsed).Style(s.Height(80)).FillWidth()
+
+						yui.Table(tableRows, func(r testRow) int { return r.ID }, []ui.TableColumn{
+							{Title: "Name", Width: 160},
+						}, func(r testRow, _ int) {
+							ui.Text(r.Name)
+						}).Select(tableSel).Height(120).FillWidth()
+
+						yui.EditTable(editRows, func(r testEditRow) uint64 { return r.ID }, []yui.EditColumn{
+							{Title: "Key", Grow: 1, MinWidth: 100},
+						}, func(r testEditRow) yui.EditRowMeta {
+							return yui.EditRowMeta{Key: r.ID, Enabled: r.Enabled}
+						}, func(r testEditRow, _ int) {
+							yui.InlineInput(r.Key).Label("Row Key")
+						})
+
+						yui.CodeEditor(codeVal, yui.LangJSON).Height(100).FillWidth()
+						yui.Calendar(calDate)
+					})
+				})
+			})
+			sh.Inspector(inspOpen, func() {
+				ui.Text("Inspector Content")
+			})
+			sh.Bottom(func() {
+				yui.StatusBar().Leading(func() {
+					yui.StatusItem(yui.IconSuccess(), "OK").Tone(yui.ToneSuccess)
+				})
+			})
+		}).ResponsiveSidebar(sbMode, 700, 500)
+
+		yui.Drawer(drawerOpen, func(d *yui.DrawerScope) {
+			d.Header("Sample Drawer", "Verify drawer lifecycle")
+			d.Body(func() { ui.Text("Inside drawer") })
+			d.Footer(func() { yui.Button("Close Drawer").OnClick(d.Close) })
 		})
+		yui.Dialog(dlgOpen, func(d *yui.DialogScope) {
+			d.Header("Sample Dialog", "Verify dialog lifecycle")
+			d.Body(func() { ui.Text("Inside dialog") })
+			d.Footer(func() { yui.Button("Close Dialog").OnClick(d.Close) })
+		})
+		yui.ToastViewport()
 	}, 960, 800)
 	defer tt.Close()
 
@@ -1181,4 +1243,811 @@ func TestTextAreaDefaultHeightScrolls(t *testing.T) {
 		}
 		assertCleanReactiveGraph(t, tt)
 	})
+}
+
+func TestLayoutIconsParse(t *testing.T) {
+	icons := []struct {
+		name string
+		svg  *ui.SVG
+	}{
+		{"IconPanelLeft", yui.IconPanelLeft()},
+		{"IconPanelLeftClose", yui.IconPanelLeftClose()},
+		{"IconPanelLeftOpen", yui.IconPanelLeftOpen()},
+		{"IconPanelRight", yui.IconPanelRight()},
+		{"IconMenu", yui.IconMenu()},
+		{"IconLayoutGrid", yui.IconLayoutGrid()},
+		{"IconSliders", yui.IconSliders()},
+		{"IconLayers", yui.IconLayers()},
+		{"IconTerminal", yui.IconTerminal()},
+		{"IconSettings", yui.IconSettings()},
+		{"IconFolder", yui.IconFolder()},
+		{"IconEye", yui.IconEye()},
+		{"IconEyeOff", yui.IconEyeOff()},
+	}
+	for _, ic := range icons {
+		if ic.svg == nil {
+			t.Fatalf("expected %s to parse non-nil *ui.SVG", ic.name)
+		}
+	}
+}
+
+func TestSidebarModesAndGeometry(t *testing.T) {
+	mode := ui.NewSignal(yui.SidebarExpanded)
+	selected := ui.NewSignal("core")
+	secOpen := ui.NewSignal(true)
+	widthSig := ui.NewSignal[float32](228)
+	var selectEvents []string
+	var sbSize ui.Reader[ui.Size]
+	var iconEl ui.Element
+
+	tt := ui.NewTester(func() {
+		theme.Apply(theme.Dark(theme.PresetLavender))
+		ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+			sb := yui.Sidebar(mode, selected, func(sc *yui.SidebarScope) {
+				sc.Header(func() {
+					ui.Text("Header")
+				})
+				sc.CollapsibleSection("NAV", secOpen, func() {
+					it := sc.Item("core", yui.IconLayoutGrid(), "Core").Badge("2").Shortcut("Ctrl+1")
+					iconEl = it.Element()
+					sc.Item("forms", yui.IconSliders(), "Forms")
+					sc.Item("disabled", yui.IconInfo(), "Locked").Disabled(true)
+					sc.Item("settings", yui.IconSettings(), "Settings")
+				})
+				sc.Footer(func() {
+					ui.Text("Footer")
+				})
+			}).
+				ExpandedWidth(228).
+				CompactWidth(56).
+				Resizable(widthSig, 180, 320).
+				OnSelect(func(id string) {
+					selectEvents = append(selectEvents, id)
+				})
+			sbSize = sb.Element().Size()
+
+			ui.Column().Style(s.Grow(1), s.Height(s.Fill), s.Padding(12), s.Gap(8)).Children(func() {
+				yui.SidebarToggle(mode).Size(yui.SizeSM)
+			})
+		})
+	}, 720, 480)
+	defer tt.Close()
+
+	tt.Frame()
+	if got := sbSize.Peek().Width; got != 228 {
+		t.Fatalf("expected initial expanded width 228, got %v", got)
+	}
+
+	// Capture icon slot center in Expanded mode (icon slot is 40px wide inside 8px left padding -> center X = 28).
+	itemBoundsExpanded := iconEl.Bounds()
+	// Icon slot width is 40 starting at itemBoundsExpanded.X + 8 -> center at X + 28.
+	expandedIconCenterX := itemBoundsExpanded.X + 8 + 20
+
+	// Hover item in Expanded mode: should NOT show redundant tooltip.
+	tt.MoveTo(ui.Point{X: itemBoundsExpanded.X + 20, Y: itemBoundsExpanded.Y + 17})
+	tt.Advance(750 * time.Millisecond)
+	tt.Frame()
+	if tt.HasText("Core  Ctrl+1") {
+		t.Fatalf("expected no tooltip in Expanded mode")
+	}
+
+	// Cycle via SidebarToggle: Expanded -> Compact.
+	if err := tt.Click("Narrow sidebar to icons"); err != nil {
+		t.Fatalf("click SidebarToggle (1): %v", err)
+	}
+	tt.Advance(400 * time.Millisecond)
+	tt.Frame()
+	if mode.Peek() != yui.SidebarCompact {
+		t.Fatalf("expected SidebarCompact, got %v", mode.Peek())
+	}
+	if got := sbSize.Peek().Width; got < 55 || got > 57 {
+		t.Fatalf("expected compact width 56, got %v", got)
+	}
+
+	itemBoundsCompact := iconEl.Bounds()
+	compactIconCenterX := itemBoundsCompact.X + 8 + 20
+	if diff := compactIconCenterX - expandedIconCenterX; diff < -0.5 || diff > 0.5 {
+		t.Fatalf("expected zero horizontal icon shift between Expanded (%v) and Compact (%v)", expandedIconCenterX, compactIconCenterX)
+	}
+
+	// Hover item in Compact mode: side tooltip must appear after delay.
+	tt.MoveTo(ui.Point{X: itemBoundsCompact.X + 20, Y: itemBoundsCompact.Y + 17})
+	tt.Advance(750 * time.Millisecond)
+	tt.Frame()
+	if !tt.HasText("Core  Ctrl+1") {
+		t.Fatalf("expected side tooltip %q in Compact mode, got texts=%v", "Core  Ctrl+1", tt.Texts())
+	}
+
+	// Click Forms in Compact mode -> activates Forms & records OnSelect.
+	if err := tt.Click("Forms"); err != nil {
+		t.Fatalf("click Forms in compact mode: %v", err)
+	}
+	tt.Frame()
+	if selected.Peek() != "forms" {
+		t.Fatalf("expected selected=forms, got %q", selected.Peek())
+	}
+
+	// Cycle via SidebarToggle: Compact -> Collapsed.
+	if err := tt.Click("Collapse sidebar"); err != nil {
+		t.Fatalf("click SidebarToggle (2): %v", err)
+	}
+	tt.Advance(400 * time.Millisecond)
+	tt.Frame()
+	if mode.Peek() != yui.SidebarCollapsed {
+		t.Fatalf("expected SidebarCollapsed, got %v", mode.Peek())
+	}
+	if got := sbSize.Peek().Width; got > 0.5 {
+		t.Fatalf("expected collapsed width 0, got %v", got)
+	}
+
+	// Cycle via SidebarToggle: Collapsed -> Expanded.
+	if err := tt.Click("Expand sidebar"); err != nil {
+		t.Fatalf("click SidebarToggle (3): %v", err)
+	}
+	tt.Advance(400 * time.Millisecond)
+	tt.Frame()
+	if mode.Peek() != yui.SidebarExpanded {
+		t.Fatalf("expected SidebarExpanded, got %v", mode.Peek())
+	}
+	if got := sbSize.Peek().Width; got < 227 || got > 229 {
+		t.Fatalf("expected restored expanded width 228, got %v", got)
+	}
+
+	// Keyboard navigation on sidebar (skips disabled item "locked").
+	if err := tt.Focus("Forms"); err != nil {
+		t.Fatalf("focus Forms: %v", err)
+	}
+	tt.Key(0, ui.KeyDown)
+	tt.Frame()
+	if selected.Peek() != "settings" {
+		t.Fatalf("expected KeyDown to skip disabled item and select settings, got %q", selected.Peek())
+	}
+	tt.Key(0, ui.KeyHome)
+	tt.Frame()
+	if selected.Peek() != "core" {
+		t.Fatalf("expected KeyHome to select core, got %q", selected.Peek())
+	}
+	tt.Key(0, ui.KeyEnd)
+	tt.Frame()
+	if selected.Peek() != "settings" {
+		t.Fatalf("expected KeyEnd to select settings, got %q", selected.Peek())
+	}
+
+	// CollapsibleSection toggle hides/shows items.
+	if err := tt.Click("NAV"); err != nil {
+		t.Fatalf("click NAV section header: %v", err)
+	}
+	tt.Advance(300 * time.Millisecond)
+	tt.Frame()
+	if secOpen.Peek() {
+		t.Fatalf("expected NAV section to collapse")
+	}
+	if err := tt.Click("NAV"); err != nil {
+		t.Fatalf("click NAV section header reopen: %v", err)
+	}
+	tt.Advance(300 * time.Millisecond)
+	tt.Frame()
+	if !secOpen.Peek() {
+		t.Fatalf("expected NAV section to reopen")
+	}
+
+	// Drag resize handle on right edge of sidebar (grip sits at [221, 227)) and clamp/reset.
+	tt.PressButton(ui.Point{X: 225, Y: 200}, 0, 1)
+	tt.Frame()
+	tt.MoveTo(ui.Point{X: 285, Y: 200})
+	tt.ReleaseButton(ui.Point{X: 285, Y: 200}, 0)
+	tt.Frame()
+	if got := widthSig.Peek(); got < 280 || got > 296 {
+		t.Fatalf("expected drag resize near 288, got %v", got)
+	}
+	if got := sbSize.Peek().Width; got < 280 || got > 296 {
+		t.Fatalf("expected immediate 1:1 sidebar width near 288 while dragging, got %v", got)
+	}
+	tt.PressButton(ui.Point{X: widthSig.Peek() - 3, Y: 200}, 0, 1)
+	tt.Frame()
+	tt.MoveTo(ui.Point{X: 500, Y: 200})
+	tt.ReleaseButton(ui.Point{X: 500, Y: 200}, 0)
+	tt.Frame()
+	if got := widthSig.Peek(); got != 320 {
+		t.Fatalf("expected drag clamp at max 320, got %v", got)
+	}
+	// Double-click resize edge resets to default ExpandedWidth (228).
+	tt.ClickCount(ui.Point{X: 317, Y: 200}, 2)
+	tt.Frame()
+	if got := widthSig.Peek(); got != 228 {
+		t.Fatalf("expected double-click reset to 228, got %v", got)
+	}
+
+	if len(selectEvents) == 0 {
+		t.Fatalf("expected OnSelect events to fire")
+	}
+	assertCleanReactiveGraph(t, tt)
+}
+
+func TestAppShellAndInspector(t *testing.T) {
+	mode := ui.NewSignal(yui.SidebarExpanded)
+	sel := ui.NewSignal("home")
+	inspOpen := ui.NewSignal(false)
+	var inspSize ui.Reader[ui.Size]
+
+	tt := ui.NewTester(func() {
+		theme.Apply(theme.Dark(theme.PresetLavender))
+		sh := yui.AppShell(func(sc *yui.AppShellScope) {
+			sc.Top(func() {
+				yui.TitleBar("App", "Shell", nil)
+			})
+			sc.Sidebar(func() {
+				yui.Sidebar(mode, sel, func(sb *yui.SidebarScope) {
+					sb.Item("home", yui.IconLayoutGrid(), "Home")
+				})
+			})
+			sc.Main(func() {
+				ui.Text("Main Workspace")
+				yui.Button("Toggle Inspector").OnClick(func() {
+					inspOpen.Set(!inspOpen.Peek())
+				})
+			})
+			sc.Inspector(inspOpen, func() {
+				box := ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+					ui.Text("Inspector Body")
+				})
+				inspSize = box.Size()
+			})
+			sc.Bottom(func() {
+				yui.StatusBar().Leading(func() {
+					yui.StatusItem(nil, "Ready")
+				})
+			})
+		}).InspectorWidth(260).ResponsiveSidebar(mode, 760, 560)
+		_ = sh
+	}, 960, 640)
+	defer tt.Close()
+
+	tt.Frame()
+	if mode.Peek() != yui.SidebarExpanded {
+		t.Fatalf("expected wide window (960) to keep SidebarExpanded, got %v", mode.Peek())
+	}
+	if got := inspSize.Peek().Width; got > 0.5 {
+		t.Fatalf("expected closed inspector width 0, got %v", got)
+	}
+
+	// Open Inspector -> transitions smoothly to 260 DIPs (minus 1px border => inner ~259).
+	if err := tt.Click("Toggle Inspector"); err != nil {
+		t.Fatalf("click Toggle Inspector: %v", err)
+	}
+	tt.Advance(400 * time.Millisecond)
+	tt.Frame()
+	if got := inspSize.Peek().Width; got < 255 || got > 261 {
+		t.Fatalf("expected open inspector inner width near 259, got %v", got)
+	}
+
+	// Resize window across compactBelow (760) -> switches to SidebarCompact.
+	tt.Resize(700, 640)
+	tt.Frame()
+	if mode.Peek() != yui.SidebarCompact {
+		t.Fatalf("expected width 700 < 760 to switch to SidebarCompact, got %v", mode.Peek())
+	}
+
+	// Manual toggle within the same width band (700) must be preserved on subsequent frames.
+	mode.Set(yui.SidebarExpanded)
+	tt.Frame()
+	if mode.Peek() != yui.SidebarExpanded {
+		t.Fatalf("expected manual toggle within band to stay SidebarExpanded, got %v", mode.Peek())
+	}
+
+	// Resize across collapseBelow (560) -> switches to SidebarCollapsed.
+	tt.Resize(500, 640)
+	tt.Frame()
+	if mode.Peek() != yui.SidebarCollapsed {
+		t.Fatalf("expected width 500 < 560 to switch to SidebarCollapsed, got %v", mode.Peek())
+	}
+
+	// Resize back wide (960) -> restores SidebarExpanded.
+	tt.Resize(960, 640)
+	tt.Frame()
+	if mode.Peek() != yui.SidebarExpanded {
+		t.Fatalf("expected width 960 to restore SidebarExpanded, got %v", mode.Peek())
+	}
+
+	assertCleanReactiveGraph(t, tt)
+}
+
+func TestDrawerOverlay(t *testing.T) {
+	leftOpen := ui.NewSignal(false)
+	rightOpen := ui.NewSignal(false)
+	bottomOpen := ui.NewSignal(false)
+	var leftPanel, rightPanel, bottomPanel ui.Element
+
+	tt := ui.NewTester(func() {
+		theme.Apply(theme.Dark(theme.PresetLavender))
+		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(16), s.Gap(8)).Children(func() {
+			yui.Button("Open Left").OnClick(func() { leftOpen.Set(true) })
+			yui.Button("Open Right").OnClick(func() { rightOpen.Set(true) })
+			yui.Button("Open Bottom").OnClick(func() { bottomOpen.Set(true) })
+		})
+
+		yui.Drawer(leftOpen, func(d *yui.DrawerScope) {
+			d.Side(yui.DrawerLeft).Size(300)
+			d.Header("Left Drawer", "Nav")
+			d.Body(func() { ui.Text("Left Content") })
+			d.Footer(func() { yui.Button("Close Left").OnClick(d.Close) })
+			leftPanel = d.Panel()
+		})
+		yui.Drawer(rightOpen, func(d *yui.DrawerScope) {
+			d.Side(yui.DrawerRight).Size(320)
+			d.Header("Right Drawer", "Props")
+			d.Body(func() { ui.Text("Right Content") })
+			rightPanel = d.Panel()
+		})
+		yui.Drawer(bottomOpen, func(d *yui.DrawerScope) {
+			d.Side(yui.DrawerBottom).Size(220)
+			d.Header("Bottom Drawer", "Logs")
+			d.Body(func() { ui.Text("Bottom Content") })
+			bottomPanel = d.Panel()
+		})
+	}, 800, 600)
+	defer tt.Close()
+
+	tt.Frame()
+	if err := tt.Click("Open Left"); err != nil {
+		t.Fatalf("click Open Left: %v", err)
+	}
+	tt.Advance(40 * time.Millisecond)
+	tt.Frame()
+	if b := leftPanel.Bounds(); b.X >= -10 {
+		t.Fatalf("expected Left Drawer to enter from left edge (X < -10), got %+v", b)
+	}
+	tt.Advance(500 * time.Millisecond)
+	tt.Frame()
+	if !tt.HasText("Left Content") {
+		t.Fatalf("expected Left Drawer content")
+	}
+	if b := leftPanel.Bounds(); b.X < -0.5 || b.X > 0.5 || b.W != 300 {
+		t.Fatalf("expected Left Drawer settled at X=0 W=300, got %+v", b)
+	}
+	// Close via Escape key.
+	tt.Key(0, ui.KeyEscape)
+	tt.Advance(250 * time.Millisecond)
+	tt.Frame()
+	if leftOpen.Peek() {
+		t.Fatalf("expected Left Drawer to close on Escape")
+	}
+
+	if err := tt.Click("Open Right"); err != nil {
+		t.Fatalf("click Open Right: %v", err)
+	}
+	tt.Advance(40 * time.Millisecond)
+	tt.Frame()
+	if b := rightPanel.Bounds(); b.X <= 800-320+10 {
+		t.Fatalf("expected Right Drawer to enter from right edge (X > 490), got %+v", b)
+	}
+	tt.Advance(500 * time.Millisecond)
+	tt.Frame()
+	if !tt.HasText("Right Content") {
+		t.Fatalf("expected Right Drawer content")
+	}
+	if b := rightPanel.Bounds(); b.X+b.W < 799.5 || b.X+b.W > 800.5 || b.W != 320 {
+		t.Fatalf("expected Right Drawer settled at right edge X+W=800 W=320, got %+v", b)
+	}
+	// Click backdrop on the far left to dismiss right drawer.
+	tt.ClickAt(ui.Point{X: 20, Y: 300})
+	tt.Advance(250 * time.Millisecond)
+	tt.Frame()
+	if rightOpen.Peek() {
+		t.Fatalf("expected Right Drawer to close on backdrop click")
+	}
+
+	if err := tt.Click("Open Bottom"); err != nil {
+		t.Fatalf("click Open Bottom: %v", err)
+	}
+	tt.Advance(40 * time.Millisecond)
+	tt.Frame()
+	if b := bottomPanel.Bounds(); b.Y <= 600-220+10 {
+		t.Fatalf("expected Bottom Drawer to enter from bottom edge (Y > 390), got %+v", b)
+	}
+	tt.Advance(500 * time.Millisecond)
+	tt.Frame()
+	if !tt.HasText("Bottom Content") {
+		t.Fatalf("expected Bottom Drawer content")
+	}
+	if b := bottomPanel.Bounds(); b.Y+b.H < 599.5 || b.Y+b.H > 600.5 || b.H != 220 {
+		t.Fatalf("expected Bottom Drawer settled at bottom edge Y+H=600 H=220, got %+v", b)
+	}
+	tt.Key(0, ui.KeyEscape)
+	tt.Advance(250 * time.Millisecond)
+	tt.Frame()
+	if bottomOpen.Peek() {
+		t.Fatalf("expected Bottom Drawer to close on Escape")
+	}
+
+	assertCleanReactiveGraph(t, tt)
+}
+
+func TestLayoutPrimitivesAndSplitCollapsed(t *testing.T) {
+	splitW := ui.NewSignal[float32](180)
+	splitCollapsed := ui.NewSignal(false)
+	var paneBSize ui.Reader[ui.Size]
+
+	tt := ui.NewTester(func() {
+		theme.Apply(theme.Dark(theme.PresetLavender))
+		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+			yui.Toolbar().
+				Leading(func() {
+					yui.Button("Toggle Split").OnClick(func() {
+						splitCollapsed.Set(!splitCollapsed.Peek())
+					})
+					yui.VDivider().Height(16)
+				}).
+				Trailing(func() {
+					yui.Badge("Live")
+				})
+			yui.PageHeader("Primitives", "Toolbar, PageHeader, StatusBar, Split.Collapsed").
+				Actions(func() {
+					yui.PrimaryButton("Action")
+				})
+			yui.Split(splitW, func() {
+				ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+					ui.Text("Primary")
+				})
+			}, func() {
+				b := ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+					ui.Text("Secondary")
+				})
+				paneBSize = b.Size()
+			}).Collapsed(splitCollapsed).FillWidth().Grow(1)
+			yui.StatusBar().Leading(func() {
+				yui.StatusItem(yui.IconSuccess(), "Healthy").Tone(yui.ToneSuccess)
+			})
+		})
+	}, 600, 400)
+	defer tt.Close()
+
+	tt.Frame()
+	wBefore := paneBSize.Peek().Width
+	if wBefore < 410 || wBefore > 425 {
+		t.Fatalf("expected initial secondary pane width ~419, got %v", wBefore)
+	}
+
+	if err := tt.Click("Toggle Split"); err != nil {
+		t.Fatalf("click Toggle Split: %v", err)
+	}
+	tt.Advance(60 * time.Millisecond)
+	tt.Frame()
+	wMid := paneBSize.Peek().Width
+	if wMid <= wBefore+5 || wMid >= 595 {
+		t.Fatalf("expected animated mid-collapse secondary width strictly between %v and 595, got %v", wBefore, wMid)
+	}
+
+	tt.Advance(350 * time.Millisecond)
+	tt.Frame()
+	wAfter := paneBSize.Peek().Width
+	if wAfter < 595 {
+		t.Fatalf("expected secondary pane to settle at full width (~600) when collapsed, got %v", wAfter)
+	}
+
+	// Restore split pane smoothly.
+	if err := tt.Click("Toggle Split"); err != nil {
+		t.Fatalf("click Toggle Split (restore): %v", err)
+	}
+	tt.Advance(400 * time.Millisecond)
+	tt.Frame()
+	wRestored := paneBSize.Peek().Width
+	if wRestored < wBefore-2 || wRestored > wBefore+2 {
+		t.Fatalf("expected secondary pane to restore to %v, got %v", wBefore, wRestored)
+	}
+
+	assertCleanReactiveGraph(t, tt)
+}
+
+func TestDateAndTimePickerPopoverAnchor(t *testing.T) {
+	d := ui.NewSignal(time.Date(2026, 12, 14, 14, 30, 0, 0, time.UTC))
+	tm := ui.NewSignal(time.Date(2026, 12, 14, 14, 30, 0, 0, time.UTC))
+	var dpEl, tpEl ui.Element
+
+	tt := ui.NewTester(func() {
+		theme.Apply(theme.Dark(theme.PresetLavender))
+		ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(100, 180), s.Gap(16), s.Align(s.Start)).Children(func() {
+			dpEl = yui.DatePicker(d).Width(176).Element()
+			tpEl = yui.TimePicker(tm).Width(120).Element()
+		})
+	}, 900, 700)
+	defer tt.Close()
+
+	tt.Frame()
+	dpRect := dpEl.Bounds()
+	tpRect := tpEl.Bounds()
+	if dpRect.X < 175 || dpRect.Y < 95 {
+		t.Fatalf("expected DatePicker offset from origin, got %+v", dpRect)
+	}
+
+	// Open DatePicker and verify calendar popup anchors beneath dpEl (not at 0,0).
+	if err := tt.Click("2026-12-14"); err != nil {
+		t.Fatalf("click DatePicker: %v", err)
+	}
+	tt.Advance(250 * time.Millisecond)
+	tt.Frame()
+	todayRect, ok := tt.Find("Today")
+	if !ok {
+		t.Fatalf("expected DatePicker calendar popup with Today button")
+	}
+	if todayRect.X < dpRect.X || todayRect.X > dpRect.X+280 || todayRect.Y < dpRect.Y+dpRect.H+4 {
+		t.Fatalf("expected DatePicker popup anchored below %+v, got Today at %+v", dpRect, todayRect)
+	}
+
+	tt.Key(0, ui.KeyEscape)
+	tt.Advance(200 * time.Millisecond)
+	tt.Frame()
+
+	// Open TimePicker and verify time popup anchors beneath tpEl (not at 0,0).
+	if err := tt.Click("14:30"); err != nil {
+		t.Fatalf("click TimePicker: %v", err)
+	}
+	tt.Advance(250 * time.Millisecond)
+	tt.Frame()
+	nowRect, ok := tt.Find("Now")
+	if !ok {
+		t.Fatalf("expected TimePicker popup with Now button")
+	}
+	if nowRect.X < tpRect.X || nowRect.X > tpRect.X+216 || nowRect.Y < tpRect.Y+tpRect.H+4 {
+		t.Fatalf("expected TimePicker popup anchored below %+v, got Now at %+v", tpRect, nowRect)
+	}
+
+	tt.Key(0, ui.KeyEscape)
+	tt.Advance(200 * time.Millisecond)
+	tt.Frame()
+
+	assertCleanReactiveGraph(t, tt)
+}
+
+func TestPasswordInputRevealToggle(t *testing.T) {
+	pass := ui.NewSignal("s3cr3t!")
+	disabled := ui.NewSignal(false)
+	var pw *yui.InputEl
+
+	tt := ui.NewTester(func() {
+		theme.Apply(theme.Dark(theme.PresetLavender))
+		ui.Box().Style(s.Padding(24)).Children(func() {
+			pw = yui.PasswordInput(pass).
+				Label("Account Password").
+				Disabled(disabled).
+				Width(260)
+		})
+	}, 420, 160)
+	defer tt.Close()
+
+	tt.UseScreenReader()
+	tt.Frame()
+
+	if pw.Revealed() {
+		t.Fatalf("expected password input initially masked")
+	}
+	if a, ok := tt.AccessNamed("Account Password"); !ok || !a.Password {
+		t.Fatalf("expected initial masked password access state, got %+v (ok=%v)", a, ok)
+	}
+	if _, ok := tt.AccessNamed("Show password"); !ok {
+		t.Fatalf("expected Show password toggle button")
+	}
+
+	// Click eye toggle to reveal plaintext with smooth curtain animation.
+	if err := tt.Click("Show password"); err != nil {
+		t.Fatalf("click Show password: %v", err)
+	}
+	if !pw.Revealed() {
+		t.Fatalf("expected Revealed() true after toggle")
+	}
+
+	// Mid-animation frame (~120ms into 240ms transition) renders cleanly without panics.
+	tt.Advance(120 * time.Millisecond)
+	tt.Frame()
+	_ = tt.Image()
+
+	// Settle animation completely.
+	tt.Advance(240 * time.Millisecond)
+	tt.Frame()
+	if a, ok := tt.AccessNamed("Account Password"); !ok || a.Password || a.Value != "s3cr3t!" {
+		t.Fatalf("expected revealed plaintext access state, got %+v (ok=%v)", a, ok)
+	}
+	if _, ok := tt.AccessNamed("Hide password"); !ok {
+		t.Fatalf("expected Hide password label when revealed")
+	}
+
+	// Click toggle again to conceal back to dots.
+	if err := tt.Click("Hide password"); err != nil {
+		t.Fatalf("click Hide password: %v", err)
+	}
+	tt.Advance(120 * time.Millisecond)
+	tt.Frame()
+	_ = tt.Image()
+
+	tt.Advance(240 * time.Millisecond)
+	tt.Frame()
+	if pw.Revealed() {
+		t.Fatalf("expected Revealed() false after second toggle")
+	}
+	if a, ok := tt.AccessNamed("Account Password"); !ok || !a.Password {
+		t.Fatalf("expected re-masked access state, got %+v (ok=%v)", a, ok)
+	}
+
+	// Disabled state must ignore toggle clicks.
+	disabled.Set(true)
+	tt.Frame()
+	_ = tt.Click("Show password")
+	tt.Advance(260 * time.Millisecond)
+	tt.Frame()
+	if pw.Revealed() {
+		t.Fatalf("expected disabled password toggle click to be ignored")
+	}
+
+	assertCleanReactiveGraph(t, tt)
+}
+
+func TestTOTPInput4And6Digits(t *testing.T) {
+	code4 := ui.NewSignal("")
+	code6 := ui.NewSignal("")
+	masked6 := ui.NewSignal(false)
+	invalid6 := ui.NewSignal(false)
+	disabled4 := ui.NewSignal(false)
+	var done4, done6 []string
+
+	tt := ui.NewTester(func() {
+		theme.Apply(theme.Dark(theme.PresetLavender))
+		ui.Column().Style(s.Padding(24), s.Gap(20)).Children(func() {
+			yui.TOTP4(code4).
+				Label("PIN4").
+				Disabled(disabled4).
+				OnComplete(func(code string) { done4 = append(done4, code) })
+
+			yui.TOTP6(code6).
+				Masked(masked6).
+				Invalid(invalid6).
+				OnChange(func() { invalid6.Set(false) }).
+				OnComplete(func(code string) { done6 = append(done6, code) })
+		})
+	}, 520, 260)
+	defer tt.Close()
+
+	tt.UseScreenReader()
+	tt.Frame()
+
+	// Default unlabeled 6-digit TOTP uses automatic "6-digit code" accessible label.
+	if a, ok := tt.AccessNamed("6-digit code"); !ok || a.Role != ui.RoleTextField {
+		t.Fatalf("expected 6-digit code accessible field, got %+v (ok=%v)", a, ok)
+	}
+
+	// Focus 4-digit PIN and verify digit filtering, completion, backspace & refill.
+	tt.Focus("PIN4")
+	tt.Frame()
+	tt.Type("1")
+	tt.Type("x")
+	tt.Type("-")
+	tt.Type("234")
+	tt.Advance(260 * time.Millisecond)
+	tt.Frame()
+	if code4.Peek() != "1234" || !slices.Equal(done4, []string{"1234"}) {
+		t.Fatalf("4-digit TOTP: code=%q, OnComplete=%v", code4.Peek(), done4)
+	}
+	tt.Key(0, ui.KeyBackspace)
+	tt.Type("9")
+	tt.Advance(260 * time.Millisecond)
+	tt.Frame()
+	if code4.Peek() != "1239" || len(done4) != 2 {
+		t.Fatalf("4-digit refill: code=%q, OnComplete=%v", code4.Peek(), done4)
+	}
+
+	// Focus 6-digit TOTP and verify formatted paste ("Code: 482-916") strips separators.
+	tt.Focus("6-digit code")
+	tt.Frame()
+	tt.SetClipboard("Code: 482-916")
+	tt.Command("paste")
+	tt.Advance(260 * time.Millisecond)
+	tt.Frame()
+	if code6.Peek() != "482916" || !slices.Equal(done6, []string{"482916"}) {
+		t.Fatalf("6-digit TOTP paste: code=%q, OnComplete=%v", code6.Peek(), done6)
+	}
+
+	// Verify invalid shake animation & a11y state.
+	invalid6.Set(true)
+	tt.Advance(80 * time.Millisecond)
+	tt.Frame()
+	_ = tt.Image()
+	tt.Advance(250 * time.Millisecond)
+	tt.Frame()
+	if a, ok := tt.AccessNamed("6-digit code"); !ok || !a.Invalid {
+		t.Fatalf("expected Invalid=true on 6-digit code, got %+v (ok=%v)", a, ok)
+	}
+
+	// Verify masked mode turns TOTP into password field for assistive tech.
+	masked6.Set(true)
+	tt.Frame()
+	if a, ok := tt.AccessNamed("6-digit code"); !ok || !a.Password {
+		t.Fatalf("expected Password=true when masked, got %+v (ok=%v)", a, ok)
+	}
+	_ = tt.Image()
+
+	// Disabled guard prevents typing.
+	disabled4.Set(true)
+	tt.Frame()
+	tt.Focus("PIN4")
+	tt.Type("7")
+	tt.Frame()
+	if code4.Peek() != "1239" {
+		t.Fatalf("expected disabled 4-digit TOTP to ignore input, got %q", code4.Peek())
+	}
+
+	assertCleanReactiveGraph(t, tt)
+}
+
+func TestDialogHeightTransition(t *testing.T) {
+	open := ui.NewSignal(true)
+	expanded := ui.NewSignal(true)
+	var panel ui.Element
+
+	tt := ui.NewTester(func() {
+		theme.Apply(theme.Dark(theme.PresetLavender))
+		ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill))
+		yui.Dialog(open, func(d *yui.DialogScope) {
+			panel = d.Panel()
+			d.Header("Dynamic Dialog", "Smooth height transitions")
+			d.Body(func() {
+				ui.Text("Primary content")
+				ui.Show(expanded, func() {
+					ui.Box().Style(
+						s.Width(s.Fill),
+						s.Height(120),
+						motion.ListItemTransition(),
+					).Children(func() {
+						ui.Text("Collapsible details")
+					})
+				})
+			})
+			d.Footer(func() {
+				yui.PrimaryButton("Done").OnClick(d.Close)
+			})
+		})
+	}, 720, 600)
+	defer tt.Close()
+
+	// Settle opening entrance.
+	tt.Advance(350 * time.Millisecond)
+	tt.Frame()
+	hTall := panel.LayoutBounds().H
+	if hTall <= 160 {
+		t.Fatalf("expected expanded dialog height > 160, got %v", hTall)
+	}
+
+	// Collapse inner block: height should animate smoothly downward rather than snapping immediately.
+	expanded.Set(false)
+	tt.Advance(60 * time.Millisecond)
+	tt.Frame()
+	_ = tt.Image()
+	hMid := panel.LayoutBounds().H
+	if hMid <= hTall-115 || hMid >= hTall-5 {
+		t.Fatalf("expected mid-collapse dialog height strictly between %v and %v, got %v", hTall-115, hTall-5, hMid)
+	}
+
+	tt.Advance(350 * time.Millisecond)
+	tt.Frame()
+	hShort := panel.LayoutBounds().H
+	if hTall-hShort < 100 {
+		t.Fatalf("expected settled collapsed dialog to shrink by >= 100px (tall=%v, short=%v)", hTall, hShort)
+	}
+
+	// Re-expand inner block: height should animate smoothly upward back to hTall.
+	expanded.Set(true)
+	tt.Advance(60 * time.Millisecond)
+	tt.Frame()
+	_ = tt.Image()
+	hGrowMid := panel.LayoutBounds().H
+	if hGrowMid <= hShort+5 || hGrowMid >= hTall-5 {
+		t.Fatalf("expected mid-expand dialog height strictly between %v and %v, got %v", hShort+5, hTall-5, hGrowMid)
+	}
+
+	tt.Advance(350 * time.Millisecond)
+	tt.Frame()
+	hRestored := panel.LayoutBounds().H
+	if hRestored < hTall-1 || hRestored > hTall+1 {
+		t.Fatalf("expected restored dialog height ~%v, got %v", hTall, hRestored)
+	}
+
+	assertCleanReactiveGraph(t, tt)
 }

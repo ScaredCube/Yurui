@@ -81,6 +81,29 @@ var (
 			Bounce:   0.14,
 		},
 	}
+
+	// PanelSlide drives critically damped structural panel width and drawer transitions.
+	PanelSlide = ui.Animation{
+		Spring: ui.SpringOptions{
+			Duration: 260 * time.Millisecond,
+			Bounce:   0,
+		},
+	}
+
+	// PasswordReveal drives the smooth left-to-right curtain reveal/conceal
+	// transition and eye-slash stroke animation on password inputs.
+	PasswordReveal = ui.Animation{
+		Duration: 240 * time.Millisecond,
+		Ease:     ui.EaseInOut,
+	}
+
+	// DigitPop drives crisp spring feedback on verification/TOTP inputs.
+	DigitPop = ui.Animation{
+		Spring: ui.SpringOptions{
+			Duration: 220 * time.Millisecond,
+			Bounce:   0.26,
+		},
+	}
 )
 
 // ColorTransition returns a style attribute that smoothly fades background,
@@ -168,20 +191,22 @@ func ToastTransition() s.Attr {
 	)
 }
 
-// DialogPanelTransition returns a subtle spring scale + rise entrance for modal dialogs.
+// DialogPanelTransition returns a subtle spring scale + rise entrance and smooth
+// critically-damped height animation for modal dialogs.
 func DialogPanelTransition() s.Attr {
 	return s.Of(
 		ui.Animate(&ui.Transition{
 			Animation: ui.Animation{
 				Spring: ui.SpringOptions{
 					Duration: 220 * time.Millisecond,
-					Bounce:   0.12,
+					Bounce:   0,
 				},
 			},
 			ExitDuration: 120 * time.Millisecond,
 			ExitEase:     ui.EaseIn,
 			Opacity:      true,
 			Pose:         true,
+			Height:       true,
 		}),
 		s.Enter(s.Scale(0.96), s.Y(6), s.Opacity(0)),
 		s.Exit(s.Scale(0.97), s.Y(4), s.Opacity(0)),
@@ -243,6 +268,47 @@ func ListItemTransition() s.Attr {
 		s.Enter(s.Y(-6), s.Opacity(0)),
 		s.Exit(s.X(-10), s.Opacity(0)),
 	)
+}
+
+// SidebarWidthTransition animates single-axis width transitions for collapsible
+// sidebars and inspector panes while allowing height to follow layout immediately.
+func SidebarWidthTransition() s.Attr {
+	return ui.Animate(&ui.Transition{
+		Animation: PanelSlide,
+		Width:     true,
+	})
+}
+
+// PanelFadeTransition smoothly fades labels and section titles during panel collapse/expand.
+func PanelFadeTransition() s.Attr {
+	return ui.Animate(&ui.Transition{
+		Animation: ui.Animation{
+			Duration: 150 * time.Millisecond,
+			Ease:     ui.EaseOut,
+		},
+		Opacity: true,
+	})
+}
+
+// DrawerPanelTransition returns an edge-anchored slide + fade entrance/exit transition
+// for modal Drawers using percentage translations along the anchored edge.
+func DrawerPanelTransition(enterXPercent, enterYPercent float32) s.Attr {
+	return s.Of(
+		ui.Animate(&ui.Transition{
+			Animation:    PanelSlide,
+			ExitDuration: 160 * time.Millisecond,
+			ExitEase:     ui.EaseIn,
+			Opacity:      true,
+			Pose:         true,
+		}),
+		s.Enter(s.TranslatePercent(enterXPercent, enterYPercent), s.Opacity(0.95)),
+		s.Exit(s.TranslatePercent(enterXPercent, enterYPercent), s.Opacity(0.95)),
+	)
+}
+
+// DrawerBackdropTransition returns a clean opacity fade for drawer scrims.
+func DrawerBackdropTransition() s.Attr {
+	return DialogBackdropTransition()
 }
 
 // PressScale returns the target scale for interactive buttons.

@@ -95,8 +95,8 @@ func DatePicker(date *ui.Signal[time.Time]) *DatePickerEl {
 				}
 				return s.MinWidth(152)
 			}),
-		).
-		Children(func() {
+		)
+	dp.host.Children(func() {
 			ui.ButtonBase().
 				Label(display).
 				Disabled(dp.disabled).
@@ -241,7 +241,6 @@ func DatePicker(date *ui.Signal[time.Time]) *DatePickerEl {
 					func() []CalendarMarker { return dp.markersFn.Get()() },
 					false,
 				)
-				cal.FirstWeekday(dp.firstDay.Get())
 				cal.OnChange(func() {
 					if dp.onChange != nil {
 						dp.onChange()
@@ -442,8 +441,8 @@ func TimePicker(value *ui.Signal[time.Time]) *TimePickerEl {
 				}
 				return s.MinWidth(112)
 			}),
-		).
-		Children(func() {
+		)
+	tp.host.Children(func() {
 			ui.ButtonBase().
 				Label(display).
 				Disabled(tp.disabled).

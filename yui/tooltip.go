@@ -9,22 +9,35 @@ import (
 )
 
 // Tooltip attaches an accessible hover/focus tooltip to anchor.
-func Tooltip[V ui.StringValue](anchor ui.Element, text V) {
+// Optional place overrides the default top-centered placement.
+func Tooltip[V ui.StringValue](anchor ui.Element, text V, place ...ui.Placement) {
 	if !anchor.Valid() {
 		return
 	}
 	if str, ok := any(text).(string); ok && str == "" {
 		return
 	}
+	hasPlace := len(place) > 0
+	if hasPlace {
+		p := place[0]
+		if p.Offset == 0 {
+			p.Offset = 6
+		}
+		anchor.TooltipPlacement(p)
+	}
 	tokSig := theme.Signal()
 	getText := stringGetter(text)
 	ui.TooltipBase(anchor, text, func(tip ui.Element) {
-		if getText() == "" {
+		if ui.Untrack(getText) == "" {
 			return
+		}
+		marginAttr := s.Attr{}
+		if !hasPlace {
+			marginAttr = s.MarginBottom(6)
 		}
 		tip.Style(
 			s.Padding(5, 9),
-			s.MarginBottom(6),
+			marginAttr,
 			motion.TooltipTransition(),
 			s.Dynamic(func() s.Attr {
 				tok := tokSig.Get()

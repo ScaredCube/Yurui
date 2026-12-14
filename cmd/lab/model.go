@@ -27,90 +27,57 @@ type labParam struct {
 }
 
 type labApp struct {
-	// Global Theme Lab controls
-	viewTab      *ui.Signal[int] // 0 = Core, 1 = Forms, 2 = Overlays, 3 = Workbench, 4 = Schedule, 5 = Settings
+	// Navigation & Appearance
+	activePageID *ui.Signal[string]
+	navSearch    *ui.Signal[string]
+	sidebarMode  *ui.Signal[yui.SidebarMode]
+	sidebarWidth *ui.Signal[float32]
 	modeTab      *ui.Signal[int] // 0 = Dark, 1 = Light
 	paletteIndex *ui.Signal[int] // 0 = Lavender, 1 = Sakura, 2 = Monochrome Ink
 	contrastTab  *ui.Signal[int] // 0 = Standard, 1 = Medium, 2 = High
+	highContrast *ui.Signal[bool]
+	themePopOpen *ui.Signal[bool]
 
-	// Gallery interactive state (Core)
+	// Buttons & Tabs
 	pressCount   *ui.Signal[int]
 	galleryTab   *ui.Signal[int]
 	fullWidthTab *ui.Signal[int]
 	iconTab      *ui.Signal[int]
+
+	// Inputs & Selection
+	textVal     *ui.Signal[string]
+	passVal     *ui.Signal[string]
+	errVal      *ui.Signal[string]
+	amountVal   *ui.Signal[string]
+	verifiedVal *ui.Signal[string]
+	inlineQuery *ui.Signal[string]
+	inlineScope *ui.Signal[int]
+	methodIdx   *ui.Signal[int]
+	urlInput    *ui.Signal[string]
+	notesVal     *ui.Signal[string]
+	notesErrVal  *ui.Signal[string]
+	totp4Val     *ui.Signal[string]
+	totp6Val     *ui.Signal[string]
+	totp6Masked  *ui.Signal[bool]
+	totp6Invalid *ui.Signal[bool]
+
 	swSmall      *ui.Signal[bool]
 	swMedium     *ui.Signal[bool]
 	swLarge      *ui.Signal[bool]
-	textVal      *ui.Signal[string]
-	passVal      *ui.Signal[string]
-	errVal       *ui.Signal[string]
-	amountVal    *ui.Signal[string]
-	verifiedVal  *ui.Signal[string]
-	inlineQuery  *ui.Signal[string]
-	inlineScope  *ui.Signal[int]
+	cbCore       *ui.Signal[bool]
+	cbMotion     *ui.Signal[bool]
+	cbA11y       *ui.Signal[bool]
+	radioLayout  *ui.Signal[string]
+	radioChannel *ui.Signal[string]
 	runtimeIdx   *ui.Signal[int]
 	densityIdx   *ui.Signal[int]
 
-	// Forms & Feedback interactive state
-	cbCore        *ui.Signal[bool]
-	cbMotion      *ui.Signal[bool]
-	cbA11y        *ui.Signal[bool]
-	radioLayout   *ui.Signal[string]
-	radioChannel  *ui.Signal[string]
+	// Sliders
 	sliderVolume  *ui.Signal[float64]
 	sliderQuality *ui.Signal[float64]
 	sliderLocked  *ui.Signal[float64]
-	notesVal      *ui.Signal[string]
-	notesErrVal   *ui.Signal[string]
-	alertSyncMsg  *ui.Signal[string]
 
-	// Settings Benchmark state
-	highContrast       *ui.Signal[bool]
-	compactBar         *ui.Signal[bool]
-	autoSave           *ui.Signal[bool]
-	showValidationHint *ui.Signal[bool]
-	editorFontSize     *ui.Signal[float64]
-	displayName        *ui.Signal[string]
-	projectRoot        *ui.Signal[string]
-	shellIdx           *ui.Signal[int]
-	statusMessage      *ui.Signal[string]
-	confirmClearOpen   *ui.Signal[bool]
-
-	// Window & system appearance sync
-	win         *mygo.Window
-	winRef      *windowRef
-	maximized   *ui.Signal[bool]
-	themeSynced bool
-	lastDark    bool
-	lastBgHex   string
-
-	// Workbench showcase state
-	codeJSON        *ui.Signal[string]
-	codePreviewLang *ui.Signal[int]
-	methodIdx       *ui.Signal[int]
-	urlInput        *ui.Signal[string]
-	pinActive       *ui.Signal[bool]
-	splitWidth      *ui.Signal[float32]
-	endpoints       *ui.Signal[[]labEndpoint]
-	nextEpID        int
-	selectedEpID    *ui.Signal[int]
-	tableSel        *ui.Signal[string]
-	params          *ui.Signal[[]labParam]
-	nextParamID     int
-
-	// Schedule & Date/Time showcase state
-	schedDate        *ui.Signal[time.Time]
-	schedTime        *ui.Signal[time.Time]
-	schedFirstMonday *ui.Signal[bool]
-	schedEvents      *ui.Signal[[]yui.ScheduleEvent]
-	nextEventID      int
-	editEventOpen    *ui.Signal[bool]
-	editEventID      string
-	editEventTitle   *ui.Signal[string]
-	editEventLoc     *ui.Signal[string]
-	editEventTime    *ui.Signal[time.Time]
-
-	// Overlays & Disclosure interactive state
+	// Overlays, Feedback & Disclosure
 	progressVal   *ui.Signal[float64]
 	btnLoading    *ui.Signal[bool]
 	demoModalOpen *ui.Signal[bool]
@@ -122,6 +89,56 @@ type labApp struct {
 	accSec1       *ui.Signal[bool]
 	accSec2       *ui.Signal[bool]
 	accSec3       *ui.Signal[bool]
+	alertSyncMsg  *ui.Signal[string]
+
+	// Layout & Containers
+	demoSidebarMode      *ui.Signal[yui.SidebarMode]
+	demoSidebarModeTab   *ui.Signal[int]
+	demoSidebarSideTab   *ui.Signal[int]
+	demoSidebarResizable *ui.Signal[bool]
+	demoSidebarWidth     *ui.Signal[float32]
+	demoSidebarSelected  *ui.Signal[string]
+	demoSecMain          *ui.Signal[bool]
+	demoSecTools         *ui.Signal[bool]
+	demoSplitCollapsed   *ui.Signal[bool]
+	demoSplitWidth       *ui.Signal[float32]
+	demoShellNavOpen     *ui.Signal[bool]
+	demoInspectorOpen    *ui.Signal[bool]
+	demoDrawerLeftOpen   *ui.Signal[bool]
+	demoDrawerRightOpen  *ui.Signal[bool]
+	demoDrawerBottomOpen *ui.Signal[bool]
+
+	// Split, ContextMenu, Tables & Code
+	pinActive       *ui.Signal[bool]
+	splitWidth      *ui.Signal[float32]
+	endpoints       *ui.Signal[[]labEndpoint]
+	nextEpID        int
+	selectedEpID    *ui.Signal[int]
+	tableSel        *ui.Signal[string]
+	params          *ui.Signal[[]labParam]
+	nextParamID     int
+	codeJSON        *ui.Signal[string]
+	codePreviewLang *ui.Signal[int]
+
+	// Schedule & Date/Time
+	schedDate        *ui.Signal[time.Time]
+	schedTime        *ui.Signal[time.Time]
+	schedFirstMonday *ui.Signal[bool]
+	schedEvents      *ui.Signal[[]yui.ScheduleEvent]
+	nextEventID      int
+	editEventOpen    *ui.Signal[bool]
+	editEventID      string
+	editEventTitle   *ui.Signal[string]
+	editEventLoc     *ui.Signal[string]
+	editEventTime    *ui.Signal[time.Time]
+
+	// Window & system appearance sync
+	win         *mygo.Window
+	winRef      *windowRef
+	maximized   *ui.Signal[bool]
+	themeSynced bool
+	lastDark    bool
+	lastBgHex   string
 }
 
 type windowRef struct {
@@ -167,69 +184,83 @@ func newLabApp() *labApp {
 	now := time.Now()
 	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
 	return &labApp{
-		viewTab:      ui.NewSignal(0),
+		activePageID: ui.NewSignal("overview"),
+		navSearch:    ui.NewSignal(""),
+		sidebarMode:  ui.NewSignal(yui.SidebarExpanded),
+		sidebarWidth: ui.NewSignal(float32(224)),
 		modeTab:      ui.NewSignal(0),
 		paletteIndex: ui.NewSignal(0),
 		contrastTab:  ui.NewSignal(0),
+		highContrast: ui.NewSignal(false),
+		themePopOpen: ui.NewSignal(false),
 
 		pressCount:   ui.NewSignal(0),
 		galleryTab:   ui.NewSignal(0),
 		fullWidthTab: ui.NewSignal(0),
 		iconTab:      ui.NewSignal(0),
-		swSmall:      ui.NewSignal(false),
-		swMedium:     ui.NewSignal(true),
-		swLarge:      ui.NewSignal(false),
+
 		textVal:      ui.NewSignal(""),
-		passVal:      ui.NewSignal(""),
+		passVal:      ui.NewSignal("yurui-secret-99"),
 		errVal:       ui.NewSignal("invalid-token"),
 		amountVal:    ui.NewSignal("0.00"),
 		verifiedVal:  ui.NewSignal("scc.moe"),
 		inlineQuery:  ui.NewSignal(""),
 		inlineScope:  ui.NewSignal(0),
+		methodIdx:    ui.NewSignal(0),
+		urlInput:     ui.NewSignal("https://api.mygo.dev/v1/workspaces"),
+		notesVal:     ui.NewSignal("Smooth spring physics with 100% opaque surfaces."),
+		notesErrVal:  ui.NewSignal("Too short"),
+		totp4Val:     ui.NewSignal(""),
+		totp6Val:     ui.NewSignal(""),
+		totp6Masked:  ui.NewSignal(false),
+		totp6Invalid: ui.NewSignal(false),
+
+		swSmall:      ui.NewSignal(false),
+		swMedium:     ui.NewSignal(true),
+		swLarge:      ui.NewSignal(false),
+		cbCore:       ui.NewSignal(true),
+		cbMotion:     ui.NewSignal(true),
+		cbA11y:       ui.NewSignal(false),
+		radioLayout:  ui.NewSignal("comfortable"),
+		radioChannel: ui.NewSignal("stable"),
 		runtimeIdx:   ui.NewSignal(0),
 		densityIdx:   ui.NewSignal(1),
 
-		cbCore:        ui.NewSignal(true),
-		cbMotion:      ui.NewSignal(true),
-		cbA11y:        ui.NewSignal(false),
-		radioLayout:   ui.NewSignal("comfortable"),
-		radioChannel:  ui.NewSignal("stable"),
 		sliderVolume:  ui.NewSignal(64.0),
 		sliderQuality: ui.NewSignal(60.0),
 		sliderLocked:  ui.NewSignal(35.0),
-		notesVal:      ui.NewSignal("Smooth spring physics with 100% opaque surfaces."),
-		notesErrVal:   ui.NewSignal("Too short"),
+
+		progressVal:   ui.NewSignal(0.55),
+		btnLoading:    ui.NewSignal(false),
+		demoModalOpen: ui.NewSignal(false),
+		demoModalName: ui.NewSignal("Studio Preset"),
+		popoverOpen:   ui.NewSignal(false),
+		popAutoSync:   ui.NewSignal(true),
+		popOpacity:    ui.NewSignal(80.0),
+		diagOpen:      ui.NewSignal(false),
+		accSec1:       ui.NewSignal(true),
+		accSec2:       ui.NewSignal(false),
+		accSec3:       ui.NewSignal(false),
 		alertSyncMsg:  ui.NewSignal(""),
 
-		highContrast:       ui.NewSignal(false),
-		compactBar:         ui.NewSignal(false),
-		autoSave:           ui.NewSignal(true),
-		showValidationHint: ui.NewSignal(true),
-		editorFontSize:     ui.NewSignal(13.0),
-		displayName:        ui.NewSignal("Tomori Takamatsu"),
-		projectRoot:        ui.NewSignal(`e:\VIBE\mygo_ui`),
-		shellIdx:           ui.NewSignal(0),
-		statusMessage:      ui.NewSignal(""),
-		confirmClearOpen:   ui.NewSignal(false),
+		demoSidebarMode:      ui.NewSignal(yui.SidebarExpanded),
+		demoSidebarModeTab:   ui.NewSignal(0),
+		demoSidebarSideTab:   ui.NewSignal(0),
+		demoSidebarResizable: ui.NewSignal(true),
+		demoSidebarWidth:     ui.NewSignal(float32(216)),
+		demoSidebarSelected:  ui.NewSignal("overview"),
+		demoSecMain:          ui.NewSignal(true),
+		demoSecTools:         ui.NewSignal(true),
+		demoSplitCollapsed:   ui.NewSignal(false),
+		demoSplitWidth:       ui.NewSignal(float32(200)),
+		demoShellNavOpen:     ui.NewSignal(true),
+		demoInspectorOpen:    ui.NewSignal(true),
+		demoDrawerLeftOpen:   ui.NewSignal(false),
+		demoDrawerRightOpen:  ui.NewSignal(false),
+		demoDrawerBottomOpen: ui.NewSignal(false),
 
-		maximized: ui.NewSignal(false),
-
-		codeJSON: ui.NewSignal(`{
-  "service": "mygo-desktop-api",
-  "version": "1.2.0",
-  "features": {
-    "opaqueSurfaces": true,
-    "springPhysics": true,
-    "maxConcurrency": 8
-  },
-  "tags": ["native", "gpu", "postman-ready"],
-  "retryDelayMs": null
-}`),
-		codePreviewLang: ui.NewSignal(0),
-		methodIdx:       ui.NewSignal(0),
-		urlInput:        ui.NewSignal("https://api.mygo.dev/v1/workspaces"),
-		pinActive:       ui.NewSignal(false),
-		splitWidth:      ui.NewSignal(float32(220)),
+		pinActive:  ui.NewSignal(false),
+		splitWidth: ui.NewSignal(float32(220)),
 		endpoints: ui.NewSignalFunc([]labEndpoint{
 			{id: 1, method: "GET", path: "/api/users"},
 			{id: 2, method: "POST", path: "/api/echo"},
@@ -244,6 +275,18 @@ func newLabApp() *labApp {
 			newLabParam(3, false, "include_meta", "true", "Optional debug timing block"),
 		}, nil),
 		nextParamID: 4,
+		codeJSON: ui.NewSignal(`{
+  "service": "mygo-desktop-api",
+  "version": "1.2.0",
+  "features": {
+    "opaqueSurfaces": true,
+    "springPhysics": true,
+    "maxConcurrency": 8
+  },
+  "tags": ["native", "gpu", "postman-ready"],
+  "retryDelayMs": null
+}`),
+		codePreviewLang: ui.NewSignal(0),
 
 		schedDate:        ui.NewSignal(today),
 		schedTime:        ui.NewSignal(today.Add(14*time.Hour + 30*time.Minute)),
@@ -296,17 +339,7 @@ func newLabApp() *labApp {
 		editEventLoc:   ui.NewSignal(""),
 		editEventTime:  ui.NewSignal(time.Time{}),
 
-		progressVal:   ui.NewSignal(0.55),
-		btnLoading:    ui.NewSignal(false),
-		demoModalOpen: ui.NewSignal(false),
-		demoModalName: ui.NewSignal("Studio Preset"),
-		popoverOpen:   ui.NewSignal(false),
-		popAutoSync:   ui.NewSignal(true),
-		popOpacity:    ui.NewSignal(80.0),
-		diagOpen:      ui.NewSignal(false),
-		accSec1:       ui.NewSignal(true),
-		accSec2:       ui.NewSignal(false),
-		accSec3:       ui.NewSignal(false),
+		maximized: ui.NewSignal(false),
 	}
 }
 

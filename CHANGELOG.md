@@ -1,5 +1,21 @@
 # Changelog
 
+## v0.4.1 (2026-12-14)
+
+### Layout & Navigation
+- **Desktop Layout Primitives (`yui/sidebar.go`, `yui/layout.go`, `yui/drawer.go`)**: Added three-state `Sidebar` (`SidebarExpanded` / `SidebarCompact` / `SidebarCollapsed`) with zero-jitter icon alignment, side tooltips, collapsible sections, keyboard navigation, drag resizing, and `SidebarToggle`; added `AppShell` (with animated `Inspector` and `ResponsiveSidebar`), `Toolbar`, `PageHeader`, `StatusBar`/`StatusItem`, `VDivider`, `Spacer`, and edge-anchored `Drawer` (`DrawerLeft` / `DrawerRight` / `DrawerBottom`).
+- **Animated `Split` & `Tooltip` Placement**: Rebuilt `Split` / `SplitVertical` / `SplitPercent` / `SplitVerticalPercent` with spring-animated `.Collapsed(...)` transitions (`motion.PanelSlide`) and 1:1 drag resizing; added optional `ui.Placement` support to `yui.Tooltip` with untracked-read safety.
+- **Lucide Icons**: Added 13 embedded Lucide icons (`panel-left`, `panel-left-close`, `panel-left-open`, `panel-right`, `menu`, `layout-grid`, `sliders-horizontal`, `layers`, `terminal`, `settings`, `folder`, `eye`, `eye-off`) in `yui/icons/`, `yui/icons.go`, and `scripts/sync_icons.go`.
+
+### Password & TOTP Inputs
+- **Animated Password Input (`yui/input.go`, `motion/presets.go`)**: Added `PasswordInput` constructor plus `.RevealToggle(bool)`, `.Revealed()`, and `.SetRevealed(bool)`. Toggling dot masking and plaintext plays a synchronized 240ms curtain sweep (`motion.PasswordReveal`) and animated diagonal-slash vector eye toggle.
+- **4-Digit / 6-Digit TOTP Input (`yui/totp.go`)**: Added `TOTPInput`, `TOTP4`, and `TOTP6` (default `3-3` grouping for 6-digit codes) with digit filtering, formatted clipboard paste, keyboard navigation, `.Masked(...)`, `.Invalid(...)` damped horizontal shake, and `OnComplete` spring pulse (`motion.DigitPop`).
+
+### Fixes, Lab Redesign & Tests
+- **Overlay & Dialog Fixes**: Fixed `Drawer` initial slide direction on `DrawerLeft` and `DrawerBottom`; added default `6px` gap offset on `Popover`; fixed `DatePicker` and `TimePicker` popover anchoring so popups open beneath triggers instead of `(0, 0)`; added critically damped `Height: true` animation (`DialogPanelTransition`), `DialogScope.Panel()`, and overflow clipping to `Dialog` to prevent inner exit animations from clipping outside the panel.
+- **Sample Apps (`cmd/lab`, `cmd/postman`)**: Redesigned `cmd/lab` into an airy 13-page component showcase with searchable `Sidebar`, top-right Theme popover, and updated Text Inputs / TOTP demos (removing `Ctrl+digit` page shortcuts and bottom bars); added `Ctrl+B` sidebar toggle to `cmd/postman` and removed its bottom status bar.
+- **Verification**: Added unit and zero-diagnostic reactive tests in `yui/yui_test.go` and `cmd/lab/view_test.go` covering layout icons, `Sidebar`, `AppShell`/`Inspector`, `Drawer`, `Split.Collapsed`, `DatePicker`/`TimePicker` anchoring, `PasswordInput` reveal animation, `TOTPInput` 4/6-digit flows, and `Dialog` height transitions.
+
 ## v0.4.0 (2026-12-14)
 
 ### Breaking Changes

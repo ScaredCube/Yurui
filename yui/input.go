@@ -1,12 +1,38 @@
 package yui
 
 import (
+	"strings"
+	"unicode/utf8"
+
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/ScaredCube/Yurui/motion"
 	"github.com/ScaredCube/Yurui/theme"
 )
+
+var eyeContourPath = ui.MustParsePath("M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0")
+
+func clamp01(v float32) float32 {
+	if v < 0 {
+		return 0
+	}
+	if v > 1 {
+		return 1
+	}
+	return v
+}
+
+func passwordEyeButtonMetrics(size ControlSize) (btnDim, iconDim, rad float32) {
+	switch size {
+	case SizeSM:
+		return 20, 14, 4
+	case SizeLG:
+		return 26, 16, 6
+	default:
+		return 24, 15, 5
+	}
+}
 
 func inputAffixMetrics(size ControlSize) (px, iconDim, gap float32) {
 	switch size {
@@ -29,6 +55,8 @@ type InputEl struct {
 	disabledFn    *ui.Signal[func() bool]
 	readOnlyFn    *ui.Signal[func() bool]
 	password      *ui.Signal[bool]
+	revealToggle  *ui.Signal[bool]
+	revealed      *ui.Signal[bool]
 	mono          *ui.Signal[bool]
 	placeholderFn *ui.Signal[func() string]
 	labelFn       *ui.Signal[func() string]
@@ -39,6 +67,8 @@ type InputEl struct {
 	invalid       *ui.Memo[bool]
 	disabled      *ui.Memo[bool]
 	readOnly      *ui.Memo[bool]
+	masked        *ui.Memo[bool]
+	showEyeBtn    *ui.Memo[bool]
 }
 
 // Input creates a single-line text input bound to value.
@@ -49,6 +79,8 @@ func Input(value *ui.Signal[string]) *InputEl {
 		disabledFn:    ui.NewSignalFunc(func() bool { return false }, nil).OwnedWrite(),
 		readOnlyFn:    ui.NewSignalFunc(func() bool { return false }, nil).OwnedWrite(),
 		password:      ui.NewSignal(false).OwnedWrite(),
+		revealToggle:  ui.NewSignal(true).OwnedWrite(),
+		revealed:      ui.NewSignal(false).OwnedWrite(),
 		mono:          ui.NewSignal(false).OwnedWrite(),
 		placeholderFn: ui.NewSignalFunc(func() string { return "" }, nil).OwnedWrite(),
 		labelFn:       ui.NewSignalFunc(func() string { return "" }, nil).OwnedWrite(),
@@ -60,6 +92,15 @@ func Input(value *ui.Signal[string]) *InputEl {
 	in.invalid = ui.NewMemo(func() bool { return in.invalidFn.Get()() })
 	in.disabled = ui.NewMemo(func() bool { return in.disabledFn.Get()() })
 	in.readOnly = ui.NewMemo(func() bool { return in.readOnlyFn.Get()() })
+	in.masked = ui.NewMemo(func() bool { return in.password.Get() && !in.revealed.Get() })
+	in.showEyeBtn = ui.NewMemo(func() bool { return in.password.Get() && in.revealToggle.Get() })
+
+	revealAnim := ui.AnimateTo(func() float32 {
+		if in.revealed.Get() {
+			return 1
+		}
+		return 0
+	}, motion.PasswordReveal)
 
 	tokSig := theme.Signal()
 	affixFg := ui.NewMemo(func() s.Color {
@@ -103,9 +144,14 @@ func Input(value *ui.Signal[string]) *InputEl {
 					bg = cachedMixOklab(tok.BgMuted, tok.BgSurface, 0.55)
 				}
 
+				padAttr := s.PaddingX(px)
+				if in.showEyeBtn.Get() {
+					padAttr = s.Padding(0, max(px-4, 4), 0, px)
+				}
+
 				base := s.Of(
 					s.Height(h),
-					s.PaddingX(px),
+					padAttr,
 					s.Radius(tok.Radius.Control),
 					s.Background(bg),
 					s.BorderColor(border),
@@ -154,37 +200,117 @@ func Input(value *ui.Signal[string]) *InputEl {
 				)
 			})
 
-			in.ti = ui.TextInputBase(value).
-				Placeholder(func() string { return in.placeholderFn.Get()() }).
-				Password(in.password).
-				ReadOnly(in.readOnly)
-			in.ti.
-				FocusRing(false).
-				Disabled(in.disabled).
-				Label(func() string { return in.labelFn.Get()() }).
-				Style(
-					s.Grow(1),
-					s.Height(s.Fill),
-					s.MinWidth(0),
-					s.Dynamic(func() s.Attr {
-						tok := tokSig.Get()
-						fs := controlFontSize(tok, in.size.Get())
-						fg := tok.TextPrimary
-						if in.disabled.Get() {
-							fg = tok.TextDisabled
-						}
-						font := ""
-						if in.mono.Get() {
-							font = "monospace"
-						}
-						return s.Of(
-							s.FontSize(fs),
-							s.TextColor(fg),
-							s.PlaceholderColor(tok.TextDisabled),
-							s.Font(font),
+			var animating bool
+			var lastRevealT float32
+			var lastVal string
+			var lastSz ControlSize
+			var lastDis, lastMono bool
+
+			fieldWrap := ui.Box()
+			fieldWrap.
+				Style(s.Grow(1), s.Height(s.Fill), s.MinWidth(0), s.Overflow(s.Clip)).
+				Children(func() {
+					in.ti = ui.TextInputBase(value).
+						Placeholder(func() string { return in.placeholderFn.Get()() }).
+						Password(in.masked).
+						ReadOnly(in.readOnly)
+					in.ti.
+						FocusRing(false).
+						Disabled(in.disabled).
+						Label(func() string { return in.labelFn.Get()() }).
+						Style(
+							s.Width(s.Fill),
+							s.Height(s.Fill),
+							s.MinWidth(0),
+							ui.LiveOpacity(func() float32 {
+								if in.password.Get() && !revealAnim.Settled() && value != nil && value.Get() != "" {
+									return 0
+								}
+								return 1
+							}),
+							s.Dynamic(func() s.Attr {
+								tok := tokSig.Get()
+								fs := controlFontSize(tok, in.size.Get())
+								fg := tok.TextPrimary
+								if in.disabled.Get() {
+									fg = tok.TextDisabled
+								}
+								font := ""
+								if in.mono.Get() {
+									font = "monospace"
+								}
+								return s.Of(
+									s.FontSize(fs),
+									s.TextColor(fg),
+									s.PlaceholderColor(tok.TextDisabled),
+									s.Font(font),
+								)
+							}),
 						)
-					}),
-				)
+				}).
+				DrawOver(func(p *ui.Painter, r ui.Rect) {
+					if !animating || r.W <= 0 || r.H <= 0 {
+						return
+					}
+					tok := tokSig.Peek()
+					fs := controlFontSize(tok, lastSz)
+					fg := tok.TextPrimary
+					if lastDis {
+						fg = tok.TextDisabled
+					}
+					font := ""
+					if lastMono {
+						font = "monospace"
+					}
+					st := s.Of(s.FontSize(fs), s.Font(font))
+					plainLayout := p.ShapeText(lastVal, st, 0)
+					dots := strings.Repeat("•", utf8.RuneCountInString(lastVal))
+					dotsLayout := p.ShapeText(dots, st, 0)
+
+					t := clamp01(lastRevealT)
+					spanW := min(max(plainLayout.Width, dotsLayout.Width), r.W)
+					sweepX := r.X + t*(spanW+6)
+
+					plainY := r.Y + max((r.H-plainLayout.Height)/2, 0)
+					dotsY := r.Y + max((r.H-dotsLayout.Height)/2, 0)
+
+					leftW := max(sweepX-r.X, 0)
+					if leftW > 0.5 {
+						p.Clip(ui.Rect{X: r.X, Y: r.Y, W: leftW, H: r.H}, 0, func() {
+							p.Text(plainLayout, r.X, plainY+(1-t)*2.5, fg.Alpha(0.35+0.65*t))
+						})
+					}
+					rightW := max(r.X+r.W-sweepX, 0)
+					if rightW > 0.5 {
+						p.Clip(ui.Rect{X: sweepX, Y: r.Y, W: rightW, H: r.H}, 0, func() {
+							p.Text(dotsLayout, r.X, dotsY-t*2.5, fg.Alpha(0.35+0.65*(1-t)))
+						})
+					}
+
+					beam := 4 * t * (1 - t)
+					if beam > 0.01 && sweepX >= r.X && sweepX <= r.X+r.W {
+						p.Fill(ui.Rect{X: sweepX - 5, Y: r.Y + 3, W: 10, H: max(r.H-6, 0)}, tok.Accent.Alpha(0.14*beam), 3)
+						fh := min(max(r.H-10, 4), fs+4)
+						p.Fill(ui.Rect{X: sweepX - 0.75, Y: r.Y + (r.H-fh)/2, W: 1.5, H: fh}, tok.Accent.Alpha(0.65*beam), 1)
+					}
+				})
+
+			ui.Effect(func() {
+				tokSig.Get()
+				lastRevealT = revealAnim.Get()
+				settled := revealAnim.Settled()
+				isPwd := in.password.Get()
+				if value != nil {
+					lastVal = value.Get()
+				} else {
+					lastVal = ""
+				}
+				lastSz = in.size.Get()
+				lastDis = in.disabled.Get()
+				lastMono = in.mono.Get()
+				animating = isPwd && !settled && lastVal != ""
+				fieldWrap.Repaint()
+			})
 
 			ui.Show(func() bool { return in.suffixFn.Get()() != "" }, func() {
 				ui.Text(func() string { return in.suffixFn.Get()() }).Style(
@@ -202,6 +328,144 @@ func Input(value *ui.Signal[string]) *InputEl {
 						return s.Of(s.FontSize(controlFontSize(tok, sz)), s.TextColor(affixFg.Get()), s.Font(font), s.MarginLeft(gap))
 					}),
 				)
+			})
+
+			ui.Show(in.showEyeBtn, func() {
+				eyeHovered := ui.NewSignal(false)
+				btn := ui.ButtonBase()
+				btn.
+					Disabled(in.disabled).
+					Label(func() string {
+						if in.revealed.Get() {
+							return "Hide password"
+						}
+						return "Show password"
+					}).
+					OnHover(func(h bool) { eyeHovered.Set(h) }).
+					OnClick(func() {
+						if !in.disabled.Peek() {
+							in.revealed.Set(!in.revealed.Peek())
+						}
+					}).
+					Style(
+						s.NoShrink(true),
+						s.Justify(s.Center),
+						s.Align(s.Center),
+						s.Origin(0.5, 0.5),
+						motion.ColorTransition(),
+						ui.Animate(&ui.Transition{Animation: motion.Press, Pose: true}),
+						s.Dynamic(func() s.Attr {
+							tok := tokSig.Get()
+							sz := in.size.Get()
+							_, _, gap := inputAffixMetrics(sz)
+							btnDim, _, rad := passwordEyeButtonMetrics(sz)
+							dis := in.disabled.Get()
+							hov := eyeHovered.Get()
+
+							bg := s.Color{}
+							cur := s.CursorPointer
+							if dis {
+								cur = s.CursorDefault
+							} else if hov {
+								bg = tok.BgHover
+							}
+
+							attrs := s.Of(
+								s.Width(btnDim),
+								s.Height(btnDim),
+								s.Radius(rad),
+								s.MarginLeft(max(gap-2, 2)),
+								s.Background(bg),
+								s.Cursor(cur),
+							)
+							if dis {
+								return attrs
+							}
+							return s.Of(attrs, s.Pressed(s.Scale(0.90)))
+						}),
+					).
+					Children(func() {
+						var eyeT float32
+						var eyeDis, eyeHov, eyeRo bool
+
+						iconBox := ui.Box()
+						iconBox.
+							Style(
+								s.NoShrink(true),
+								s.Dynamic(func() s.Attr {
+									_, iconDim, _ := passwordEyeButtonMetrics(in.size.Get())
+									return s.Of(s.Width(iconDim), s.Height(iconDim))
+								}),
+							).
+							Draw(func(p *ui.Painter, r ui.Rect) {
+								tok := tokSig.Peek()
+								dim := min(r.W, r.H)
+								if dim <= 0 {
+									return
+								}
+								sc := dim / 24
+								ox := r.X + (r.W-24*sc)/2
+								oy := r.Y + (r.H-24*sc)/2
+
+								t := clamp01(eyeT)
+								slashT := 1 - t
+
+								fg := tok.TextSecondary
+								if eyeDis {
+									fg = tok.TextDisabled
+								} else if eyeHov {
+									fg = tok.TextPrimary
+								}
+
+								bg := tok.BgSurface
+								if eyeDis {
+									bg = tok.BgMuted
+								} else if eyeHov {
+									bg = tok.BgHover
+								} else if eyeRo {
+									bg = cachedMixOklab(tok.BgMuted, tok.BgSurface, 0.55)
+								}
+
+								lidScaleY := float32(0.86 + 0.14*t)
+								cx := r.X + r.W/2
+								cy := r.Y + r.H/2
+								xf := ui.Translation(-12, -12).Then(ui.Scaling(sc, sc*lidScaleY)).Then(ui.Translation(cx, cy))
+								p.Transform(xf, func() {
+									p.StrokePath(eyeContourPath, 2.0, fg)
+								})
+
+								pr := (2.2 + 0.8*t) * sc
+								p.Border(ui.Rect{X: cx - pr, Y: cy - pr, W: pr * 2, H: pr * 2}, fg, max(2.0*sc, 1.25), pr)
+
+								if slashT > 0.02 {
+									x0 := ox + 3*sc
+									y0 := oy + 3*sc
+									x1 := ox + (3+18*slashT)*sc
+									y1 := oy + (3+18*slashT)*sc
+
+									var slash ui.Path
+									slash.MoveTo(x0, y0).LineTo(x1, y1)
+									p.StrokePath(&slash, max(3.6*sc, 2.8), bg)
+									p.StrokePath(&slash, max(2.0*sc, 1.35), fg)
+								}
+							})
+
+						ui.Effect(func() {
+							tokSig.Get()
+							eyeT = revealAnim.Get()
+							eyeDis = in.disabled.Get()
+							eyeHov = eyeHovered.Get()
+							eyeRo = in.readOnly.Get()
+							iconBox.Repaint()
+						})
+					})
+
+				Tooltip(btn, func() string {
+					if in.revealed.Get() {
+						return "Hide password"
+					}
+					return "Show password"
+				})
 			})
 
 			ui.Show(func() bool { return in.trailIconFn.Get()() != nil }, func() {
@@ -290,9 +554,32 @@ func (in *InputEl) Label(l any) *InputEl {
 	return in
 }
 
-// Password masks entered characters.
+// PasswordInput creates a single-line password input with an animated
+// dot-to-plaintext reveal toggle bound to value.
+func PasswordInput(value *ui.Signal[string]) *InputEl {
+	return Input(value).Password()
+}
+
+// Password masks entered characters and enables the animated reveal toggle.
 func (in *InputEl) Password() *InputEl {
 	in.password.Set(true)
+	return in
+}
+
+// RevealToggle shows or hides the animated eye toggle button on password inputs.
+func (in *InputEl) RevealToggle(show bool) *InputEl {
+	in.revealToggle.Set(show)
+	return in
+}
+
+// Revealed reports whether a password input is currently displaying plaintext.
+func (in *InputEl) Revealed() bool {
+	return in.revealed.Get()
+}
+
+// SetRevealed smoothly animates a password input between masked dots and plaintext.
+func (in *InputEl) SetRevealed(show bool) *InputEl {
+	in.revealed.Set(show)
 	return in
 }
 

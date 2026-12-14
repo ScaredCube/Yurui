@@ -44,6 +44,19 @@ var upstreamIcons = []string{
 	"pencil",
 	"circle-check",
 	"info",
+	"panel-left",
+	"panel-left-close",
+	"panel-left-open",
+	"panel-right",
+	"menu",
+	"layout-grid",
+	"sliders-horizontal",
+	"layers",
+	"terminal",
+	"settings",
+	"folder",
+	"eye",
+	"eye-off",
 }
 
 func main() {

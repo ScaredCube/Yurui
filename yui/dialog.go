@@ -39,6 +39,7 @@ func Dialog(open *ui.Signal[bool], fn func(d *DialogScope)) {
 			s.Padding(20),
 			s.Gap(16),
 			s.BorderWidth(1),
+			s.Overflow(s.Clip),
 			motion.DialogPanelTransition(),
 			s.Dynamic(func() s.Attr {
 				tok := tokSig.Get()
@@ -66,6 +67,11 @@ func (d *DialogScope) Width(w float32) *DialogScope {
 	return d
 }
 
+// Panel returns the underlying dialog panel ui.Element.
+func (d *DialogScope) Panel() ui.Element {
+	return d.panel
+}
+
 // Close closes the dialog by setting open to false.
 func (d *DialogScope) Close() {
 	if d.open != nil {
@@ -77,6 +83,7 @@ func (d *DialogScope) Close() {
 func (d *DialogScope) Header(title, description string) {
 	ui.Row().Style(
 		s.Width(s.Fill),
+		s.NoShrink(true),
 		s.Justify(s.SpaceBetween),
 		s.Align(s.Start),
 		s.Dynamic(func() s.Attr { return s.Gap(d.tokSig.Get().Space.MD) }),
@@ -112,6 +119,10 @@ func (d *DialogScope) Body(fn func()) {
 	}
 	ui.Column().Style(
 		s.Width(s.Fill),
+		s.Grow(1),
+		s.MinHeight(0),
+		s.Padding(2, 0),
+		s.Overflow(s.ClipY),
 		s.Dynamic(func() s.Attr { return s.Gap(d.tokSig.Get().Space.MD) }),
 	).Children(fn)
 }
@@ -123,6 +134,7 @@ func (d *DialogScope) Footer(fn func()) {
 	}
 	ui.Row().Style(
 		s.Width(s.Fill),
+		s.NoShrink(true),
 		s.Justify(s.End),
 		s.Align(s.Center),
 		s.Dynamic(func() s.Attr { return s.Gap(d.tokSig.Get().Space.SM) }),

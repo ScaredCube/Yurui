@@ -100,8 +100,9 @@ type postmanApp struct {
 	followRedirects *ui.Signal[bool]
 
 	// Layout splitters
-	sidebarWidth  *ui.Signal[float32]
-	reqPaneHeight *ui.Signal[float32]
+	sidebarWidth     *ui.Signal[float32]
+	sidebarCollapsed *ui.Signal[bool]
+	reqPaneHeight    *ui.Signal[float32]
 
 	// Sidebar state
 	sidebarTab  *ui.Signal[int] // 0 = Collections, 1 = History
@@ -168,6 +169,7 @@ func newPostmanApp() *postmanApp {
 		timeoutSec:         ui.NewSignal(15.0),
 		followRedirects:    ui.NewSignal(true),
 		sidebarWidth:       ui.NewSignal[float32](260),
+		sidebarCollapsed:   ui.NewSignal(false),
 		reqPaneHeight:      ui.NewSignal[float32](280),
 		sidebarTab:         ui.NewSignal(0),
 		searchQuery:        ui.NewSignal(""),
@@ -491,6 +493,9 @@ func (a *postmanApp) view() {
 	ui.Shortcut(ui.Ctrl, ui.KeyS, func() {
 		a.openSaveDialog()
 	})
+	ui.Shortcut(ui.Ctrl, ui.KeyB, func() {
+		a.sidebarCollapsed.Set(!a.sidebarCollapsed.Peek())
+	})
 
 	ui.Column().
 		Style(
@@ -505,7 +510,7 @@ func (a *postmanApp) view() {
 				a.renderSidebar()
 			}, func() {
 				a.renderWorkbench()
-			}).Limits(210, 420).Reset(260).Fill()
+			}).Limits(210, 420).Reset(260).Collapsed(a.sidebarCollapsed).Fill()
 
 			a.renderDialogs()
 			yui.ToastViewport()
@@ -568,6 +573,16 @@ func (a *postmanApp) renderTitleBar() {
 				})
 		}).
 		Trailing(func() {
+			sidebarBtn := yui.IconButton("Toggle sidebar", func() *ui.SVG {
+				if a.sidebarCollapsed.Get() {
+					return yui.IconPanelLeftOpen()
+				}
+				return yui.IconPanelLeftClose()
+			}).Size(yui.SizeSM).OnClick(func() {
+				a.sidebarCollapsed.Set(!a.sidebarCollapsed.Peek())
+			})
+			yui.Tooltip(sidebarBtn.Element(), "Toggle sidebar (Ctrl+B)")
+
 			yui.GhostButton(envLabel).Size(yui.SizeSM).OnClick(func() {
 				a.envDialogOpen.Set(true)
 			})

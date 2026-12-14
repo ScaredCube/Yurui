@@ -10,152 +10,50 @@ import (
 	"github.com/ScaredCube/Yurui/yui"
 )
 
-func (a *labApp) renderOverlays() {
-	// 1. Progress, Spinners & Button Loading
-	yui.Card().FillWidth().Children(func() {
-		yui.CardHeader("Progress, Spinners & Loading Buttons", "Smooth determinate progress, indeterminate bars, and inline button spinners")
-
-		ui.Column().Style(
-			s.Width(s.Fill),
-			s.Dynamic(func() s.Attr { return s.Gap(theme.Current().Space.SM) }),
-		).Children(func() {
-			ui.Row().Style(s.Width(s.Fill), s.Justify(s.SpaceBetween), s.Align(s.Center)).Children(func() {
-				ui.Text("Bundle Transfer").Style(
-					s.Dynamic(func() s.Attr {
-						tok := theme.Current()
-						return s.Of(s.FontSize(tok.Type.Caption), s.TextColor(tok.TextSecondary))
-					}),
-				)
-				ui.Text(func() string { return fmt.Sprintf("%.0f%%", a.progressVal.Get()*100) }).Style(
-					s.SingleLine(true),
-					s.FontWeight(s.Medium),
-					s.Dynamic(func() s.Attr {
-						tok := theme.Current()
-						return s.Of(s.FontSize(tok.Type.Caption), s.TextColor(tok.TextSecondary))
-					}),
-				)
-			})
-			yui.Progress(a.progressVal).Label("Bundle Transfer").FillWidth()
-
-			ui.Row().Style(
-				s.Align(s.Center),
-				s.Wrap(true),
-				s.Dynamic(func() s.Attr { return s.Gap(theme.Current().Space.SM) }),
-			).Children(func() {
-				yui.Button("-15%").Size(yui.SizeSM).OnClick(func() {
-					a.progressVal.Set(max(0, a.progressVal.Peek()-0.15))
-				})
-				yui.Button("+15%").Size(yui.SizeSM).OnClick(func() {
-					a.progressVal.Set(min(1, a.progressVal.Peek()+0.15))
-				})
-				yui.Button("Complete").Size(yui.SizeSM).OnClick(func() {
-					a.progressVal.Set(1)
-				})
-				yui.GhostButton("Reset").Size(yui.SizeSM).OnClick(func() {
-					a.progressVal.Set(0.25)
-				})
-			})
-
-			ui.Row().Style(
-				s.Width(s.Fill),
-				s.Dynamic(func() s.Attr { return s.Gap(theme.Current().Space.MD) }),
-			).Children(func() {
-				ui.Column().Style(s.Grow(1), s.Gap(4)).Children(func() {
-					ui.Text("Success Tone").Style(
-						s.Dynamic(func() s.Attr {
-							tok := theme.Current()
-							return s.Of(s.FontSize(tok.Type.Caption), s.TextColor(tok.TextSecondary))
-						}),
-					)
-					yui.Progress(0.85).Tone(yui.ToneSuccess).Size(yui.SizeSM).FillWidth()
-				})
-				ui.Column().Style(s.Grow(1), s.Gap(4)).Children(func() {
-					ui.Text("Indeterminate Sync").Style(
-						s.Dynamic(func() s.Attr {
-							tok := theme.Current()
-							return s.Of(s.FontSize(tok.Type.Caption), s.TextColor(tok.TextSecondary))
-						}),
-					)
-					yui.Progress(-1).Tone(yui.ToneAccent).Size(yui.SizeSM).FillWidth()
-				})
-			})
-		})
-
-		yui.Divider()
-
-		ui.Row().Style(
-			s.Width(s.Fill),
-			s.Justify(s.SpaceBetween),
-			s.Align(s.Center),
-			s.Wrap(true),
-			s.Dynamic(func() s.Attr { return s.Gap(theme.Current().Space.MD) }),
-		).Children(func() {
-			ui.Row().Style(
-				s.Align(s.Center),
-				s.Dynamic(func() s.Attr { return s.Gap(theme.Current().Space.MD) }),
-			).Children(func() {
-				yui.Spinner().Size(yui.SizeSM).Label("Small spinner")
-				yui.Spinner().Size(yui.SizeMD).Label("Medium spinner")
-				yui.Spinner().Size(yui.SizeLG).Label("Large spinner")
-				mutedSpin := yui.Spinner().Size(yui.SizeMD).Label("Muted spinner")
-				ui.Effect(func() {
-					mutedSpin.Color(theme.Current().TextSecondary)
-				})
-			})
-
-			ui.Row().Style(
-				s.Align(s.Center),
-				s.Dynamic(func() s.Attr { return s.Gap(theme.Current().Space.SM) }),
-			).Children(func() {
-				yui.PrimaryButton("Save Project").
-					Loading(a.btnLoading).
-					OnClick(func() { yui.ShowToast("Saved", "Project saved cleanly.", yui.ToneSuccess) })
-				yui.Button(func() string {
-					if a.btnLoading.Get() {
-						return "Stop Loading"
-					}
-					return "Enable Loading"
-				}).OnClick(func() {
-					a.btnLoading.Set(!a.btnLoading.Peek())
-				})
+func (a *labApp) renderOverlaysPage() {
+	a.labSection("Modal Dialog", func() {
+		ui.Row().Style(s.Align(s.Center), s.Wrap(true), s.Gap(10)).Children(func() {
+			yui.PrimaryButton("Open Dialog").OnClick(func() {
+				a.demoModalOpen.Set(true)
 			})
 		})
 	})
 
-	// 2. Dialog, Popover & Tooltips
-	yui.Card().FillWidth().Children(func() {
-		yui.CardHeader("Dialog, Popover & Tooltips", "Modal scrim dialogs, frosted anchored popovers, and hover tooltips")
-
-		ui.Row().Style(
-			s.Align(s.Center),
-			s.Wrap(true),
-			s.Dynamic(func() s.Attr { return s.Gap(theme.Current().Space.SM) }),
-		).Children(func() {
-			yui.PrimaryButton("Open Modal Dialog").OnClick(func() {
-				a.demoModalOpen.Set(true)
+	a.labSection("Edge Drawers", func() {
+		ui.Row().Style(s.Align(s.Center), s.Wrap(true), s.Gap(10)).Children(func() {
+			yui.Button("Left Drawer").Icon(yui.IconPanelLeft()).OnClick(func() {
+				a.demoDrawerLeftOpen.Set(true)
 			})
+			yui.PrimaryButton("Right Drawer").Icon(yui.IconPanelRight()).OnClick(func() {
+				a.demoDrawerRightOpen.Set(true)
+			})
+			yui.Button("Bottom Sheet").OnClick(func() {
+				a.demoDrawerBottomOpen.Set(true)
+			})
+		})
+	})
 
-			popTrigger := yui.Button("Quick Popover").OnClick(func() {
+	a.labSection("Popover", func() {
+		ui.Row().Style(s.Align(s.Center), s.Wrap(true), s.Gap(10)).Children(func() {
+			popTrigger := yui.Button("Frosted Popover").OnClick(func() {
 				a.popoverOpen.Set(!a.popoverOpen.Peek())
 			})
 			yui.Popover(popTrigger.Element(), a.popoverOpen, func(p *yui.PopoverScope) {
-				p.Width(260).Frosted()
-				ui.Text("Display Overlay").Style(
+				p.Width(248).Frosted()
+				ui.Text("Overlay").Style(
 					s.FontWeight(s.Semibold),
 					s.Dynamic(func() s.Attr {
 						tok := theme.Current()
 						return s.Of(s.FontSize(tok.Type.Body), s.TextColor(tok.TextPrimary))
 					}),
 				)
-				yui.Switch(a.popAutoSync, "Auto-sync tokens")
+				yui.Switch(a.popAutoSync, "Auto-sync")
 				ui.Column().Style(s.Width(s.Fill), s.Gap(4)).Children(func() {
 					ui.Row().Style(s.Width(s.Fill), s.Justify(s.SpaceBetween)).Children(func() {
-						ui.Text("Backdrop Tint").Style(
-							s.Dynamic(func() s.Attr {
-								tok := theme.Current()
-								return s.Of(s.FontSize(tok.Type.Caption), s.TextColor(tok.TextSecondary))
-							}),
-						)
+						ui.Text("Tint").Style(s.Dynamic(func() s.Attr {
+							tok := theme.Current()
+							return s.Of(s.FontSize(tok.Type.Caption), s.TextColor(tok.TextSecondary))
+						}))
 						ui.Text(func() string { return fmt.Sprintf("%.0f%%", a.popOpacity.Get()) }).Style(
 							s.Dynamic(func() s.Attr {
 								tok := theme.Current()
@@ -163,59 +61,143 @@ func (a *labApp) renderOverlays() {
 							}),
 						)
 					})
-					yui.Slider(a.popOpacity, 20, 100).FillWidth().Label("Backdrop Tint")
+					yui.Slider(a.popOpacity, 20, 100).FillWidth().Label("Tint")
 				})
 				ui.Row().Style(s.Width(s.Fill), s.Justify(s.End)).Children(func() {
 					yui.Button("Done").Size(yui.SizeSM).OnClick(p.Close)
 				})
 			})
-
-			tip1 := yui.Button("Hover for Tooltip")
-			yui.Tooltip(tip1.Element(), "Appears after 0.6s hover or keyboard focus")
-
-			tip2 := yui.GhostButton("Toolbar Action")
-			yui.Tooltip(tip2.Element(), "Warm-follows immediately between nearby tooltips")
-
-			tip3 := yui.Button("Disabled with Tip").Disabled(true)
-			yui.Tooltip(tip3.Element(), "Explains why this action is currently unavailable")
 		})
 	})
 
-	// 3. Collapsible & Accordion
-	yui.Card().FillWidth().Children(func() {
-		yui.CardHeader("Collapsible & Accordion", "Smooth animated height disclosures with Up/Down arrow navigation")
+	a.labSection("Tooltips", func() {
+		ui.Row().Style(s.Align(s.Center), s.Wrap(true), s.Gap(10)).Children(func() {
+			tip1 := yui.Button("Top Tooltip")
+			yui.Tooltip(tip1.Element(), "Default top tooltip")
 
-		yui.Collapsible("Advanced GPU Diagnostics", a.diagOpen, func() {
-			yui.Alert("Direct3D 11 Hardware Acceleration", "All transitions run off cached GPU layers at display refresh rate.").
+			tip2 := yui.Button("Right Tooltip")
+			yui.Tooltip(tip2.Element(), "Anchored to the right", ui.Placement{Side: ui.SideRight, Align: s.Center, Offset: 8})
+
+			tip3 := yui.Button("Disabled").Disabled(true)
+			yui.Tooltip(tip3.Element(), "Unavailable right now")
+		})
+	})
+}
+
+func (a *labApp) renderFeedbackPage() {
+	a.labSection("Alerts", func() {
+		syncDesc := ui.NewMemo(func() string {
+			if msg := a.alertSyncMsg.Get(); msg != "" {
+				return msg
+			}
+			return "Tokens active."
+		})
+		ui.Column().Style(s.Width(s.Fill), s.Gap(10)).Children(func() {
+			yui.Alert("Accent", syncDesc).
 				Tone(yui.ToneAccent).
-				FillWidth()
-		}).Icon(yui.IconInfo())
+				FillWidth().
+				Action(func() {
+					yui.Button("Refresh").Size(yui.SizeSM).OnClick(func() {
+						msg := "Verified contrast ratios."
+						a.alertSyncMsg.Set(msg)
+						yui.ShowToast("Verified", msg, yui.ToneSuccess)
+					})
+				})
+			yui.Alert("Success", "All tests passed cleanly.").Tone(yui.ToneSuccess).FillWidth()
+			yui.Alert("Warning", "Reduced motion disables translations.").Tone(yui.ToneWarning).FillWidth()
+			yui.Alert("Danger", "Clearing cache regenerates textures.").Tone(yui.ToneDanger).FillWidth()
+		})
+	})
 
-		yui.Accordion(func(acc *yui.AccordionScope) {
-			acc.Item("Rendering Pipeline", a.accSec1, func() {
-				ui.Text("100% pure Go without cgo. Windows uses Direct3D 11, macOS uses Metal, and Linux uses OpenGL.").Style(
-					s.Dynamic(func() s.Attr {
+	a.labSection("Toasts", func() {
+		ui.Row().Style(s.Wrap(true), s.Align(s.Center), s.Gap(10)).Children(func() {
+			yui.Button("Neutral").OnClick(func() {
+				yui.ShowToast("Copied", "Hex color copied.", yui.ToneNeutral)
+			})
+			yui.Button("Accent").OnClick(func() {
+				yui.ShowToast("Theme", theme.Peek().Name, yui.ToneAccent)
+			})
+			yui.Button("Success").OnClick(func() {
+				yui.ShowToast("Saved", "Changes persisted.", yui.ToneSuccess)
+			})
+			yui.Button("Warning").OnClick(func() {
+				yui.ShowToast("Contrast", "Border contrast boosted.", yui.ToneWarning)
+			})
+			yui.DangerButton("With Undo").OnClick(func() {
+				prev := a.pressCount.Peek()
+				a.pressCount.Set(0)
+				yui.ShowToastAction("Reset", "Counter cleared to 0.", yui.ToneDanger, "Undo", func() {
+					a.pressCount.Set(prev)
+				})
+			})
+		})
+	})
+
+	a.labSection("Progress & Spinners", func() {
+		ui.Column().Style(s.Width(s.Fill), s.Gap(14)).Children(func() {
+			ui.Column().Style(s.Width(420), s.MaxWidth(s.Fill), s.Gap(6)).Children(func() {
+				ui.Row().Style(s.Width(s.Fill), s.Justify(s.SpaceBetween)).Children(func() {
+					ui.Text("Transfer").Style(s.Dynamic(func() s.Attr {
 						tok := theme.Current()
 						return s.Of(s.FontSize(tok.Type.Caption), s.TextColor(tok.TextSecondary))
-					}),
-				)
+					}))
+					ui.Text(func() string { return fmt.Sprintf("%.0f%%", a.progressVal.Get()*100) }).Style(
+						s.Dynamic(func() s.Attr {
+							tok := theme.Current()
+							return s.Of(s.FontSize(tok.Type.Caption), s.TextColor(tok.TextPrimary))
+						}),
+					)
+				})
+				yui.Progress(a.progressVal).Label("Transfer").FillWidth()
 			})
-			acc.Item("Keyboard Accessibility", a.accSec2, func() {
-				ui.Text("Use Up/Down, Home, and End across accordion headers; Enter or Space toggles sections.").Style(
-					s.Dynamic(func() s.Attr {
-						tok := theme.Current()
-						return s.Of(s.FontSize(tok.Type.Caption), s.TextColor(tok.TextSecondary))
-					}),
-				)
+
+			ui.Row().Style(s.Align(s.Center), s.Wrap(true), s.Gap(8)).Children(func() {
+				yui.Button("-15%").Size(yui.SizeSM).OnClick(func() {
+					a.progressVal.Set(max(0, a.progressVal.Peek()-0.15))
+				})
+				yui.Button("+15%").Size(yui.SizeSM).OnClick(func() {
+					a.progressVal.Set(min(1, a.progressVal.Peek()+0.15))
+				})
+				yui.Button("100%").Size(yui.SizeSM).OnClick(func() {
+					a.progressVal.Set(1)
+				})
 			})
-			acc.Item("Motion & Reduced Motion", a.accSec3, func() {
-				ui.Text("When the OS prefers reduced motion, translations snap while opacity fades stay gentle.").Style(
-					s.Dynamic(func() s.Attr {
-						tok := theme.Current()
-						return s.Of(s.FontSize(tok.Type.Caption), s.TextColor(tok.TextSecondary))
-					}),
-				)
+
+			ui.Row().Style(s.Width(420), s.MaxWidth(s.Fill), s.Gap(16)).Children(func() {
+				ui.Box().Style(s.Grow(1)).Children(func() {
+					yui.Progress(0.82).Tone(yui.ToneSuccess).Size(yui.SizeSM).FillWidth()
+				})
+				ui.Box().Style(s.Grow(1)).Children(func() {
+					yui.Progress(-1).Tone(yui.ToneAccent).Size(yui.SizeSM).FillWidth()
+				})
 			})
+
+			ui.Row().Style(s.Align(s.Center), s.Gap(18)).Children(func() {
+				yui.Spinner().Size(yui.SizeSM).Label("Small spinner")
+				yui.Spinner().Size(yui.SizeMD).Label("Medium spinner")
+				yui.Spinner().Size(yui.SizeLG).Label("Large spinner")
+			})
+		})
+	})
+
+	a.labSection("Empty State", func() {
+		ui.Box().Style(
+			s.Width(s.Fill),
+			s.BorderWidth(1),
+			s.Dynamic(func() s.Attr {
+				tok := theme.Current()
+				return s.Of(
+					s.Radius(tok.Radius.Container),
+					s.Background(tok.BgSurface),
+					s.BorderColor(tok.BorderSubtle),
+				)
+			}),
+		).Children(func() {
+			yui.EmptyState("No Results", "Adjust your search or create a new item.").
+				Compact().
+				Action(func() {
+					yui.PrimaryButton("Create").Size(yui.SizeSM)
+				})
 		})
 	})
 }

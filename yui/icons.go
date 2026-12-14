@@ -43,6 +43,19 @@ var (
 	iconEdit         = lazyIcon("pencil")
 	iconSuccess      = lazyIcon("circle-check")
 	iconInfo         = lazyIcon("info")
+	iconPanelLeft      = lazyIcon("panel-left")
+	iconPanelLeftClose = lazyIcon("panel-left-close")
+	iconPanelLeftOpen  = lazyIcon("panel-left-open")
+	iconPanelRight     = lazyIcon("panel-right")
+	iconMenu           = lazyIcon("menu")
+	iconLayoutGrid     = lazyIcon("layout-grid")
+	iconSliders        = lazyIcon("sliders-horizontal")
+	iconLayers         = lazyIcon("layers")
+	iconTerminal       = lazyIcon("terminal")
+	iconSettings       = lazyIcon("settings")
+	iconFolder         = lazyIcon("folder")
+	iconEye            = lazyIcon("eye")
+	iconEyeOff         = lazyIcon("eye-off")
 )
 
 // IconPlus returns the Lucide "plus" vector icon.
@@ -110,6 +123,45 @@ func IconSuccess() *ui.SVG { return iconSuccess() }
 
 // IconInfo returns the Lucide "info" vector icon.
 func IconInfo() *ui.SVG { return iconInfo() }
+
+// IconPanelLeft returns the Lucide "panel-left" sidebar vector icon.
+func IconPanelLeft() *ui.SVG { return iconPanelLeft() }
+
+// IconPanelLeftClose returns the Lucide "panel-left-close" collapse sidebar vector icon.
+func IconPanelLeftClose() *ui.SVG { return iconPanelLeftClose() }
+
+// IconPanelLeftOpen returns the Lucide "panel-left-open" expand sidebar vector icon.
+func IconPanelLeftOpen() *ui.SVG { return iconPanelLeftOpen() }
+
+// IconPanelRight returns the Lucide "panel-right" right inspector vector icon.
+func IconPanelRight() *ui.SVG { return iconPanelRight() }
+
+// IconMenu returns the Lucide "menu" vector icon.
+func IconMenu() *ui.SVG { return iconMenu() }
+
+// IconLayoutGrid returns the Lucide "layout-grid" vector icon.
+func IconLayoutGrid() *ui.SVG { return iconLayoutGrid() }
+
+// IconSliders returns the Lucide "sliders-horizontal" vector icon.
+func IconSliders() *ui.SVG { return iconSliders() }
+
+// IconLayers returns the Lucide "layers" vector icon.
+func IconLayers() *ui.SVG { return iconLayers() }
+
+// IconTerminal returns the Lucide "terminal" vector icon.
+func IconTerminal() *ui.SVG { return iconTerminal() }
+
+// IconSettings returns the Lucide "settings" vector icon.
+func IconSettings() *ui.SVG { return iconSettings() }
+
+// IconFolder returns the Lucide "folder" vector icon.
+func IconFolder() *ui.SVG { return iconFolder() }
+
+// IconEye returns the Lucide "eye" vector icon.
+func IconEye() *ui.SVG { return iconEye() }
+
+// IconEyeOff returns the Lucide "eye-off" vector icon.
+func IconEyeOff() *ui.SVG { return iconEyeOff() }
 
 // Icon renders an SVG vector icon inheriting ancestor TextColor and FontSize.
 func Icon[V IconValue](s V) ui.Element {
