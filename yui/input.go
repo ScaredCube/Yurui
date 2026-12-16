@@ -296,10 +296,17 @@ func Input(value *ui.Signal[string]) *InputEl {
 				})
 
 			ui.Effect(func() {
+				isPwd := in.password.Get()
+				if !isPwd {
+					if animating {
+						animating = false
+						fieldWrap.Repaint()
+					}
+					return
+				}
 				tokSig.Get()
 				lastRevealT = revealAnim.Get()
 				settled := revealAnim.Settled()
-				isPwd := in.password.Get()
 				if value != nil {
 					lastVal = value.Get()
 				} else {
@@ -308,7 +315,7 @@ func Input(value *ui.Signal[string]) *InputEl {
 				lastSz = in.size.Get()
 				lastDis = in.disabled.Get()
 				lastMono = in.mono.Get()
-				animating = isPwd && !settled && lastVal != ""
+				animating = !settled && lastVal != ""
 				fieldWrap.Repaint()
 			})
 

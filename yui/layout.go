@@ -176,7 +176,7 @@ func AppShell(fn func(sh *AppShellScope)) *AppShellEl {
 									).
 									OnHover(func(h bool) { gripHover.Set(h) }).
 									OnPointer(func(ev ui.PointerEvent) {
-										cfg := sh.inspResize.Get()
+										cfg := sh.inspResize.Peek()
 										if cfg.sig == nil {
 											return
 										}
@@ -493,15 +493,12 @@ func Toolbar() *ToolbarEl {
 				s.MinWidth(0),
 				s.Dynamic(func() s.Attr { return s.Gap(tokSig.Get().Space.SM) }),
 			)
-			tb.centerSlot = ui.Row().Hidden(tb.hasCustom).Style(
+			tb.centerSlot = ui.Row().Hidden(func() bool { return !tb.hasCenter.Get() || tb.hasCustom.Get() }).Style(
 				s.Align(s.Center),
 				s.Justify(s.Center),
-				s.Dynamic(func() s.Attr {
-					if !tb.hasCenter.Get() {
-						return s.Width(s.Px(0))
-					}
-					return s.Of(s.Grow(1), s.MinWidth(0), s.Gap(tokSig.Get().Space.SM))
-				}),
+				s.Grow(1),
+				s.MinWidth(0),
+				s.Dynamic(func() s.Attr { return s.Gap(tokSig.Get().Space.SM) }),
 			)
 			tb.trailingSlot = ui.Row().Hidden(tb.hasCustom).Style(
 				s.Align(s.Center),
@@ -641,15 +638,9 @@ func PageHeader[T, S ui.StringValue](title T, subtitle S) *PageHeaderEl {
 				s.Align(s.Center),
 				s.Dynamic(func() s.Attr { return s.Gap(tokSig.Get().Space.MD) }),
 			).Children(func() {
-				ph.leadingSlot = ui.Row().Style(
+				ph.leadingSlot = ui.Row().Hidden(func() bool { return !ph.hasLeading.Get() }).Style(
 					s.Align(s.Center),
 					s.NoShrink(true),
-					s.Dynamic(func() s.Attr {
-						if !ph.hasLeading.Get() {
-							return s.Width(s.Px(0))
-						}
-						return s.Attr{}
-					}),
 				)
 				ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
 					ui.Show(func() bool { return getTitle() != "" }, func() {

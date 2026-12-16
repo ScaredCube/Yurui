@@ -315,7 +315,7 @@ func Sidebar(mode *ui.Signal[SidebarMode], selected *ui.Signal[string], fn func(
 					).
 					OnHover(func(h bool) { gripHover.Set(h) }).
 					OnPointer(func(ev ui.PointerEvent) {
-						cfg := sb.resizeCfg.Get()
+						cfg := sb.resizeCfg.Peek()
 						if cfg.sig == nil {
 							return
 						}
