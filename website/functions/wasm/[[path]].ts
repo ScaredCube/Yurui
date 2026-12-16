@@ -112,6 +112,7 @@ export async function onRequest(context: PagesContext): Promise<Response> {
   const preferredEnc = candidates[0]?.encoding ?? 'raw';
   const cacheUrl = new URL(request.url);
   cacheUrl.searchParams.set('__enc', preferredEnc ?? 'raw');
+  cacheUrl.searchParams.set('__v', '2');
   const cacheKey = new Request(cacheUrl.toString(), { method: 'GET' });
 
   if (cache && request.method === 'GET') {
@@ -172,7 +173,12 @@ export async function onRequest(context: PagesContext): Promise<Response> {
     return new Response(null, { status: 200, headers });
   }
 
-  const response = new Response(object.body, { status: 200, headers });
+  const responseInit: ResponseInit & { encodeBody?: 'manual' | 'automatic' } = {
+    status: 200,
+    headers,
+    ...(candidate.encoding ? { encodeBody: 'manual' as const } : {}),
+  };
+  const response = new Response(object.body, responseInit);
   if (cache) {
     context.waitUntil(cache.put(cacheKey, response.clone()));
   }
