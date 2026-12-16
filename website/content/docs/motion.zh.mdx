@@ -1,0 +1,33 @@
+---
+title: 动效与弹簧物理
+description: 统一的弹簧预设、过渡属性封装与减少动态效果适配。
+---
+
+`motion` 包基于 MyGo 原生 GPU 动画引擎封装了统一校准的弹簧参数与 `style.Attr` 过渡辅助函数。
+
+## 核心弹簧与曲线预设
+
+| 预设 | 时长 / 弹性（Bounce） | 用途 |
+|---|---|---|
+| `motion.Press` | `220ms` · `Bounce: 0.20` | 按钮 `0.97` 触感按压缩放 |
+| `motion.TabSlide` | `280ms` · `Bounce: 0.14` | 分段标签激活胶囊滑动 |
+| `motion.SwitchThumb` | `300ms` · `Bounce: 0.24` | 开关滑块带轻度过冲的位移 |
+| `motion.PanelSlide` | `260ms` · `Bounce: 0` | 侧边栏、分栏折叠与抽屉的临界阻尼滑动 |
+| `motion.PasswordReveal` | `240ms` · `EaseInOut` | 密码窗帘扫光遮罩与矢量斜杠同步过渡 |
+| `motion.DigitPop` | `220ms` · `Bounce: 0.26` | TOTP 验证码输入完成时的脉冲反馈 |
+| `motion.ColorFade` | `120ms` · `EaseOut` | Hover/Focus 颜色柔和淡入淡出 |
+
+## 常用过渡组合
+
+```go
+ui.Box().Style(
+	motion.ColorTransition(),
+	motion.OverlayTransition(),
+)
+```
+
+- `motion.DialogPanelTransition()` / `motion.DialogBackdropTransition()`
+- `motion.DrawerPanelTransition(enterXPercent, enterYPercent)`
+- `motion.ToastTransition()` 与 `motion.TooltipTransition()`
+- `motion.SidebarWidthTransition()` 与 `motion.ListItemTransition()`
+- 通过 MyGo 自动响应操作系统与浏览器的 `prefers-reduced-motion` 设置。

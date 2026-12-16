@@ -1,0 +1,27 @@
+---
+title: WebAssembly & Browsers
+description: Compile any Yurui application to js/wasm with WebGL 2 rendering and iframe theme sync.
+---
+
+Because Yurui uses pure Go (`CGO_ENABLED=0`) on top of MyGo v1.0, the exact same UI code compiles to `GOOS=js GOARCH=wasm` and renders via **WebGL 2** (with 2D canvas fallback).
+
+## Building with Go
+
+```sh
+GOOS=js GOARCH=wasm go build -trimpath -tags mygo_noinspector -ldflags="-s -w -X github.com/egoist/mygo.production=1" -o app.wasm ./your/app
+cp "$(go env GOROOT)/lib/wasm/wasm_exec.js" .
+```
+
+Or using the MyGo CLI:
+
+```sh
+mygo dev -web
+mygo build -platform web
+```
+
+## How This Website Embeds Live Stories
+
+1. `cmd/webdemo` compiles all 33 interactive Yurui stories into a single shared `yurui-demo.wasm` binary (`~5.3 MB` gzipped) so the browser caches it once across the entire site.
+2. Each live canvas mounts an isolated `iframe` pointing to `/wasm/embed.html?story=<id>&mode=dark&preset=lavender&contrast=standard`.
+3. When you switch palettes, light/dark mode, or contrast in the top bar, React broadcasts a `yurui:theme` message via `postMessage` and `cmd/webdemo/main_js.go` updates `theme.Apply(...)` on the next frame without reloading WebAssembly.
+4. `IntersectionObserver` mounts/releases offscreen homepage canvases automatically to stay safely within browser WebGL 2 context limits.

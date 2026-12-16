@@ -1,0 +1,36 @@
+---
+title: 主题与设计令牌
+description: 内置色板、明暗模式、三档对比度与窗口级响应式主题绑定。
+---
+
+`theme` 包定义了 Warm & Quiet 不透明设计令牌，并将其无缝桥接至 MyGo 原生 `*ui.Theme`。
+
+## 色板与对比度分级
+
+| 色板 | 枚举常量 | 视觉气质 |
+|---|---|---|
+| Lavender | `theme.PresetLavender` | 柔和薰衣草灰调（默认） |
+| Sakura | `theme.PresetSakura` | 温润梅红与樱花强调色 |
+| Monochrome Ink | `theme.PresetInk` | 温暖中性纸面上的极简水墨 |
+
+每套色板均支持 `Dark` / `Light` 双模式以及三档对比度：`ContrastStandard`、`ContrastMedium` 与 `ContrastHigh`。
+
+```go
+tok := theme.Build(theme.PresetSakura, true, theme.ContrastMedium)
+theme.Apply(tok)
+```
+
+## 窗口级响应式绑定
+
+`theme.Apply(tok)` 会为当前窗口注册基于 `weak.Pointer[ui.Context]` 与 `runtime.AddCleanup` 的主题信号，并通过 `tok.ToMyGoTheme()` 同步文本光标、选区、滚动条和焦点环。
+
+- 在组件或视图构造阶段使用 `theme.Signal()` 捕获 `ui.Reader[Tokens]`。
+- 在 `s.Dynamic(...)` 或 `ui.NewMemo` 等响应式作用域中调用 `theme.Current()` 订阅实时切换。
+- 在事件回调或一次性初始化中使用 `theme.Peek()` 避免误订阅。
+
+## 几何与排版度量
+
+- **间距网格（`Space`）**: `XS: 4`, `SM: 8`, `MD: 12`, `LG: 16`, `XL: 24`, `XXL: 32`
+- **圆角（`Radius`）**: `Control: 6`, `Container: 10`, `Pill: 9999`
+- **控件高度（`Height`）**: `SM: 28`, `MD: 32`, `LG: 38`
+- **字号（`Type`）**: `Caption: 12`, `Body: 13`, `Title: 16`, `Heading: 20`

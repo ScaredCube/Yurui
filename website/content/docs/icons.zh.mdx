@@ -1,0 +1,26 @@
+---
+title: 图标系统
+description: 基于 sync.OnceValue 惰性解析的 34 个内置 Lucide 矢量 SVG 图标。
+---
+
+Yurui 在 `yui/icons/` 中内嵌了 34 个精炼的 Lucide 矢量 SVG 图标（ISC 协议），并通过 `sync.OnceValue` 在首次访问时按需解析。
+
+## 使用内置图标
+
+```go
+yui.PrimaryButton("New Item").Icon(yui.IconPlus())
+yui.Input(query).Icon(yui.IconSearch())
+yui.IconButton("Settings", yui.IconSettings())
+```
+
+内置图标分类：
+
+- **导航与布局**：`IconPanelLeft`、`IconPanelLeftClose`、`IconPanelLeftOpen`、`IconPanelRight`、`IconPanelTop`、`IconMenu`、`IconLayoutGrid`、`IconLayers`、`IconFolder`、`IconChevronLeft`、`IconChevronRight`、`IconChevronDown`
+- **操作与编辑**：`IconPlus`、`IconClose`、`IconPlay`、`IconSearch`、`IconSend`、`IconSave`、`IconDownload`、`IconEdit`、`IconCopy`、`IconTrash`、`IconSliders`、`IconSettings`、`IconTerminal`
+- **状态与安全**：`IconCheck`、`IconSuccess`、`IconInfo`、`IconAlert`、`IconStar`、`IconStarFilled`、`IconEye`、`IconEyeOff`、`IconCalendar`、`IconClock`
+
+## 同步更新图标
+
+```sh
+go run ./scripts/sync_icons.go
+```

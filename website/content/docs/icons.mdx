@@ -1,0 +1,28 @@
+---
+title: Icons
+description: 34 embedded Lucide SVG vector icons parsed lazily with sync.OnceValue.
+---
+
+Yurui embeds 34 crisp Lucide SVG icons in `yui/icons/` (ISC License) and parses each icon lazily on first access via `sync.OnceValue`.
+
+## Using Built-in Icons
+
+```go
+yui.PrimaryButton("New Item").Icon(yui.IconPlus())
+yui.Input(query).Icon(yui.IconSearch())
+yui.IconButton("Settings", yui.IconSettings())
+```
+
+Built-in accessors include:
+
+- **Navigation & Layout**: `IconPanelLeft`, `IconPanelLeftClose`, `IconPanelLeftOpen`, `IconPanelRight`, `IconPanelTop`, `IconMenu`, `IconLayoutGrid`, `IconLayers`, `IconFolder`, `IconChevronLeft`, `IconChevronRight`, `IconChevronDown`
+- **Actions & Editing**: `IconPlus`, `IconClose`, `IconPlay`, `IconSearch`, `IconSend`, `IconSave`, `IconDownload`, `IconEdit`, `IconCopy`, `IconTrash`, `IconSliders`, `IconSettings`, `IconTerminal`
+- **Status & Security**: `IconCheck`, `IconSuccess`, `IconInfo`, `IconAlert`, `IconStar`, `IconStarFilled`, `IconEye`, `IconEyeOff`, `IconCalendar`, `IconClock`
+
+## Syncing Icons
+
+To update embedded Lucide SVGs in the repository:
+
+```sh
+go run ./scripts/sync_icons.go
+```

@@ -1,0 +1,42 @@
+@import '@fontsource-variable/inter';
+@import '@fontsource-variable/jetbrains-mono';
+@import 'tailwindcss';
+@import 'fumadocs-ui/css/neutral.css';
+@import 'fumadocs-ui/css/preset.css';
+@import './styles/yurui-theme.css';
+
+@theme {
+  --font-sans: 'Inter Variable', 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+@layer base {
+  html,
+  body {
+    background-color: var(--yurui-bg-canvas);
+    color: var(--yurui-text-primary);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  code,
+  pre,
+  kbd,
+  .font-mono {
+    font-family: var(--font-mono);
+  }
+}
+
+.yurui-control {
+  border-radius: 6px;
+}
+
+.yurui-container {
+  border-radius: 10px;
+}
+
+/* Keep Fumadocs docs sidebar positioned cleanly below our 52px unified header */
+#nd-docs-layout {
+  --fd-nav-height: 52px;
+}

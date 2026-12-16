@@ -1,0 +1,72 @@
+---
+title: 安装与快速上手
+description: 环境要求、模块安装、最小可运行示例以及内置示例应用与检查命令。
+---
+
+## 环境要求
+
+- **Go**: `1.27.3+`
+- **MyGo**: `github.com/egoist/mygo v1.0.0-beta.13`（`CGO_ENABLED=0`）
+
+## 安装
+
+```sh
+go get github.com/ScaredCube/Yurui
+```
+
+## 最小可运行示例
+
+```go
+package main
+
+import (
+	"log"
+
+	"github.com/ScaredCube/Yurui/theme"
+	"github.com/ScaredCube/Yurui/yui"
+	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+)
+
+func main() {
+	query := ui.NewSignal("")
+	mygo.App.WhenReady(func() {
+		tok := theme.Dark(theme.PresetLavender)
+		mygo.NewWindow(mygo.WindowOptions{
+			Title:  "Yurui",
+			Width:  480,
+			Height: 320,
+			Content: ui.View(func() {
+				theme.Apply(tok)
+				ui.Column().
+					Style(
+						s.Width(s.Fill),
+						s.Height(s.Fill),
+						s.Justify(s.Center),
+						s.Align(s.Center),
+						s.Padding(24),
+						s.Gap(12),
+						s.Background(func() s.Color { return theme.Current().BgCanvas }),
+					).
+					Children(func() {
+						yui.Input(query).Icon(yui.IconSearch()).Placeholder("Search...").Width(240)
+						yui.PrimaryButton("Continue").TrailingIcon(yui.IconChevronRight())
+					})
+			}),
+		})
+	})
+	if err := mygo.App.Run(); err != nil {
+		log.Fatal(err)
+	}
+}
+```
+
+## 运行本地示例与静态检查
+
+```sh
+go run ./cmd/lab
+go run ./cmd/postman
+go test -v ./...
+go run github.com/egoist/mygo/cmd/mygo@v1.0.0-beta.13 vet ./yui
+```

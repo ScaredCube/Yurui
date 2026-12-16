@@ -1,0 +1,12 @@
+{
+  "title": "Yurui 指南",
+  "pages": [
+    "index",
+    "installation",
+    "theme",
+    "motion",
+    "icons",
+    "webassembly",
+    "api"
+  ]
+}

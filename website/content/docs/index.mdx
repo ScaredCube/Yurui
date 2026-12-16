@@ -1,0 +1,24 @@
+---
+title: Introduction
+description: Warm & Quiet opaque native UI component library built on MyGo v1.0.
+---
+
+**Yurui** (`github.com/ScaredCube/Yurui`) is a pure Go desktop and browser UI component library built on top of [`github.com/egoist/mygo`](https://github.com/egoist/mygo) headless primitives (`CGO_ENABLED=0`).
+
+## Design Principles
+
+- **100% Opaque Surface Hierarchy**: Four distinct elevation layers (`BgCanvas` → `BgSurface` → `BgMuted` → `BgElevated`) separated by crisp `1px` borders instead of muddy translucency.
+- **Locked Desktop Geometry**: Strict `4px` spacing grid (`XS: 4`, `SM: 8`, `MD: 12`, `LG: 16`, `XL: 24`, `XXL: 32`), `6px` control radius, `10px` container radius, and aligned control heights (`28px` / `32px` / `38px`).
+- **Retained Signal Architecture**: Built for MyGo v1.0 reactive signals (`*ui.Signal[T]`, `ui.Reader[T]`, `ui.NewMemo`, `ui.Watch`) with zero-diagnostic reactive hygiene.
+- **Unified Spring Motion**: Every button press, switch flip, tab pill, collapsible sidebar, drawer, and dialog shares spring presets from `motion/`.
+
+## Platform Support
+
+| Target | Renderer | Status |
+|---|---|---|
+| Windows | Direct3D 11 (`CGO_ENABLED=0`) | Supported |
+| macOS | Metal | Supported |
+| Linux | OpenGL | Supported |
+| Browsers (`js/wasm`) | WebGL 2 (with 2D canvas fallback) | Supported |
+
+Explore all 27 live native component stories in the [Components Gallery](/components) or launch the full 13-page [Playground](/playground).

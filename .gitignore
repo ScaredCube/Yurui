@@ -17,3 +17,11 @@ coverage.txt
 Thumbs.db
 .vscode/
 .idea/
+
+# Website dependencies, build & generated WASM artifacts
+website/node_modules/
+website/build/
+website/.react-router/
+website/.source/
+website/public/wasm/yurui-demo.wasm
+website/public/wasm/wasm_exec.js

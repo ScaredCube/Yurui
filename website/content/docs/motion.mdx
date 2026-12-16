@@ -1,0 +1,33 @@
+---
+title: Motion & Springs
+description: Unified spring physics, transition attributes, and reduced-motion ergonomics.
+---
+
+Package `motion` provides calibrated spring presets and `style.Attr` transition helpers built directly on MyGo's GPU animation engine.
+
+## Spring & Timing Presets
+
+| Preset | Duration / Bounce | Purpose |
+|---|---|---|
+| `motion.Press` | `220ms` · `Bounce: 0.20` | Tactile `0.97` button press scale |
+| `motion.TabSlide` | `280ms` · `Bounce: 0.14` | Segmented tab active pill glide |
+| `motion.SwitchThumb` | `300ms` · `Bounce: 0.24` | Switch thumb travel with subtle overshoot |
+| `motion.PanelSlide` | `260ms` · `Bounce: 0` | Critically damped sidebar, split, and drawer transitions |
+| `motion.PasswordReveal` | `240ms` · `EaseInOut` | Synchronized curtain sweep and eye slash stroke |
+| `motion.DigitPop` | `220ms` · `Bounce: 0.26` | TOTP digit completion pulse |
+| `motion.ColorFade` | `120ms` · `EaseOut` | Non-motion color cross-fade across hover/focus |
+
+## Transition Helpers
+
+```go
+ui.Box().Style(
+	motion.ColorTransition(),
+	motion.OverlayTransition(),
+)
+```
+
+- `motion.DialogPanelTransition()` / `motion.DialogBackdropTransition()`
+- `motion.DrawerPanelTransition(enterXPercent, enterYPercent)`
+- `motion.ToastTransition()` & `motion.TooltipTransition()`
+- `motion.SidebarWidthTransition()` & `motion.ListItemTransition()`
+- Respects OS / browser `prefers-reduced-motion` preferences automatically through MyGo.

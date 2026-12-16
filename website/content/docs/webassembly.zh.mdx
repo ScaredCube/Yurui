@@ -1,0 +1,27 @@
+---
+title: WebAssembly 与浏览器运行
+description: 将 Yurui 应用编译为 js/wasm，通过 WebGL 2 渲染并与网页主题实时联动。
+---
+
+依托于 MyGo v1.0 的纯 Go（`CGO_ENABLED=0`）架构，同一份 Yurui 界面代码无需改动即可直接编译为 `GOOS=js GOARCH=wasm`，并在浏览器中通过 **WebGL 2**（附带 2D Canvas 兜底）渲染。
+
+## 使用 Go 编译为 WebAssembly
+
+```sh
+GOOS=js GOARCH=wasm go build -trimpath -tags mygo_noinspector -ldflags="-s -w -X github.com/egoist/mygo.production=1" -o app.wasm ./your/app
+cp "$(go env GOROOT)/lib/wasm/wasm_exec.js" .
+```
+
+或使用 MyGo CLI：
+
+```sh
+mygo dev -web
+mygo build -platform web
+```
+
+## 本官网如何驱动实时组件画布
+
+1. `cmd/webdemo` 将全部 33 个交互场景统一编译为单个可缓存的 `yurui-demo.wasm`（Gzip 后约 `5.3 MB`），整站只需下载一次。
+2. 页面上的每个实时画布以隔离 `iframe` 加载 `/wasm/embed.html?story=<id>&mode=dark&preset=lavender&contrast=standard`，既不抢占宿主页面键盘滚动，也避免字体/样式冲突。
+3. 当你在顶栏切换色板、明暗或对比度时，React 通过 `postMessage` 发送 `yurui:theme`，Go 侧收到后在窗口事件循环中即时调用 `theme.Apply(...)`，无需重载 WASM。
+4. 首页多展区使用 `IntersectionObserver` 按需挂载与回收离屏画布，确保同时活跃的 WebGL 2 上下文始终处于浏览器安全上限内。

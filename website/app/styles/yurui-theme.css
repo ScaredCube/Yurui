@@ -1,0 +1,286 @@
+/* Yurui Warm & Quiet 100% Opaque Theme Matrix (mirrored 1:1 from theme/presets.go) */
+
+/* Default fallback: Lavender Dark Standard */
+:root,
+html[data-yurui-preset="lavender"].dark {
+  --yurui-bg-canvas: #141318;
+  --yurui-bg-surface: #1c1b20;
+  --yurui-bg-muted: #201f24;
+  --yurui-bg-elevated: #2b292f;
+  --yurui-bg-hover: #2b292f;
+  --yurui-bg-pressed: #36343a;
+  --yurui-border-subtle: rgba(72, 69, 78, 0.55);
+  --yurui-border-strong: rgba(147, 143, 153, 0.65);
+  --yurui-text-primary: #e6e1e9;
+  --yurui-text-secondary: #cac4cf;
+  --yurui-text-disabled: #7d7883;
+  --yurui-accent: #cdbdff;
+  --yurui-accent-hover: #d8cbff;
+  --yurui-accent-text: #34275e;
+  --yurui-danger: #ffb4ab;
+  --yurui-warning: #e3a23b;
+  --yurui-success: #3fb950;
+  --yurui-shadow-subtle: 0 4px 16px rgba(0, 0, 0, 0.22);
+  --yurui-shadow-overlay: 0 16px 40px rgba(0, 0, 0, 0.34);
+  color-scheme: dark;
+}
+
+html[data-yurui-preset="lavender"].dark[data-yurui-contrast="medium"] {
+  --yurui-bg-surface: #1e1d22;
+  --yurui-bg-muted: #29272d;
+  --yurui-bg-elevated: #343238;
+  --yurui-bg-hover: #343238;
+  --yurui-bg-pressed: #3f3d43;
+  --yurui-border-subtle: rgba(147, 142, 153, 0.82);
+  --yurui-border-strong: #b5b0bb;
+  --yurui-text-primary: #ffffff;
+  --yurui-text-secondary: #e0dae5;
+  --yurui-accent: #e2d6ff;
+  --yurui-accent-text: #291c52;
+}
+
+html[data-yurui-preset="lavender"].dark[data-yurui-contrast="high"] {
+  --yurui-bg-surface: #201f24;
+  --yurui-bg-muted: #312f35;
+  --yurui-bg-elevated: #3d3a41;
+  --yurui-bg-hover: #3d3a41;
+  --yurui-bg-pressed: #48464c;
+  --yurui-border-subtle: #c6c0cb;
+  --yurui-border-strong: #f4eef9;
+  --yurui-text-primary: #ffffff;
+  --yurui-text-secondary: #ffffff;
+  --yurui-accent: #f4edff;
+  --yurui-accent-text: #000000;
+}
+
+html[data-yurui-preset="lavender"].light {
+  --yurui-bg-canvas: #f9f7fe;
+  --yurui-bg-surface: #fcfbff;
+  --yurui-bg-muted: #efebf9;
+  --yurui-bg-elevated: #ffffff;
+  --yurui-bg-hover: #e8e2f6;
+  --yurui-bg-pressed: #e0d8f2;
+  --yurui-border-subtle: rgba(209, 201, 230, 0.36);
+  --yurui-border-strong: rgba(120, 114, 140, 0.28);
+  --yurui-text-primary: #191724;
+  --yurui-text-secondary: #474356;
+  --yurui-text-disabled: #8f89a0;
+  --yurui-accent: #7858d6;
+  --yurui-accent-hover: #6948c7;
+  --yurui-accent-text: #ffffff;
+  --yurui-danger: #ba1a1a;
+  --yurui-warning: #b86e00;
+  --yurui-success: #1f883d;
+  --yurui-shadow-subtle: 0 2px 10px rgba(28, 25, 23, 0.05);
+  --yurui-shadow-overlay: 0 12px 32px rgba(28, 25, 23, 0.09);
+  color-scheme: light;
+}
+
+html[data-yurui-preset="lavender"].light[data-yurui-contrast="medium"] {
+  --yurui-bg-muted: #e8e2f6;
+  --yurui-bg-hover: #ddd6ee;
+  --yurui-bg-pressed: #d2cae6;
+  --yurui-border-subtle: rgba(111, 107, 117, 0.62);
+  --yurui-border-strong: rgba(84, 81, 90, 0.58);
+  --yurui-text-primary: #121016;
+  --yurui-text-secondary: #37353d;
+  --yurui-accent: #5335a8;
+}
+
+html[data-yurui-preset="lavender"].light[data-yurui-contrast="high"] {
+  --yurui-bg-canvas: #f3effb;
+  --yurui-bg-surface: #ffffff;
+  --yurui-bg-elevated: #faf8ff;
+  --yurui-bg-muted: #e6e1e9;
+  --yurui-bg-hover: #d8d3da;
+  --yurui-border-subtle: rgba(75, 72, 81, 0.92);
+  --yurui-border-strong: #2d2b33;
+  --yurui-text-primary: #000000;
+  --yurui-text-secondary: #000000;
+  --yurui-accent: #302359;
+}
+
+/* Sakura */
+html[data-yurui-preset="sakura"].dark {
+  --yurui-bg-canvas: #191113;
+  --yurui-bg-surface: #22191c;
+  --yurui-bg-muted: #261d20;
+  --yurui-bg-elevated: #31282a;
+  --yurui-bg-hover: #31282a;
+  --yurui-bg-pressed: #3c3235;
+  --yurui-border-subtle: rgba(81, 67, 71, 0.55);
+  --yurui-border-strong: rgba(158, 140, 144, 0.65);
+  --yurui-text-primary: #efdfe1;
+  --yurui-text-secondary: #d5c2c6;
+  --yurui-text-disabled: #877378;
+  --yurui-accent: #ffb0c8;
+  --yurui-accent-hover: #ffc3d6;
+  --yurui-accent-text: #541d32;
+  --yurui-danger: #ffb4ab;
+  --yurui-warning: #e3a23b;
+  --yurui-success: #3fb950;
+  --yurui-shadow-subtle: 0 4px 16px rgba(0, 0, 0, 0.22);
+  --yurui-shadow-overlay: 0 16px 40px rgba(0, 0, 0, 0.34);
+  color-scheme: dark;
+}
+
+html[data-yurui-preset="sakura"].dark[data-yurui-contrast="medium"] {
+  --yurui-bg-surface: #241b1e;
+  --yurui-bg-muted: #2f2628;
+  --yurui-bg-elevated: #3a3032;
+  --yurui-bg-hover: #3a3032;
+  --yurui-border-subtle: rgba(157, 140, 144, 0.82);
+  --yurui-border-strong: #c0adb1;
+  --yurui-text-primary: #ffffff;
+  --yurui-text-secondary: #ecd7db;
+  --yurui-accent: #ffd0dc;
+  --yurui-accent-text: #471227;
+}
+
+html[data-yurui-preset="sakura"].dark[data-yurui-contrast="high"] {
+  --yurui-bg-surface: #261d20;
+  --yurui-bg-muted: #372e30;
+  --yurui-bg-elevated: #43393b;
+  --yurui-bg-hover: #43393b;
+  --yurui-border-subtle: #d1bec2;
+  --yurui-border-strong: #ffebef;
+  --yurui-text-primary: #ffffff;
+  --yurui-text-secondary: #ffffff;
+  --yurui-accent: #ffebef;
+  --yurui-accent-text: #000000;
+}
+
+html[data-yurui-preset="sakura"].light {
+  --yurui-bg-canvas: #fff9fa;
+  --yurui-bg-surface: #fffcfd;
+  --yurui-bg-muted: #fcecef;
+  --yurui-bg-elevated: #ffffff;
+  --yurui-bg-hover: #f7e2e7;
+  --yurui-bg-pressed: #f1d8de;
+  --yurui-border-subtle: rgba(226, 198, 204, 0.36);
+  --yurui-border-strong: rgba(138, 114, 120, 0.28);
+  --yurui-text-primary: #24171b;
+  --yurui-text-secondary: #574248;
+  --yurui-text-disabled: #9f848c;
+  --yurui-accent: #d42b69;
+  --yurui-accent-hover: #be215b;
+  --yurui-accent-text: #ffffff;
+  --yurui-danger: #ba1a1a;
+  --yurui-warning: #b86e00;
+  --yurui-success: #1f883d;
+  --yurui-shadow-subtle: 0 2px 10px rgba(28, 25, 23, 0.05);
+  --yurui-shadow-overlay: 0 12px 32px rgba(28, 25, 23, 0.09);
+  color-scheme: light;
+}
+
+html[data-yurui-preset="sakura"].light[data-yurui-contrast="medium"] {
+  --yurui-bg-muted: #f7e2e7;
+  --yurui-bg-hover: #ecd4da;
+  --yurui-border-subtle: rgba(121, 105, 109, 0.62);
+  --yurui-border-strong: rgba(93, 79, 82, 0.58);
+  --yurui-text-primary: #170f11;
+  --yurui-text-secondary: #403336;
+  --yurui-accent: #a31b4f;
+}
+
+html[data-yurui-preset="sakura"].light[data-yurui-contrast="high"] {
+  --yurui-bg-canvas: #fdf0f3;
+  --yurui-bg-surface: #ffffff;
+  --yurui-bg-elevated: #fff9fa;
+  --yurui-bg-muted: #efdfe1;
+  --yurui-bg-hover: #e0d1d3;
+  --yurui-border-subtle: rgba(84, 70, 73, 0.92);
+  --yurui-border-strong: #35292c;
+  --yurui-text-primary: #000000;
+  --yurui-text-secondary: #000000;
+  --yurui-accent: #4f182e;
+}
+
+/* Monochrome Ink */
+html[data-yurui-preset="ink"].dark {
+  --yurui-bg-canvas: #141413;
+  --yurui-bg-surface: #1c1c1a;
+  --yurui-bg-muted: #232320;
+  --yurui-bg-elevated: #242422;
+  --yurui-bg-hover: #2b2b28;
+  --yurui-bg-pressed: #32322e;
+  --yurui-border-subtle: rgba(255, 255, 255, 0.08);
+  --yurui-border-strong: rgba(255, 255, 255, 0.16);
+  --yurui-text-primary: #f2f1ed;
+  --yurui-text-secondary: #a6a49d;
+  --yurui-text-disabled: #63615b;
+  --yurui-accent: #f2f1ed;
+  --yurui-accent-hover: #e2e0da;
+  --yurui-accent-text: #141413;
+  --yurui-danger: #cf3b33;
+  --yurui-warning: #e3a23b;
+  --yurui-success: #3fb950;
+  --yurui-shadow-subtle: 0 4px 16px rgba(0, 0, 0, 0.2);
+  --yurui-shadow-overlay: 0 16px 40px rgba(0, 0, 0, 0.32);
+  color-scheme: dark;
+}
+
+html[data-yurui-preset="ink"].dark[data-yurui-contrast="medium"] {
+  --yurui-border-subtle: rgba(255, 255, 255, 0.16);
+  --yurui-border-strong: rgba(255, 255, 255, 0.26);
+}
+
+html[data-yurui-preset="ink"].dark[data-yurui-contrast="high"] {
+  --yurui-border-subtle: rgba(255, 255, 255, 0.26);
+  --yurui-border-strong: rgba(255, 255, 255, 0.4);
+}
+
+html[data-yurui-preset="ink"].light {
+  --yurui-bg-canvas: #f7f6f3;
+  --yurui-bg-surface: #ffffff;
+  --yurui-bg-muted: #efede8;
+  --yurui-bg-elevated: #fdfcfa;
+  --yurui-bg-hover: #e6e3dc;
+  --yurui-bg-pressed: #ddd9d0;
+  --yurui-border-subtle: rgba(28, 25, 23, 0.09);
+  --yurui-border-strong: rgba(28, 25, 23, 0.18);
+  --yurui-text-primary: #1c1b18;
+  --yurui-text-secondary: #636058;
+  --yurui-text-disabled: #a8a49b;
+  --yurui-accent: #1c1b18;
+  --yurui-accent-hover: #2e2c28;
+  --yurui-accent-text: #f7f6f3;
+  --yurui-danger: #c9372c;
+  --yurui-warning: #b86e00;
+  --yurui-success: #1f883d;
+  --yurui-shadow-subtle: 0 2px 10px rgba(28, 25, 23, 0.05);
+  --yurui-shadow-overlay: 0 12px 32px rgba(28, 25, 23, 0.09);
+  color-scheme: light;
+}
+
+html[data-yurui-preset="ink"].light[data-yurui-contrast="medium"] {
+  --yurui-border-subtle: rgba(28, 25, 23, 0.18);
+  --yurui-border-strong: rgba(28, 25, 23, 0.28);
+}
+
+html[data-yurui-preset="ink"].light[data-yurui-contrast="high"] {
+  --yurui-border-subtle: rgba(28, 25, 23, 0.28);
+  --yurui-border-strong: rgba(28, 25, 23, 0.44);
+}
+
+/* Bridge Yurui tokens -> Fumadocs UI tokens */
+:root,
+html.dark,
+html.light {
+  --color-fd-background: var(--yurui-bg-canvas);
+  --color-fd-foreground: var(--yurui-text-primary);
+  --color-fd-muted: var(--yurui-bg-muted);
+  --color-fd-muted-foreground: var(--yurui-text-secondary);
+  --color-fd-popover: var(--yurui-bg-elevated);
+  --color-fd-popover-foreground: var(--yurui-text-primary);
+  --color-fd-card: var(--yurui-bg-surface);
+  --color-fd-card-foreground: var(--yurui-text-primary);
+  --color-fd-border: var(--yurui-border-subtle);
+  --color-fd-primary: var(--yurui-accent);
+  --color-fd-primary-foreground: var(--yurui-accent-text);
+  --color-fd-secondary: var(--yurui-bg-muted);
+  --color-fd-secondary-foreground: var(--yurui-text-primary);
+  --color-fd-accent: var(--yurui-bg-hover);
+  --color-fd-accent-foreground: var(--yurui-text-primary);
+  --color-fd-ring: var(--yurui-accent);
+}

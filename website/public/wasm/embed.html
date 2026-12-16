@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Yurui Live Component</title>
+    <style>
+      :root {
+        --bg: #141318;
+        --fg: #e6e1e9;
+        --muted: #cac4cf;
+        --accent: #cdbdff;
+      }
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: var(--bg);
+        color: var(--fg);
+        font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      }
+      #yurui-loader {
+        position: fixed;
+        inset: 0;
+        z-index: 20;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        background: var(--bg);
+        color: var(--muted);
+        font-size: 12px;
+        transition: opacity 180ms ease-out;
+        pointer-events: none;
+      }
+      #yurui-loader.hidden {
+        opacity: 0;
+      }
+      .yurui-spinner {
+        width: 20px;
+        height: 20px;
+        border-radius: 9999px;
+        border: 2px solid color-mix(in srgb, var(--accent) 22%, transparent);
+        border-top-color: var(--accent);
+        animation: yurui-spin 0.75s linear infinite;
+      }
+      @keyframes yurui-spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+      .yurui-error {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        text-align: center;
+        font-size: 13px;
+        line-height: 1.5;
+        color: #ffb4ab;
+      }
+    </style>
+    <script>
+      (function () {
+        var params = new URLSearchParams(location.search);
+        var mode = (params.get("mode") || "dark").toLowerCase() === "light" ? "light" : "dark";
+        var preset = (params.get("preset") || "lavender").toLowerCase();
+        var BG = {
+          lavender: { dark: "#141318", light: "#F9F7FE", accentDark: "#CDBDFF", accentLight: "#7858D6" },
+          sakura: { dark: "#191113", light: "#FFF9FA", accentDark: "#FFB0C8", accentLight: "#D42B69" },
+          ink: { dark: "#141413", light: "#F7F6F3", accentDark: "#F2F1ED", accentLight: "#1C1B18" },
+        };
+        var p = BG[preset] || BG.lavender;
+        var root = document.documentElement;
+        root.setAttribute("data-mygo-theme", mode);
+        root.style.setProperty("--bg", mode === "dark" ? p.dark : p.light);
+        root.style.setProperty("--fg", mode === "dark" ? "#E6E1E9" : "#191724");
+        root.style.setProperty("--muted", mode === "dark" ? "#CAC4CF" : "#474356");
+        root.style.setProperty("--accent", mode === "dark" ? p.accentDark : p.accentLight);
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="yurui-loader" role="status" aria-live="polite">
+      <div class="yurui-spinner"></div>
+      <span>Starting Go WebAssembly…</span>
+    </div>
+
+    <script src="./wasm_exec.js"></script>
+    <script>
+      (function () {
+        var loader = document.getElementById("yurui-loader");
+        function hideLoader() {
+          if (!loader || loader.classList.contains("hidden")) return;
+          loader.classList.add("hidden");
+          setTimeout(function () {
+            if (loader && loader.parentNode) loader.parentNode.removeChild(loader);
+          }, 220);
+        }
+
+        window.addEventListener("message", function (ev) {
+          if (ev.data && ev.data.type === "yurui:ready") {
+            hideLoader();
+          }
+        });
+
+        // Also detect when MyGo appends its WebGL2 canvas
+        var obs = new MutationObserver(function () {
+          if (document.querySelector(".mygo-window canvas")) {
+            hideLoader();
+            obs.disconnect();
+          }
+        });
+        obs.observe(document.body, { childList: true, subtree: true });
+
+        if (typeof Go === "undefined") {
+          document.body.innerHTML = '<div class="yurui-error">Missing Go wasm_exec.js loader. Run <code>npm run build:wasm</code> inside website/.</div>';
+          return;
+        }
+
+        var go = new Go();
+        var wasmUrl = "./yurui-demo.wasm";
+        var loadPromise = typeof WebAssembly.instantiateStreaming === "function"
+          ? WebAssembly.instantiateStreaming(fetch(wasmUrl), go.importObject).catch(function () {
+              return fetch(wasmUrl)
+                .then(function (r) {
+                  if (!r.ok) throw new Error("HTTP " + r.status);
+                  return r.arrayBuffer();
+                })
+                .then(function (buf) {
+                  return WebAssembly.instantiate(buf, go.importObject);
+                });
+            })
+          : fetch(wasmUrl)
+              .then(function (r) {
+                if (!r.ok) throw new Error("HTTP " + r.status);
+                return r.arrayBuffer();
+              })
+              .then(function (buf) {
+                return WebAssembly.instantiate(buf, go.importObject);
+              });
+
+        loadPromise
+          .then(function (res) {
+            go.run(res.instance);
+          })
+          .catch(function (err) {
+            hideLoader();
+            var el = document.createElement("div");
+            el.className = "yurui-error";
+            el.textContent = "Failed to load Yurui WebAssembly runtime: " + (err && err.message ? err.message : String(err));
+            document.body.appendChild(el);
+          });
+      })();
+    </script>
+  </body>
+</html>

@@ -1,0 +1,36 @@
+---
+title: Theme & Design Tokens
+description: Presets, Light/Dark modes, contrast tiers, and root-scoped reactive theme binding.
+---
+
+Package `theme` defines the Warm & Quiet opaque design tokens and bridges them to MyGo's native `*ui.Theme`.
+
+## Presets & Contrast Tiers
+
+| Preset | Constant | Character |
+|---|---|---|
+| Lavender | `theme.PresetLavender` | Muted lavender-gray default palette |
+| Sakura | `theme.PresetSakura` | Warm plum and sakura accents |
+| Monochrome Ink | `theme.PresetInk` | Minimal neutral ink on warm paper |
+
+Each preset builds across `Dark` / `Light` and three contrast tiers: `ContrastStandard`, `ContrastMedium`, and `ContrastHigh`.
+
+```go
+tok := theme.Build(theme.PresetSakura, true, theme.ContrastMedium)
+theme.Apply(tok)
+```
+
+## Reactive Window Binding
+
+`theme.Apply(tok)` binds a leak-safe `weak.Pointer[ui.Context]` entry for the current window and keeps MyGo's native carets, selections, scrollbars, and focus rings synchronized via `tok.ToMyGoTheme()`.
+
+- Use `theme.Signal()` to capture the reactive `ui.Reader[Tokens]` once during view/widget construction.
+- Use `theme.Current()` inside reactive scopes (`s.Dynamic(...)`, `ui.NewMemo`) to subscribe to live theme updates.
+- Use `theme.Peek()` inside event handlers or one-time initialization without creating a dependency.
+
+## Geometry Metrics
+
+- **Spacing (`Space`)**: `XS: 4`, `SM: 8`, `MD: 12`, `LG: 16`, `XL: 24`, `XXL: 32`
+- **Radius (`Radius`)**: `Control: 6`, `Container: 10`, `Pill: 9999`
+- **Heights (`Height`)**: `SM: 28`, `MD: 32`, `LG: 38`
+- **Type (`Type`)**: `Caption: 12`, `Body: 13`, `Title: 16`, `Heading: 20`

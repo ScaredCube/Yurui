@@ -1,0 +1,12 @@
+{
+  "title": "Yurui Guides",
+  "pages": [
+    "index",
+    "installation",
+    "theme",
+    "motion",
+    "icons",
+    "webassembly",
+    "api"
+  ]
+}

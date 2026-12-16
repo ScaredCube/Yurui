@@ -1,0 +1,59 @@
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import zlib from 'node:zlib';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const websiteDir = path.resolve(__dirname, '..');
+const repoRoot = path.resolve(websiteDir, '..');
+const outDir = path.join(websiteDir, 'public', 'wasm');
+const outWasm = path.join(outDir, 'yurui-demo.wasm');
+const outLoader = path.join(outDir, 'wasm_exec.js');
+
+fs.mkdirSync(outDir, { recursive: true });
+
+console.log('[build:wasm] Compiling ./cmd/webdemo -> public/wasm/yurui-demo.wasm ...');
+execFileSync(
+  'go',
+  [
+    'build',
+    '-trimpath',
+    '-tags',
+    'mygo_noinspector',
+    '-ldflags',
+    '-s -w -X github.com/egoist/mygo.production=1',
+    '-o',
+    outWasm,
+    './cmd/webdemo',
+  ],
+  {
+    cwd: repoRoot,
+    env: {
+      ...process.env,
+      GOOS: 'js',
+      GOARCH: 'wasm',
+      CGO_ENABLED: '0',
+    },
+    stdio: 'inherit',
+  },
+);
+
+const goroot = execFileSync('go', ['env', 'GOROOT'], { cwd: repoRoot, encoding: 'utf8' }).trim();
+const candidateLoaders = [
+  path.join(goroot, 'lib', 'wasm', 'wasm_exec.js'),
+  path.join(goroot, 'misc', 'wasm', 'wasm_exec.js'),
+];
+const loaderSrc = candidateLoaders.find((p) => fs.existsSync(p));
+if (!loaderSrc) {
+  throw new Error(`Could not locate wasm_exec.js under GOROOT (${goroot})`);
+}
+fs.copyFileSync(loaderSrc, outLoader);
+
+const rawBytes = fs.readFileSync(outWasm);
+const gzBytes = zlib.gzipSync(rawBytes, { level: 6 });
+const toMB = (n) => (n / (1024 * 1024)).toFixed(2);
+console.log(
+  `[build:wasm] Done: yurui-demo.wasm (${toMB(rawBytes.length)} MB raw, ${toMB(gzBytes.length)} MB gzipped) + wasm_exec.js`,
+);
