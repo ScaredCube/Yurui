@@ -52,8 +52,23 @@ if (!loaderSrc) {
 fs.copyFileSync(loaderSrc, outLoader);
 
 const rawBytes = fs.readFileSync(outWasm);
-const gzBytes = zlib.gzipSync(rawBytes, { level: 6 });
+const gzBytes = zlib.gzipSync(rawBytes, { level: 9 });
 const toMB = (n) => (n / (1024 * 1024)).toFixed(2);
-console.log(
-  `[build:wasm] Done: yurui-demo.wasm (${toMB(rawBytes.length)} MB raw, ${toMB(gzBytes.length)} MB gzipped) + wasm_exec.js`,
-);
+
+if (process.argv.includes('--compress')) {
+  const brBytes = zlib.brotliCompressSync(rawBytes, {
+    params: {
+      [zlib.constants.BROTLI_PARAM_QUALITY]: 9,
+      [zlib.constants.BROTLI_PARAM_SIZE_HINT]: rawBytes.length,
+    },
+  });
+  fs.writeFileSync(`${outWasm}.br`, brBytes);
+  fs.writeFileSync(`${outWasm}.gz`, gzBytes);
+  console.log(
+    `[build:wasm] Done: yurui-demo.wasm (${toMB(rawBytes.length)} MB raw, ${toMB(brBytes.length)} MB br, ${toMB(gzBytes.length)} MB gz) + wasm_exec.js`,
+  );
+} else {
+  console.log(
+    `[build:wasm] Done: yurui-demo.wasm (${toMB(rawBytes.length)} MB raw, ${toMB(gzBytes.length)} MB gzipped) + wasm_exec.js`,
+  );
+}

@@ -24,4 +24,6 @@ website/build/
 website/.react-router/
 website/.source/
 website/public/wasm/yurui-demo.wasm
+website/public/wasm/yurui-demo.wasm.br
+website/public/wasm/yurui-demo.wasm.gz
 website/public/wasm/wasm_exec.js

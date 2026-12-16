@@ -1,0 +1,37 @@
+name: Cleanup PR WASM from R2
+
+on:
+  pull_request:
+    types:
+      - closed
+
+jobs:
+  cleanup:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - name: Resolve PR branch R2 prefix
+        id: target
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const branch = process.env.HEAD_REF || "";
+            const slug = branch.trim().toLowerCase().replace(/[^a-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "") || "default";
+            const prefix = `branches/${slug}/`;
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, `prefix=${prefix}\n`);
+            console.log("Cleanup R2 prefix:", prefix);
+          '
+
+      - name: Delete PR WASM artifacts from R2
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          R2_ENDPOINT: https://${{ secrets.CF_ACCOUNT_ID }}.r2.cloudflarestorage.com
+          R2_PREFIX: ${{ steps.target.outputs.prefix }}
+        run: |
+          aws s3 rm "s3://yurui-wasm/${R2_PREFIX}" \
+            --recursive \
+            --endpoint-url "${R2_ENDPOINT}"

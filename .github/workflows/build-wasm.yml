@@ -1,0 +1,100 @@
+name: Build & Upload Go WASM to R2
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - go.mod
+      - go.sum
+      - yui/**
+      - theme/**
+      - motion/**
+      - cmd/webdemo/**
+      - website/scripts/build-wasm.mjs
+      - .github/workflows/build-wasm.yml
+  pull_request:
+    types:
+      - opened
+      - synchronize
+      - reopened
+    paths:
+      - go.mod
+      - go.sum
+      - yui/**
+      - theme/**
+      - motion/**
+      - cmd/webdemo/**
+      - website/scripts/build-wasm.mjs
+      - .github/workflows/build-wasm.yml
+  workflow_dispatch:
+
+concurrency:
+  group: build-wasm-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build-and-upload:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Build and compress Go WASM
+        run: node website/scripts/build-wasm.mjs --compress
+
+      - name: Resolve R2 target prefix
+        id: target
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          HEAD_REF: ${{ github.head_ref }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const eventName = process.env.EVENT_NAME;
+            let prefix = "main/";
+            if (eventName === "pull_request") {
+              const branch = process.env.HEAD_REF || "";
+              const slug = branch.trim().toLowerCase().replace(/[^a-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "") || "default";
+              prefix = `branches/${slug}/`;
+            } else if (process.env.REF_NAME && process.env.REF_NAME !== "main") {
+              const slug = process.env.REF_NAME.trim().toLowerCase().replace(/[^a-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "") || "default";
+              prefix = `branches/${slug}/`;
+            }
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, `prefix=${prefix}\n`);
+            console.log("Target R2 prefix:", prefix);
+          '
+
+      - name: Upload WASM artifacts to Cloudflare R2
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          R2_ENDPOINT: https://${{ secrets.CF_ACCOUNT_ID }}.r2.cloudflarestorage.com
+          R2_PREFIX: ${{ steps.target.outputs.prefix }}
+        run: |
+          aws s3 cp website/public/wasm/yurui-demo.wasm.br "s3://yurui-wasm/${R2_PREFIX}yurui-demo.wasm.br" \
+            --endpoint-url "${R2_ENDPOINT}" \
+            --content-type "application/wasm" \
+            --content-encoding "br"
+
+          aws s3 cp website/public/wasm/yurui-demo.wasm.gz "s3://yurui-wasm/${R2_PREFIX}yurui-demo.wasm.gz" \
+            --endpoint-url "${R2_ENDPOINT}" \
+            --content-type "application/wasm" \
+            --content-encoding "gzip"
+
+          aws s3 cp website/public/wasm/wasm_exec.js "s3://yurui-wasm/${R2_PREFIX}wasm_exec.js" \
+            --endpoint-url "${R2_ENDPOINT}" \
+            --content-type "application/javascript; charset=utf-8"
