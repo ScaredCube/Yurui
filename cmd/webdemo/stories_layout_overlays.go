@@ -340,18 +340,6 @@ func (a *demoApp) storyCardChrome() {
 			})
 		})
 	})
-
-	a.sectionBlock("StatusBar", func() {
-		yui.StatusBar().
-			Leading(func() {
-				yui.StatusItem(yui.IconSuccess(), "Ready")
-				yui.VDivider().Height(14)
-				yui.StatusItem(yui.IconTerminal(), "Go 1.27 · WebGL2")
-			}).
-			Trailing(func() {
-				yui.StatusItem(nil, "UTF-8")
-			})
-	})
 }
 
 func (a *demoApp) storyDialog() {

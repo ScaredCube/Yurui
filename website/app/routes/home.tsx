@@ -78,7 +78,7 @@ export default function HomePage() {
           <div className="mx-auto max-w-[1360px] px-4 py-14 sm:px-6 lg:py-20">
             <div className="grid items-center gap-10 lg:grid-cols-12 lg:gap-12">
               <div className="space-y-6 lg:col-span-5">
-                <h1 className="text-4xl font-semibold tracking-tight text-[var(--yurui-text-primary)] sm:text-5xl lg:text-[52px] lg:leading-[1.06]">
+                <h1 className="font-display text-4xl font-extrabold tracking-tight text-[var(--yurui-text-primary)] sm:text-5xl lg:text-[52px] lg:leading-[1.06]">
                   {t.heroTitle}
                 </h1>
 
@@ -144,10 +144,13 @@ export default function HomePage() {
               <div className="mx-auto max-w-[1360px] px-4 py-16 sm:px-6 lg:py-22">
                 <div className="grid items-center gap-10 lg:grid-cols-12 lg:gap-12">
                   <div className={`space-y-4 lg:col-span-4 ${reversed ? 'lg:order-2' : ''}`}>
-                    <div className="font-mono text-xs text-[var(--yurui-accent)]">
+                    <div
+                      className="select-none font-mono text-[42px] font-semibold leading-none tracking-tighter tabular-nums text-[var(--yurui-text-primary)]/20 sm:text-[48px]"
+                      aria-hidden="true"
+                    >
                       {feat.index}
                     </div>
-                    <h2 className="text-3xl font-semibold tracking-tight text-[var(--yurui-text-primary)] sm:text-4xl">
+                    <h2 className="font-display text-3xl font-bold tracking-tight text-[var(--yurui-text-primary)] sm:text-4xl">
                       {feat.title}
                     </h2>
                     <p className="text-[15px] leading-relaxed text-[var(--yurui-text-secondary)]">
@@ -183,7 +186,7 @@ export default function HomePage() {
           <div className="mx-auto max-w-[1360px] px-4 py-16 sm:px-6 lg:py-20">
             <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
               <div className="max-w-xl space-y-3">
-                <h2 className="text-3xl font-semibold tracking-tight text-[var(--yurui-text-primary)]">
+                <h2 className="font-display text-3xl font-bold tracking-tight text-[var(--yurui-text-primary)]">
                   {t.themeBandTitle}
                 </h2>
                 <p className="text-[15px] leading-relaxed text-[var(--yurui-text-secondary)]">
@@ -246,18 +249,9 @@ export default function HomePage() {
                         : 'border-[var(--yurui-border-subtle)] bg-[var(--yurui-bg-canvas)] hover:border-[var(--yurui-border-strong)]'
                     }`}
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-base font-semibold text-[var(--yurui-text-primary)]">
-                        {card.name}
-                      </span>
-                      <span
-                        className={`text-xs ${
-                          active ? 'text-[var(--yurui-accent)]' : 'text-[var(--yurui-text-secondary)] opacity-60'
-                        }`}
-                      >
-                        {active ? 'Active' : 'Apply'}
-                      </span>
-                    </div>
+                    <span className="text-base font-semibold text-[var(--yurui-text-primary)]">
+                      {card.name}
+                    </span>
                     <p className="mt-2 text-xs text-[var(--yurui-text-secondary)]">
                       {card.desc[locale]}
                     </p>
@@ -273,7 +267,7 @@ export default function HomePage() {
           <div className="mx-auto max-w-[1360px] px-4 py-16 sm:px-6 lg:py-20">
             <div className="mb-10 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
               <div>
-                <h2 className="text-3xl font-semibold tracking-tight text-[var(--yurui-text-primary)]">
+                <h2 className="font-display text-3xl font-bold tracking-tight text-[var(--yurui-text-primary)]">
                   {t.chaptersTitle}
                 </h2>
                 <p className="mt-2 text-sm text-[var(--yurui-text-secondary)]">{t.chaptersSub}</p>
@@ -327,7 +321,7 @@ export default function HomePage() {
           <div className="mx-auto max-w-[1360px] px-4 py-16 sm:px-6 lg:py-22">
             <div className="yurui-container flex flex-col items-start justify-between gap-8 border border-[var(--yurui-border-subtle)] bg-[var(--yurui-bg-surface)] p-8 lg:flex-row lg:items-center lg:p-10">
               <div className="space-y-2">
-                <h2 className="text-3xl font-semibold tracking-tight text-[var(--yurui-text-primary)]">
+                <h2 className="font-display text-3xl font-bold tracking-tight text-[var(--yurui-text-primary)]">
                   {t.ctaTitle}
                 </h2>
                 <p className="text-sm text-[var(--yurui-text-secondary)]">{t.ctaSub}</p>

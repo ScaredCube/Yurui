@@ -30,7 +30,7 @@ func (a *demoApp) renderHomeHero() {
 				s.Gap(10),
 			).Children(func() {
 				ui.Row().Style(s.Align(s.Center), s.Gap(8)).Children(func() {
-					yui.Badge("Yurui v0.4.1").Tone(yui.ToneAccent).Size(yui.SizeSM)
+					yui.Badge("Yurui v0.4.2").Tone(yui.ToneAccent).Size(yui.SizeSM)
 					yui.Badge("WebGL2 Native").Tone(yui.ToneSuccess).Variant(yui.BadgeOutline).Size(yui.SizeSM)
 				})
 				yui.Tabs(a.heroTab, "Controls", "Tokens", "Motion").Size(yui.SizeSM)
@@ -299,14 +299,14 @@ func (a *demoApp) renderHomeLayout() {
 						).Children(func() {
 							yui.Badge(ui.NewMemo(func() string { return "Selected: " + a.demoSidebarSelected.Get() })).Tone(yui.ToneAccent)
 							ui.Text(func() string {
-								return fmt.Sprintf("Sidebar %.0f px 路 Split %.0f px", a.demoSidebarWidth.Get(), a.demoSplitWidth.Get())
+								return fmt.Sprintf("Sidebar %.0f px / Split %.0f px", a.demoSidebarWidth.Get(), a.demoSplitWidth.Get())
 							}).Style(s.Font("monospace"), s.Dynamic(func() s.Attr {
 								tok := a.tokSig.Get()
 								return s.Of(s.FontSize(tok.Type.Caption), s.TextColor(tok.TextSecondary))
 							}))
 						})
 					},
-				).Limits(140, 320).Reset(200).Collapsed(a.demoSplitCollapsed).Fill()
+				).Limits(160, 340).Reset(256).Collapsed(a.demoSplitCollapsed).Fill()
 			})
 		})
 	})
@@ -393,7 +393,7 @@ func (a *demoApp) renderHomeSchedule() {
 					}
 					a.nextEventID++
 					a.schedEvents.Set(append(slices.Clone(a.schedEvents.Peek()), ev))
-					yui.ShowToast("Added", start.Format("Jan 2 路 15:04"), yui.ToneSuccess)
+					yui.ShowToast("Added", start.Format("Jan 2, 15:04"), yui.ToneSuccess)
 				})
 			})
 		})
@@ -422,6 +422,26 @@ func (a *demoApp) renderHomeSchedule() {
 				}, nil)
 
 				ui.Column().Style(s.Grow(1), s.MinWidth(230), s.Gap(8)).Children(func() {
+					prevDK := 0
+					dayDir := float32(1)
+					dateKeyFn := func() int {
+						d := a.schedDate.Get()
+						dk := 0
+						if !d.IsZero() {
+							sy, sm, sd := d.Date()
+							dk = sy*10000 + int(sm)*100 + sd
+						}
+						if prevDK != 0 && dk != prevDK {
+							if dk > prevDK {
+								dayDir = 1
+							} else {
+								dayDir = -1
+							}
+						}
+						prevDK = dk
+						return dk
+					}
+
 					ui.Row().Style(s.Width(s.Fill), s.Justify(s.SpaceBetween), s.Align(s.Center)).Children(func() {
 						ui.Text("Events").Style(s.FontSize(12), s.FontWeight(600), s.Dynamic(func() s.Attr {
 							return s.TextColor(a.tokSig.Get().TextSecondary)
@@ -429,35 +449,52 @@ func (a *demoApp) renderHomeSchedule() {
 						yui.Badge(func() string { return fmt.Sprintf("%d", len(dayEventsMemo.Get())) }).Tone(yui.ToneAccent)
 					})
 
-					ui.Show(func() bool { return len(dayEventsMemo.Get()) == 0 }, func() {
-						yui.EmptyState("No Events", "Pick a highlighted date or add one.").Compact()
-					}, func() {
-						ui.Column().Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
-							ui.For(dayEventsMemo.Get, func(ev yui.ScheduleEvent) string { return ev.ID }, func(evCopy yui.ScheduleEvent) {
-								ui.Row().Style(
-									s.Width(s.Fill),
-									s.Padding(8, 10),
-									s.Justify(s.SpaceBetween),
-									s.Align(s.Center),
-									s.BorderWidth(1),
-									motion.ColorTransition(),
-									s.Dynamic(func() s.Attr {
-										tok := a.tokSig.Get()
-										return s.Of(s.Radius(tok.Radius.Control), s.Background(tok.BgSurface), s.BorderColor(tok.BorderSubtle))
-									}),
+					ui.Column().
+						Style(s.Width(s.Fill), s.Height(184), s.Overflow(s.Clip)).
+						ChildExit(s.Dynamic(func() s.Attr {
+							return motion.TabPageExitAttr(dayDir, 20)
+						})).
+						Children(func() {
+							ui.DynamicOn(dateKeyFn, func(_ int) {
+								ui.Column().Style(
+									s.Position(s.Absolute),
+									s.Insets(0),
+									motion.TabPageTransition(dayDir, 20),
 								).Children(func() {
-									ui.Text(evCopy.Title).Style(s.SingleLine(true), s.FontSize(12), s.FontWeight(s.Medium), s.Dynamic(func() s.Attr {
-										return s.TextColor(a.tokSig.Get().TextPrimary)
-									}))
-									ui.Text(fmt.Sprintf("%s-%s", evCopy.Start.Format("15:04"), evCopy.End.Format("15:04"))).Style(
-										s.SingleLine(true), s.Font("monospace"), s.FontSize(11), s.Dynamic(func() s.Attr {
-											return s.TextColor(a.tokSig.Get().TextSecondary)
-										}),
-									)
+									yui.Scroll().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+										ui.Column().Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
+											ui.Show(func() bool { return len(dayEventsMemo.Get()) == 0 }, func() {
+												yui.EmptyState("No Events", "Pick a highlighted date or add one.").Compact()
+											}, func() {
+												ui.For(dayEventsMemo.Get, func(ev yui.ScheduleEvent) string { return ev.ID }, func(evCopy yui.ScheduleEvent) {
+													ui.Row().Style(
+														s.Width(s.Fill),
+														s.Padding(8, 10),
+														s.Justify(s.SpaceBetween),
+														s.Align(s.Center),
+														s.BorderWidth(1),
+														motion.ColorTransition(),
+														s.Dynamic(func() s.Attr {
+															tok := a.tokSig.Get()
+															return s.Of(s.Radius(tok.Radius.Control), s.Background(tok.BgSurface), s.BorderColor(tok.BorderSubtle))
+														}),
+													).Children(func() {
+														ui.Text(evCopy.Title).Style(s.SingleLine(true), s.FontSize(12), s.FontWeight(s.Medium), s.Dynamic(func() s.Attr {
+															return s.TextColor(a.tokSig.Get().TextPrimary)
+														}))
+														ui.Text(fmt.Sprintf("%s-%s", evCopy.Start.Format("15:04"), evCopy.End.Format("15:04"))).Style(
+															s.SingleLine(true), s.Font("monospace"), s.FontSize(11), s.Dynamic(func() s.Attr {
+																return s.TextColor(a.tokSig.Get().TextSecondary)
+															}),
+														)
+													})
+												})
+											})
+										})
+									})
 								})
 							})
 						})
-					})
 				})
 			})
 		})

@@ -13,8 +13,8 @@ export default function PlaygroundPage() {
   const t = UI_COPY[locale].playgroundPage;
 
   return (
-    <div className="flex h-screen flex-col overflow-hidden bg-[var(--yurui-bg-canvas)] text-[var(--yurui-text-primary)]">
-      <SiteHeader locale={locale} />
+    <div className="flex h-dvh flex-col overflow-hidden bg-[var(--yurui-bg-canvas)] text-[var(--yurui-text-primary)]">
+      <SiteHeader locale={locale} fullWidth />
       <main className="flex-1 p-3 sm:p-4">
         <WasmCanvas
           story="full-lab"

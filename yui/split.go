@@ -200,7 +200,7 @@ func newSplit(size *ui.Signal[float32], first, second func(), vertical, percent 
 			s.MinWidth(0),
 			s.MinHeight(0),
 			s.Dynamic(func() s.Attr {
-				if sp.dragging.Get() {
+				if sp.second.Get() != forSecond || sp.dragging.Get() {
 					return ui.Animate(&ui.Transition{Animation: ui.Animation{Duration: -1}})
 				}
 				return ui.Animate(&ui.Transition{
@@ -238,13 +238,31 @@ func newSplit(size *ui.Signal[float32], first, second func(), vertical, percent 
 		)
 	}
 
+	paneInnerStyle := func(forSecond bool) s.Attr {
+		return s.Dynamic(func() s.Attr {
+			if sp.second.Get() != forSecond {
+				return s.Of(s.Width(s.Fill), s.Height(s.Fill), s.MinWidth(0), s.MinHeight(0))
+			}
+			total := rootTotalReactive()
+			v, isPx := trackedDIPs(total, false)
+			along := s.Percent(v)
+			if isPx {
+				along = s.Px(v)
+			}
+			if vertical {
+				return s.Of(s.Width(s.Fill), s.Height(along), s.NoShrink(true), s.MinWidth(0))
+			}
+			return s.Of(s.Width(along), s.Height(s.Fill), s.NoShrink(true), s.MinHeight(0))
+		})
+	}
+
 	sp.root.Children(func() {
 		paneA := ui.Box().
 			Disabled(func() bool { return !sp.second.Get() && collapsed.Get() }).
 			Style(paneStyle(false))
 		paneA.Children(func() {
 			if first != nil {
-				first()
+				ui.Box().Style(paneInnerStyle(false)).Children(first)
 			}
 		})
 
@@ -409,7 +427,7 @@ func newSplit(size *ui.Signal[float32], first, second func(), vertical, percent 
 			Style(paneStyle(true))
 		paneB.Children(func() {
 			if second != nil {
-				second()
+				ui.Box().Style(paneInnerStyle(true)).Children(second)
 			}
 		})
 	})

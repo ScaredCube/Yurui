@@ -63,7 +63,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <Meta />
         <Links />
       </head>
-      <body className="flex min-h-screen flex-col bg-[var(--yurui-bg-canvas)] text-[var(--yurui-text-primary)]">
+      <body className="flex min-h-dvh flex-col bg-[var(--yurui-bg-canvas)] text-[var(--yurui-text-primary)]">
         {children}
         <ScrollRestoration />
         <Scripts />

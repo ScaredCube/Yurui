@@ -38,12 +38,12 @@ export default function ComponentsIndexPage() {
   }, [query]);
 
   return (
-    <div className="flex min-h-screen flex-col bg-[var(--yurui-bg-canvas)] text-[var(--yurui-text-primary)]">
+    <div className="min-h-dvh bg-[var(--yurui-bg-canvas)] text-[var(--yurui-text-primary)]">
       <SiteHeader locale={locale} />
 
-      <main className="mx-auto w-full max-w-[1160px] flex-1 px-4 py-12 sm:px-6 lg:py-16">
+      <main className="mx-auto w-full max-w-[1360px] px-4 py-10 sm:px-6 lg:py-12">
         <div className="space-y-4">
-          <h1 className="text-4xl font-semibold tracking-tight sm:text-5xl">{t.title}</h1>
+          <h1 className="font-display text-4xl font-bold tracking-tight sm:text-5xl">{t.title}</h1>
           <p className="max-w-2xl text-[15px] text-[var(--yurui-text-secondary)]">{t.subtitle}</p>
         </div>
 

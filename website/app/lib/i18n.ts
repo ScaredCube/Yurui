@@ -147,7 +147,7 @@ export const UI_COPY = {
       source: 'GitHub',
       builtOn: 'Built on MyGo',
       icons: 'Icons: Lucide (ISC)',
-      version: 'v0.4.1',
+      version: 'v0.4.2',
     },
   },
   zh: {
@@ -265,7 +265,7 @@ export const UI_COPY = {
       source: 'GitHub',
       builtOn: '基于 MyGo 构建',
       icons: '图标：Lucide (ISC)',
-      version: 'v0.4.1',
+      version: 'v0.4.2',
     },
   },
 } as const;

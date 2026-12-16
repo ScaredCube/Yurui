@@ -68,21 +68,23 @@ func (g *RadioGroupEl) Element() ui.Element {
 
 // RadioEl is a single radio option bound to selected == value.
 type RadioEl struct {
-	el         ui.Element
-	size       *ui.Signal[ControlSize]
-	disabledFn *ui.Signal[func() bool]
-	labelFn    *ui.Signal[func() string]
-	disabled   *ui.Memo[bool]
+	el          ui.Element
+	size        *ui.Signal[ControlSize]
+	disabledFn  *ui.Signal[func() bool]
+	textFn      *ui.Signal[func() string]
+	a11yLabelFn *ui.Signal[func() string]
+	disabled    *ui.Memo[bool]
 }
 
 // Radio creates a spring-animated radio option selecting value into selected.
 func Radio[T comparable, V ui.StringValue](selected *ui.Signal[T], value T, label V) *RadioEl {
 	tokSig := theme.Signal()
 	r := &RadioEl{
-		el:         ui.RadioBase(selected, value),
-		size:       ui.NewSignal(SizeMD).OwnedWrite(),
-		disabledFn: ui.NewSignalFunc(func() bool { return false }, nil).OwnedWrite(),
-		labelFn:    ui.NewSignalFunc(stringGetter(label), nil).OwnedWrite(),
+		el:          ui.RadioBase(selected, value),
+		size:        ui.NewSignal(SizeMD).OwnedWrite(),
+		disabledFn:  ui.NewSignalFunc(func() bool { return false }, nil).OwnedWrite(),
+		textFn:      ui.NewSignalFunc(stringGetter(label), nil).OwnedWrite(),
+		a11yLabelFn: ui.NewSignalFunc(func() string { return "" }, nil).OwnedWrite(),
 	}
 	r.disabled = ui.NewMemo(func() bool { return r.disabledFn.Get()() })
 	hovered := ui.NewSignal(false)
@@ -99,7 +101,12 @@ func Radio[T comparable, V ui.StringValue](selected *ui.Signal[T], value T, labe
 	r.el.Group().
 		FocusRing(false).
 		Disabled(r.disabled).
-		Label(func() string { return r.labelFn.Get()() }).
+		Label(func() string {
+			if a := r.a11yLabelFn.Get()(); a != "" {
+				return a
+			}
+			return r.textFn.Get()()
+		}).
 		OnHover(func(h bool) { hovered.Set(h) }).
 		Style(s.Dynamic(func() s.Attr {
 			tok := tokSig.Get()
@@ -191,8 +198,8 @@ func Radio[T comparable, V ui.StringValue](selected *ui.Signal[T], value T, labe
 				ring.Repaint()
 			})
 
-			ui.Show(func() bool { return r.labelFn.Get()() != "" }, func() {
-				ui.Text(func() string { return r.labelFn.Get()() }).Style(
+			ui.Show(func() bool { return r.textFn.Get()() != "" }, func() {
+				ui.Text(func() string { return r.textFn.Get()() }).Style(
 					s.SingleLine(true),
 					s.Dynamic(func() s.Attr {
 						tok := tokSig.Get()
@@ -209,10 +216,17 @@ func Radio[T comparable, V ui.StringValue](selected *ui.Signal[T], value T, labe
 	return r
 }
 
-// Label updates the single-line text label beside the radio button.
+// Text updates the visible single-line text displayed beside the radio button.
+// Accepts string, func() string, or ui.Reader[string].
+func (r *RadioEl) Text(text any) *RadioEl {
+	r.textFn.Set(anyStringGetter(text))
+	return r
+}
+
+// Label sets the accessibility label for the radio button without changing its visible text.
 // Accepts string, func() string, or ui.Reader[string].
 func (r *RadioEl) Label(label any) *RadioEl {
-	r.labelFn.Set(anyStringGetter(label))
+	r.a11yLabelFn.Set(anyStringGetter(label))
 	return r
 }
 

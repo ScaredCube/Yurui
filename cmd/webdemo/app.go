@@ -298,12 +298,12 @@ func newDemoApp(story string, dark bool, preset theme.Preset, contrast theme.Con
 		demoSidebarModeTab:   ui.NewSignal(0),
 		demoSidebarSideTab:   ui.NewSignal(0),
 		demoSidebarResizable: ui.NewSignal(true),
-		demoSidebarWidth:     ui.NewSignal(float32(216)),
+		demoSidebarWidth:     ui.NewSignal(float32(200)),
 		demoSidebarSelected:  ui.NewSignal("overview"),
 		demoSecMain:          ui.NewSignal(true),
 		demoSecTools:         ui.NewSignal(true),
 		demoSplitCollapsed:   ui.NewSignal(false),
-		demoSplitWidth:       ui.NewSignal(float32(200)),
+		demoSplitWidth:       ui.NewSignal(float32(256)),
 		demoShellNavOpen:     ui.NewSignal(true),
 		demoInspectorOpen:    ui.NewSignal(true),
 		splitWidth:           ui.NewSignal(float32(220)),
@@ -335,7 +335,7 @@ func newDemoApp(story string, dark bool, preset theme.Preset, contrast theme.Con
 		nextParamID: 4,
 		codeJSON: ui.NewSignal(`{
   "service": "yurui-native-ui",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "features": {
     "opaqueSurfaces": true,
     "springPhysics": true,

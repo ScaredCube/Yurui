@@ -10,11 +10,12 @@ import (
 
 // CheckboxEl is a custom fluent-builder checkbox supporting binary and mixed states.
 type CheckboxEl struct {
-	el         ui.Element
-	size       *ui.Signal[ControlSize]
-	disabledFn *ui.Signal[func() bool]
-	labelFn    *ui.Signal[func() string]
-	disabled   *ui.Memo[bool]
+	el          ui.Element
+	size        *ui.Signal[ControlSize]
+	disabledFn  *ui.Signal[func() bool]
+	textFn      *ui.Signal[func() string]
+	a11yLabelFn *ui.Signal[func() string]
+	disabled    *ui.Memo[bool]
 }
 
 func checkboxDimension(size ControlSize) float32 {
@@ -50,13 +51,14 @@ func CheckboxState[V ui.StringValue](state *ui.Signal[ui.CheckState], label V) *
 	}, stringGetter(label))
 }
 
-func newCheckbox(el ui.Element, readState func() ui.CheckState, initialLabel func() string) *CheckboxEl {
+func newCheckbox(el ui.Element, readState func() ui.CheckState, initialText func() string) *CheckboxEl {
 	tokSig := theme.Signal()
 	cb := &CheckboxEl{
-		el:         el,
-		size:       ui.NewSignal(SizeMD).OwnedWrite(),
-		disabledFn: ui.NewSignalFunc(func() bool { return false }, nil).OwnedWrite(),
-		labelFn:    ui.NewSignalFunc(initialLabel, nil).OwnedWrite(),
+		el:          el,
+		size:        ui.NewSignal(SizeMD).OwnedWrite(),
+		disabledFn:  ui.NewSignalFunc(func() bool { return false }, nil).OwnedWrite(),
+		textFn:      ui.NewSignalFunc(initialText, nil).OwnedWrite(),
+		a11yLabelFn: ui.NewSignalFunc(func() string { return "" }, nil).OwnedWrite(),
 	}
 	cb.disabled = ui.NewMemo(func() bool { return cb.disabledFn.Get()() })
 	hovered := ui.NewSignal(false)
@@ -71,7 +73,12 @@ func newCheckbox(el ui.Element, readState func() ui.CheckState, initialLabel fun
 	el.Group().
 		FocusRing(false).
 		Disabled(cb.disabled).
-		Label(func() string { return cb.labelFn.Get()() }).
+		Label(func() string {
+			if a := cb.a11yLabelFn.Get()(); a != "" {
+				return a
+			}
+			return cb.textFn.Get()()
+		}).
 		OnHover(func(h bool) { hovered.Set(h) }).
 		Style(s.Dynamic(func() s.Attr {
 			tok := tokSig.Get()
@@ -181,8 +188,8 @@ func newCheckbox(el ui.Element, readState func() ui.CheckState, initialLabel fun
 				box.Repaint()
 			})
 
-			ui.Show(func() bool { return cb.labelFn.Get()() != "" }, func() {
-				ui.Text(func() string { return cb.labelFn.Get()() }).Style(
+			ui.Show(func() bool { return cb.textFn.Get()() != "" }, func() {
+				ui.Text(func() string { return cb.textFn.Get()() }).Style(
 					s.SingleLine(true),
 					s.Dynamic(func() s.Attr {
 						tok := tokSig.Get()
@@ -199,10 +206,17 @@ func newCheckbox(el ui.Element, readState func() ui.CheckState, initialLabel fun
 	return cb
 }
 
-// Label updates the text label beside the checkbox and its a11y label.
+// Text updates the visible single-line text displayed beside the checkbox.
+// Accepts string, func() string, or ui.Reader[string].
+func (cb *CheckboxEl) Text(text any) *CheckboxEl {
+	cb.textFn.Set(anyStringGetter(text))
+	return cb
+}
+
+// Label sets the accessibility label for the checkbox without changing its visible text.
 // Accepts string, func() string, or ui.Reader[string].
 func (cb *CheckboxEl) Label(label any) *CheckboxEl {
-	cb.labelFn.Set(anyStringGetter(label))
+	cb.a11yLabelFn.Set(anyStringGetter(label))
 	return cb
 }
 

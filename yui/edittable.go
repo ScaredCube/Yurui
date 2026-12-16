@@ -24,12 +24,15 @@ type EditRowMeta struct {
 	OnDelete func()           // non-nil renders a trailing delete button
 }
 
+const defaultEditTableMaxHeight float32 = 260
+
 // EditTableEl is a Postman-style checkable & inline-editable card-row table
 // where each row is an independent rounded card sharing unified proportional
 // resizable column widths and pinned left/right controls.
 type EditTableEl struct {
-	root      ui.Element
-	footerRow ui.Element
+	root       ui.Element
+	rowsScroll ui.Element
+	footerRow  ui.Element
 }
 
 // EditTable builds a checkable, column-resizable card-row table driven by reactive items.
@@ -136,7 +139,7 @@ func EditTable[T any, K comparable, V ui.ListValue[T]](
 	et := &EditTableEl{}
 	tokSig := theme.Signal()
 
-	et.root = ui.Column().Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
+	et.root = ui.Column().Style(s.Width(s.Fill), s.Shrink(1), s.MinHeight(0), s.Gap(6)).Children(func() {
 		var availW *ui.Memo[float32]
 		var pxMemo *ui.Memo[[]float32]
 
@@ -145,6 +148,7 @@ func EditTable[T any, K comparable, V ui.ListValue[T]](
 			Style(
 				s.Width(s.Fill),
 				s.Height(28),
+				s.NoShrink(true),
 				s.Padding(0, 11),
 				s.Gap(8),
 				s.Align(s.Center),
@@ -209,88 +213,98 @@ func EditTable[T any, K comparable, V ui.ListValue[T]](
 				})
 			})
 
-		ui.For(items, key, func(item T) {
-			var meta EditRowMeta
-			if rowMeta != nil {
-				meta = rowMeta(item)
-			}
+		et.rowsScroll = Scroll().Style(
+			s.Width(s.Fill),
+			s.Shrink(1),
+			s.MinHeight(0),
+			s.MaxHeight(defaultEditTableMaxHeight),
+		)
+		et.rowsScroll.Children(func() {
+			ui.Column().Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
+				ui.For(items, key, func(item T) {
+					var meta EditRowMeta
+					if rowMeta != nil {
+						meta = rowMeta(item)
+					}
 
-			rowEl := ui.Row().Style(
-				s.Width(s.Fill),
-				s.MinHeight(38),
-				s.Padding(4, 10),
-				s.Gap(8),
-				s.Radius(8),
-				s.Align(s.Center),
-				s.BorderWidth(1),
-				s.Overflow(s.Clip),
-				motion.ListItemTransition(),
-				s.Dynamic(func() s.Attr {
-					tok := tokSig.Get()
-					return s.Of(
-						s.Background(tok.BgSurface),
-						s.BorderColor(tok.BorderSubtle),
-						s.Hover(s.BorderColor(tok.BorderStrong)),
+					rowEl := ui.Row().Style(
+						s.Width(s.Fill),
+						s.Height(38),
+						s.Padding(4, 10),
+						s.Gap(8),
+						s.Radius(8),
+						s.Align(s.Center),
+						s.BorderWidth(1),
+						s.Overflow(s.Clip),
+						motion.ListItemTransition(),
+						s.Dynamic(func() s.Attr {
+							tok := tokSig.Get()
+							return s.Of(
+								s.Background(tok.BgSurface),
+								s.BorderColor(tok.BorderSubtle),
+								s.Hover(s.BorderColor(tok.BorderStrong)),
+							)
+						}),
 					)
-				}),
-			)
 
-			rowEl.Children(func() {
-				ui.Show(hasCheck, func() {
-					ui.Row().Style(s.Width(24), s.NoShrink(true), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
-						if meta.Enabled != nil {
-							Checkbox(meta.Enabled, "").Size(SizeSM)
-						}
-					})
-				})
-
-				ui.Row().Style(
-					s.Grow(1),
-					s.Shrink(1),
-					s.Align(s.Center),
-					s.Overflow(s.Clip),
-					motion.ColorTransition(),
-					s.Dynamic(func() s.Attr {
-						if meta.Enabled != nil && !meta.Enabled.Get() {
-							return s.Opacity(0.48)
-						}
-						return s.Opacity(1)
-					}),
-				).Children(func() {
-					for colIdx := range cols {
-						cIdx := colIdx
-						ui.Row().
-							Style(
-								s.Align(s.Center),
-								s.PaddingX(2),
-								s.Overflow(s.Clip),
-								s.Dynamic(func() s.Attr {
-									return colSizeAttr(pxMemo.Get(), fracs.Get(), cIdx)
-								}),
-							).
-							Children(func() {
-								if cell != nil {
-									cell(item, cIdx)
+					rowEl.Children(func() {
+						ui.Show(hasCheck, func() {
+							ui.Row().Style(s.Width(24), s.NoShrink(true), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+								if meta.Enabled != nil {
+									Checkbox(meta.Enabled, "").Size(SizeSM)
 								}
 							})
+						})
 
-						if cIdx < len(cols)-1 {
-							ui.Row().Style(s.Width(colDividerWidth), s.Height(22), s.NoShrink(true), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
-								ui.Box().Style(
-									s.Width(1),
-									s.Height(16),
-									s.Dynamic(func() s.Attr { return s.Background(tokSig.Get().BorderSubtle) }),
-								)
+						ui.Row().Style(
+							s.Grow(1),
+							s.Shrink(1),
+							s.Align(s.Center),
+							s.Overflow(s.Clip),
+							motion.ColorTransition(),
+							s.Dynamic(func() s.Attr {
+								if meta.Enabled != nil && !meta.Enabled.Get() {
+									return s.Opacity(0.48)
+								}
+								return s.Opacity(1)
+							}),
+						).Children(func() {
+							for colIdx := range cols {
+								cIdx := colIdx
+								ui.Row().
+									Style(
+										s.Align(s.Center),
+										s.PaddingX(2),
+										s.Overflow(s.Clip),
+										s.Dynamic(func() s.Attr {
+											return colSizeAttr(pxMemo.Get(), fracs.Get(), cIdx)
+										}),
+									).
+									Children(func() {
+										if cell != nil {
+											cell(item, cIdx)
+										}
+									})
+
+								if cIdx < len(cols)-1 {
+									ui.Row().Style(s.Width(colDividerWidth), s.Height(22), s.NoShrink(true), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+										ui.Box().Style(
+											s.Width(1),
+											s.Height(16),
+											s.Dynamic(func() s.Attr { return s.Background(tokSig.Get().BorderSubtle) }),
+										)
+									})
+								}
+							}
+						})
+
+						ui.Show(hasDelete, func() {
+							ui.Row().Style(s.Width(26), s.NoShrink(true), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+								if meta.OnDelete != nil {
+									IconButton("Delete row", IconClose()).Size(SizeSM).OnClick(meta.OnDelete)
+								}
 							})
-						}
-					}
-				})
-
-				ui.Show(hasDelete, func() {
-					ui.Row().Style(s.Width(26), s.NoShrink(true), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
-						if meta.OnDelete != nil {
-							IconButton("Delete row", IconClose()).Size(SizeSM).OnClick(meta.OnDelete)
-						}
+						})
 					})
 				})
 			})
@@ -298,6 +312,7 @@ func EditTable[T any, K comparable, V ui.ListValue[T]](
 
 		et.footerRow = ui.Row().Style(
 			s.Width(s.Fill),
+			s.NoShrink(true),
 			s.Align(s.Center),
 			s.Dynamic(func() s.Attr { return s.Gap(tokSig.Get().Space.SM) }),
 		)
@@ -320,6 +335,27 @@ func (et *EditTableEl) AddAction(label string, onAdd func()) *EditTableEl {
 	return et.Footer(func() {
 		GhostButton(label).Size(SizeSM).OnClick(onAdd)
 	})
+}
+
+// MaxHeight limits the scrollable rows viewport height in DIPs.
+// Values <= 0 remove the height cap so all rows expand naturally.
+func (et *EditTableEl) MaxHeight(h float32) *EditTableEl {
+	if et.rowsScroll.Valid() {
+		if h <= 0 {
+			et.rowsScroll.Style(s.MaxHeight(s.Auto))
+		} else {
+			et.rowsScroll.Style(s.MaxHeight(h))
+		}
+	}
+	return et
+}
+
+// TrackScroll binds a ScrollState to the EditTable rows scroll viewport.
+func (et *EditTableEl) TrackScroll(sc *ui.ScrollState) *EditTableEl {
+	if et.rowsScroll.Valid() && sc != nil {
+		et.rowsScroll.TrackScroll(sc)
+	}
+	return et
 }
 
 // Element returns the root container ui.Element.

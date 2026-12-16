@@ -18,7 +18,13 @@ function GitHubIcon({ className }: { className?: string }) {
   );
 }
 
-export function SiteHeader({ locale }: { locale: Locale }) {
+export function SiteHeader({
+  locale,
+  fullWidth = false,
+}: {
+  locale: Locale;
+  fullWidth?: boolean;
+}) {
   const { setOpenSearch } = useSearchContext();
   const location = useLocation();
   const navigate = useNavigate();
@@ -44,11 +50,15 @@ export function SiteHeader({ locale }: { locale: Locale }) {
 
   return (
     <header className="sticky top-0 z-40 h-[52px] w-full border-b border-[var(--yurui-border-subtle)] bg-[var(--yurui-bg-surface)]">
-      <div className="mx-auto flex h-full max-w-[1360px] items-center justify-between gap-4 px-4 sm:px-6">
+      <div
+        className={`flex h-full items-center justify-between gap-4 px-4 sm:px-6 ${
+          fullWidth ? 'w-full' : 'mx-auto max-w-[1360px]'
+        }`}
+      >
         <div className="flex items-center gap-6">
           <Link
             to={localePath(locale, '/')}
-            className="text-[15px] font-semibold tracking-tight text-[var(--yurui-text-primary)]"
+            className="font-display text-[16px] font-bold tracking-tight text-[var(--yurui-text-primary)]"
           >
             Yurui
           </Link>

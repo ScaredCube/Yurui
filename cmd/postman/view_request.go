@@ -295,9 +295,9 @@ func renderKeyValueEditor(
 	keyTitle, valTitle, addLabel string,
 	nextID func() uint64,
 	onMutate func(),
-) {
+) *yui.EditTableEl {
 	if rows == nil {
-		return
+		return nil
 	}
 
 	cols := []yui.EditColumn{
@@ -305,7 +305,7 @@ func renderKeyValueEditor(
 		{Title: valTitle, Grow: 1.4, MinWidth: 120},
 	}
 
-	yui.EditTable(rows, func(r kvRowState) uint64 { return r.id }, cols, func(r kvRowState) yui.EditRowMeta {
+	return yui.EditTable(rows, func(r kvRowState) uint64 { return r.id }, cols, func(r kvRowState) yui.EditRowMeta {
 		if onMutate != nil {
 			ui.Watch(r.enabled.Get, func(_, _ bool) {
 				onMutate()

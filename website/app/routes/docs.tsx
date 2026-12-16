@@ -7,6 +7,8 @@ import {
   DocsDescription,
   DocsPage,
   DocsTitle,
+  MarkdownCopyButton,
+  ViewOptionsPopover,
 } from 'fumadocs-ui/layouts/docs/page';
 import defaultMdxComponents from 'fumadocs-ui/mdx';
 import { SiteHeader } from '~/components/site-header';
@@ -29,6 +31,7 @@ export async function loader({
   return {
     locale,
     path: page.path,
+    url: page.url,
     title: page.data.title,
     description: page.data.description ?? '',
     tree: await source.serializePageTree(source.getPageTree(locale)),
@@ -81,7 +84,7 @@ export default function DocsRoute({
 }) {
   const params = useParams();
   const locale: Locale = loaderData?.locale ?? resolveLocale(params.lang);
-  const { tree, path, title, description } = useFumadocsLoader(loaderData);
+  const { tree, path, url, title, description } = useFumadocsLoader(loaderData);
 
   const clientPage = clientCollection.getPage(path);
   let bodyContent: ReactNode = null;
@@ -102,28 +105,34 @@ export default function DocsRoute({
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-[var(--yurui-bg-canvas)] text-[var(--yurui-text-primary)]">
-      <SiteHeader locale={locale} />
-      <div className="flex-1">
-        <DocsLayout
-          tree={tree}
-          nav={{
-            enabled: false,
-          }}
-          searchToggle={{
-            enabled: false,
-          }}
-          themeSwitch={{
-            enabled: false,
-          }}
-        >
-          <DocsPage toc={tocItems}>
-            <DocsTitle>{title}</DocsTitle>
-            {description && <DocsDescription>{description}</DocsDescription>}
-            <DocsBody>{bodyContent}</DocsBody>
-          </DocsPage>
-        </DocsLayout>
-      </div>
+    <div className="min-h-dvh bg-[var(--yurui-bg-canvas)] text-[var(--yurui-text-primary)]">
+      <SiteHeader locale={locale} fullWidth />
+      <DocsLayout
+        tree={tree}
+        i18n={false}
+        nav={{
+          enabled: false,
+        }}
+        searchToggle={{
+          enabled: false,
+        }}
+        themeSwitch={{
+          enabled: false,
+        }}
+      >
+        <DocsPage toc={tocItems}>
+          <DocsTitle className="font-display font-bold">{title}</DocsTitle>
+          {description && <DocsDescription className="mb-4">{description}</DocsDescription>}
+          <div className="mb-6 flex flex-row items-center gap-2 border-b border-[var(--yurui-border-subtle)] pb-6">
+            <MarkdownCopyButton markdownUrl={`${url}.md`} />
+            <ViewOptionsPopover
+              markdownUrl={`${url}.md`}
+              githubUrl={`https://github.com/ScaredCube/Yurui/blob/main/website/content/docs/${path}`}
+            />
+          </div>
+          <DocsBody>{bodyContent}</DocsBody>
+        </DocsPage>
+      </DocsLayout>
     </div>
   );
 }

@@ -31,7 +31,7 @@ var labPages = []labPageDef{
 	{id: "sliders", index: 4, group: "Actions & Inputs", title: "Sliders", keywords: "slider range step continuous", icon: yui.IconSliders},
 
 	{id: "tabs", index: 5, group: "Navigation & Layout", title: "Tabs & Disclosure", keywords: "tabs segmented collapsible accordion", icon: yui.IconLayers},
-	{id: "sidebar", index: 6, group: "Navigation & Layout", title: "Sidebar & Shell", keywords: "sidebar appshell toolbar pageheader statusbar inspector", icon: yui.IconPanelLeft},
+	{id: "sidebar", index: 6, group: "Navigation & Layout", title: "Sidebar & Shell", keywords: "sidebar appshell toolbar pageheader inspector", icon: yui.IconPanelLeft},
 	{id: "panels", index: 7, group: "Navigation & Layout", title: "Split & Containers", keywords: "split collapsed card divider vdivider contextmenu", icon: yui.IconFolder},
 
 	{id: "overlays", index: 8, group: "Overlays & Feedback", title: "Dialogs & Drawers", keywords: "dialog modal drawer sheet popover tooltip", icon: yui.IconPanelRight},

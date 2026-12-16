@@ -256,17 +256,17 @@ func ListItemTransition() s.Attr {
 			Animation: ui.Animation{
 				Spring: ui.SpringOptions{
 					Duration: 220 * time.Millisecond,
-					Bounce:   0.12,
+					Bounce:   0,
 				},
 			},
-			ExitDuration: 130 * time.Millisecond,
-			ExitEase:     ui.EaseIn,
+			ExitDuration: 160 * time.Millisecond,
+			ExitEase:     ui.EaseInOut,
 			Position:     true,
 			Opacity:      true,
 			Pose:         true,
 		}),
-		s.Enter(s.Y(-6), s.Opacity(0)),
-		s.Exit(s.X(-10), s.Opacity(0)),
+		s.Enter(s.Collapse(true), s.Y(-6), s.Opacity(0)),
+		s.Exit(s.Collapse(true), s.X(-10), s.Opacity(0)),
 	)
 }
 

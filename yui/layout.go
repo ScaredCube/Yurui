@@ -15,7 +15,7 @@ type inspectorResizeConfig struct {
 }
 
 // AppShellEl is a composable desktop application frame organizing Top, Sidebar,
-// Main content, collapsible right Inspector, and Bottom status regions.
+// Main content, and collapsible right Inspector regions.
 type AppShellEl struct {
 	root          ui.Element
 	topSlot       ui.Element
@@ -23,12 +23,10 @@ type AppShellEl struct {
 	mainSlot      ui.Element
 	inspectorSlot ui.Element
 	inspectorBody ui.Element
-	bottomSlot    ui.Element
 
 	bg           *ui.Signal[s.Color]
 	hasBg        *ui.Signal[bool]
 	hasTop       *ui.Signal[bool]
-	hasBottom    *ui.Signal[bool]
 	hasInspector *ui.Signal[bool]
 	inspOpenFn   *ui.Signal[func() bool]
 	inspWidth    *ui.Signal[float32]
@@ -48,7 +46,6 @@ func AppShell(fn func(sh *AppShellScope)) *AppShellEl {
 		bg:           ui.NewSignal(s.Color{}).OwnedWrite(),
 		hasBg:        ui.NewSignal(false).OwnedWrite(),
 		hasTop:       ui.NewSignal(false).OwnedWrite(),
-		hasBottom:    ui.NewSignal(false).OwnedWrite(),
 		hasInspector: ui.NewSignal(false).OwnedWrite(),
 		inspOpenFn:   ui.NewSignalFunc(func() bool { return false }, nil).OwnedWrite(),
 		inspWidth:    ui.NewSignal(float32(280)).OwnedWrite(),
@@ -62,10 +59,7 @@ func AppShell(fn func(sh *AppShellScope)) *AppShellEl {
 	inspClosed := ui.NewMemo(func() bool {
 		return !inspOpen.Get()
 	})
-	inspTargetW := ui.NewMemo(func() float32 {
-		if !inspOpen.Get() {
-			return 0
-		}
+	inspOpenW := ui.NewMemo(func() float32 {
 		cfg := sh.inspResize.Get()
 		if cfg.sig != nil {
 			w := cfg.sig.Get()
@@ -78,6 +72,12 @@ func AppShell(fn func(sh *AppShellScope)) *AppShellEl {
 			w = 280
 		}
 		return w
+	})
+	inspTargetW := ui.NewMemo(func() float32 {
+		if !inspOpen.Get() {
+			return 0
+		}
+		return inspOpenW.Get()
 	})
 
 	gripHover := ui.NewSignal(false).OwnedWrite()
@@ -135,6 +135,7 @@ func AppShell(fn func(sh *AppShellScope)) *AppShellEl {
 						Style(
 							s.Height(s.Fill),
 							s.NoShrink(true),
+							s.MinWidth(0),
 							s.Overflow(s.Clip),
 							s.Position(s.Relative),
 							s.Dynamic(func() s.Attr {
@@ -160,7 +161,18 @@ func AppShell(fn func(sh *AppShellScope)) *AppShellEl {
 						Children(func() {
 							sh.inspectorBody = ui.Column().
 								Disabled(inspClosed).
-								Style(s.Width(s.Fill), s.Height(s.Fill), s.MinWidth(0), s.MinHeight(0))
+								Style(
+									s.NoShrink(true),
+									s.Height(s.Fill),
+									s.MinHeight(0),
+									s.Dynamic(func() s.Attr {
+										w := inspOpenW.Get() - 1
+										if w < 0 {
+											w = 0
+										}
+										return s.Width(s.Px(w))
+									}),
+								)
 
 							ui.Show(func() bool {
 								return sh.inspResize.Get().sig != nil && inspOpen.Get()
@@ -221,17 +233,6 @@ func AppShell(fn func(sh *AppShellScope)) *AppShellEl {
 							})
 						})
 				})
-
-			sh.bottomSlot = ui.Column().Style(
-				s.Width(s.Fill),
-				s.NoShrink(true),
-				s.Dynamic(func() s.Attr {
-					if !sh.hasBottom.Get() {
-						return s.Height(s.Px(0))
-					}
-					return s.Attr{}
-				}),
-			)
 		})
 
 	if fn != nil {
@@ -289,15 +290,6 @@ func (sScope *AppShellScope) Inspector(open ui.Reader[bool], fn func()) {
 	sScope.sh.hasInspector.Set(true)
 	sScope.sh.inspOpenFn.Set(anyBoolGetter(open))
 	sScope.sh.inspectorBody.Children(fn)
-}
-
-// Bottom mounts the bottom bar slot (such as a StatusBar).
-func (sScope *AppShellScope) Bottom(fn func()) {
-	if fn == nil || !sScope.sh.bottomSlot.Valid() {
-		return
-	}
-	sScope.sh.hasBottom.Set(true)
-	sScope.sh.bottomSlot.Children(fn)
 }
 
 // InspectorWidth sets the default width in DIPs for the right Inspector panel (default 280).
@@ -379,6 +371,11 @@ func (sh *AppShellEl) Style(attrs ...s.Attr) *AppShellEl {
 // Element returns the underlying root ui.Element.
 func (sh *AppShellEl) Element() ui.Element {
 	return sh.root
+}
+
+// InspectorElement returns the outer collapsible Inspector slot element.
+func (sh *AppShellEl) InspectorElement() ui.Element {
+	return sh.inspectorSlot
 }
 
 // VDividerEl is a crisp 1px vertical separator using BorderSubtle.
@@ -715,173 +712,4 @@ func (ph *PageHeaderEl) Padding(v ...float32) *PageHeaderEl {
 // Element returns the underlying ui.Element.
 func (ph *PageHeaderEl) Element() ui.Element {
 	return ph.root
-}
-
-// StatusBarEl is a compact 28px bottom status strip with Leading and Trailing slots.
-type StatusBarEl struct {
-	root         ui.Element
-	leadingSlot  ui.Element
-	trailingSlot ui.Element
-}
-
-// StatusBar creates a 28px bottom status bar styled from the active theme.
-func StatusBar() *StatusBarEl {
-	tokSig := theme.Signal()
-	sb := &StatusBarEl{}
-
-	sb.root = ui.Row().
-		Style(
-			s.Width(s.Fill),
-			s.Height(28),
-			s.NoShrink(true),
-			s.Align(s.Center),
-			s.Justify(s.SpaceBetween),
-			s.PaddingX(12),
-			s.Dynamic(func() s.Attr {
-				tok := tokSig.Get()
-				return s.Of(
-					s.Background(tok.BgSurface),
-					s.BorderWidth(1, 0, 0, 0),
-					s.BorderColor(tok.BorderSubtle),
-					s.Gap(tok.Space.MD),
-				)
-			}),
-		).
-		Children(func() {
-			sb.leadingSlot = ui.Row().Style(
-				s.Align(s.Center),
-				s.MinWidth(0),
-				s.Dynamic(func() s.Attr { return s.Gap(tokSig.Get().Space.SM) }),
-			)
-			sb.trailingSlot = ui.Row().Style(
-				s.Align(s.Center),
-				s.NoShrink(true),
-				s.Dynamic(func() s.Attr { return s.Gap(tokSig.Get().Space.SM) }),
-			)
-		})
-
-	return sb
-}
-
-// Leading mounts status items on the left side of the StatusBar.
-func (sb *StatusBarEl) Leading(fn func()) *StatusBarEl {
-	if fn != nil && sb.leadingSlot.Valid() {
-		sb.leadingSlot.Children(fn)
-	}
-	return sb
-}
-
-// Trailing mounts status items on the right side of the StatusBar.
-func (sb *StatusBarEl) Trailing(fn func()) *StatusBarEl {
-	if fn != nil && sb.trailingSlot.Valid() {
-		sb.trailingSlot.Children(fn)
-	}
-	return sb
-}
-
-// Element returns the underlying ui.Element.
-func (sb *StatusBarEl) Element() ui.Element {
-	return sb.root
-}
-
-// StatusItemEl is a compact status indicator item inside a StatusBar.
-type StatusItemEl struct {
-	el      ui.Element
-	tone    *ui.Signal[Tone]
-	hasTone *ui.Signal[bool]
-	iconFn  *ui.Signal[func() *ui.SVG]
-	clickFn *ui.Signal[func()]
-}
-
-// StatusItem creates a compact caption item for use inside StatusBar (icon may be nil).
-func StatusItem[V ui.StringValue](icon any, text V) *StatusItemEl {
-	tokSig := theme.Signal()
-	it := &StatusItemEl{
-		tone:    ui.NewSignal(ToneNeutral).OwnedWrite(),
-		hasTone: ui.NewSignal(false).OwnedWrite(),
-		iconFn:  ui.NewSignalFunc(svgGetter(icon), nil).OwnedWrite(),
-		clickFn: ui.NewSignalFunc((func())(nil), nil).OwnedWrite(),
-	}
-
-	fgColor := ui.NewMemo(func() s.Color {
-		tok := tokSig.Get()
-		if !it.hasTone.Get() || it.tone.Get() == ToneNeutral {
-			return tok.TextSecondary
-		}
-		_, _, _, fg := toneColors(tok, it.tone.Get())
-		return fg
-	})
-
-	it.el = ui.ButtonBase().
-		Group().
-		Label(text).
-		FocusRing(true).
-		FocusRingOffset(1).
-		Style(
-			s.Height(20),
-			s.PaddingX(6),
-			s.Gap(5),
-			s.Align(s.Center),
-			s.NoShrink(true),
-			motion.ColorTransition(),
-			s.Dynamic(func() s.Attr {
-				tok := tokSig.Get()
-				rad := s.Radius(4)
-				if it.clickFn.Get() != nil {
-					return s.Of(
-						rad,
-						s.Background(s.Transparent),
-						s.Hover(s.Background(tok.BgHover)),
-						s.Pressed(s.Background(tok.BgPressed)),
-						s.Cursor(s.CursorPointer),
-					)
-				}
-				return s.Of(rad, s.Background(s.Transparent), s.Cursor(s.CursorDefault))
-			}),
-		).
-		OnClick(func() {
-			if fn := it.clickFn.Peek(); fn != nil {
-				fn()
-			}
-		}).
-		Children(func() {
-			ui.Show(func() bool { return it.iconFn.Get()() != nil }, func() {
-				ui.Icon(func() *ui.SVG { return it.iconFn.Get()() }).Style(
-					s.Width(12),
-					s.Height(12),
-					s.NoShrink(true),
-					s.Dynamic(func() s.Attr {
-						return s.TextColor(fgColor.Get())
-					}),
-				)
-			})
-			ui.Text(text).Style(
-				s.SingleLine(true),
-				s.FontSize(11.5),
-				s.FontWeight(500),
-				s.Dynamic(func() s.Attr {
-					return s.TextColor(fgColor.Get())
-				}),
-			)
-		})
-
-	return it
-}
-
-// Tone sets a semantic highlight tone on the status item.
-func (it *StatusItemEl) Tone(t Tone) *StatusItemEl {
-	it.tone.Set(t)
-	it.hasTone.Set(true)
-	return it
-}
-
-// OnClick makes the status item interactive and invokes fn when clicked.
-func (it *StatusItemEl) OnClick(fn func()) *StatusItemEl {
-	it.clickFn.Set(fn)
-	return it
-}
-
-// Element returns the underlying ui.Element.
-func (it *StatusItemEl) Element() ui.Element {
-	return it.el
 }

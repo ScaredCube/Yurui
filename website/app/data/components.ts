@@ -525,14 +525,14 @@ yui.Sidebar(mode, selected, func(sc *yui.SidebarScope) {
     slug: 'app-shell',
     title: { en: 'AppShell & Chrome', zh: 'AppShell 应用框架与工具栏' },
     summary: {
-      en: 'Composable desktop frame uniting Top Toolbar, responsive Sidebar, Main PageHeader, animated Inspector, and StatusBar.',
-      zh: '组合顶部 Toolbar、响应式侧边栏、主区 PageHeader、动画右侧 Inspector 与底部 StatusBar 的桌面框架。',
+      en: 'Composable desktop frame uniting Top Toolbar, responsive Sidebar, Main PageHeader, and animated Inspector.',
+      zh: '组合顶部 Toolbar、响应式侧边栏、主区 PageHeader 与动画右侧 Inspector 的桌面框架。',
     },
     pkg: 'yui',
     sourceFile: 'yui/layout.go',
     pkgSymbol: 'AppShellEl',
     canvasHeight: 380,
-    keywords: ['appshell', 'toolbar', 'pageheader', 'inspector', 'statusbar', '框架'],
+    keywords: ['appshell', 'toolbar', 'pageheader', 'inspector', '框架'],
     snippet: `inspectorOpen := ui.NewSignal(true)
 
 yui.AppShell(func(sh *yui.AppShellScope) {
@@ -550,10 +550,9 @@ yui.AppShell(func(sh *yui.AppShellScope) {
       'yui.AppShell(fn func(sh *AppShellScope)) *AppShellEl',
       'yui.Toolbar() *ToolbarEl',
       'yui.PageHeader[T, S ui.StringValue](title T, subtitle S) *PageHeaderEl',
-      'yui.StatusBar() *StatusBarEl',
     ],
     methods: [
-      'AppShellScope: .Top(fn) / .Sidebar(fn) / .Main(fn) / .Inspector(open, fn) / .Bottom(fn)',
+      'AppShellScope: .Top(fn) / .Sidebar(fn) / .Main(fn) / .Inspector(open, fn)',
       'AppShellEl: .InspectorWidth(px) / .InspectorResizable(sig, min, max) / .ResponsiveSidebar(mode, compactBelow, collapseBelow)',
     ],
   },
@@ -593,30 +592,25 @@ yui.Split(paneWidth,
     id: 'card-chrome',
     chapterId: 'navigation-layout',
     slug: 'card-chrome',
-    title: { en: 'Card, Divider & StatusBar', zh: 'Card 卡片、分割线与状态栏' },
+    title: { en: 'Card & Divider', zh: 'Card 卡片与分割线' },
     summary: {
-      en: '100% opaque Surface and Elevated cards paired with 1px hairlines and 28px bottom StatusBars.',
-      zh: '100% 不透明 Surface 与 Elevated 层级卡片、1px 分割线以及 28px 底部状态栏。',
+      en: '100% opaque Surface and Elevated cards paired with 1px horizontal and vertical hairlines.',
+      zh: '100% 不透明 Surface 与 Elevated 层级卡片，搭配 1px 水平与垂直分割线。',
     },
     pkg: 'yui',
     sourceFile: 'yui/card.go',
     pkgSymbol: 'CardEl',
-    canvasHeight: 360,
-    keywords: ['card', 'divider', 'vdivider', 'statusbar', '卡片', '状态栏'],
+    canvasHeight: 260,
+    keywords: ['card', 'divider', 'vdivider', '卡片', '分割线'],
     snippet: `yui.Card().Elevated().FillWidth().Children(func() {
 \tyui.CardHeader("Elevated Card", "BgElevated · ShadowSubtle")
 \tyui.Divider()
 \tui.Text("Emphasized callout container.")
-})
-
-yui.StatusBar().Leading(func() {
-\tyui.StatusItem(yui.IconSuccess(), "Ready")
 })`,
     constructors: [
       'yui.Card() *CardEl',
       'yui.CardHeader[T, S ui.StringValue](title T, subtitle S) ui.Element',
       'yui.Divider() ui.Element / yui.VDivider() *VDividerEl',
-      'yui.StatusBar() *StatusBarEl / yui.StatusItem(icon, text) *StatusItemEl',
     ],
     methods: [
       'Card: .Elevated() / .Padding(...) / .Gap(px) / .Width(px) / .FillWidth() / .Grow(f)',

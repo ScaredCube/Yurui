@@ -720,7 +720,7 @@ func (a *postmanApp) renderDialogs() {
 		d.Width(540)
 		d.Header("Environment Variables", "Use {{variable}} syntax in URL, Params, Headers, Body, or Auth.")
 		d.Body(func() {
-			renderKeyValueEditor(a.envVars, "Variable", "Value", "Add Variable", a.nextRowID, nil)
+			renderKeyValueEditor(a.envVars, "Variable", "Value", "Add Variable", a.nextRowID, nil).MaxHeight(220)
 		})
 		d.Footer(func() {
 			yui.PrimaryButton("Done").OnClick(d.Close)

@@ -159,11 +159,6 @@ export function WasmCanvas({
       {!hideChrome && (
         <div className="flex h-10 shrink-0 items-center justify-between border-b border-[var(--yurui-border-subtle)] bg-[var(--yurui-bg-surface)] px-3.5 text-xs">
           <div className="flex min-w-0 items-center gap-2.5">
-            <span
-              className={`h-2 w-2 shrink-0 rounded-full transition-colors ${
-                ready ? 'bg-[var(--yurui-success)]' : 'bg-[var(--yurui-warning)] animate-pulse'
-              }`}
-            />
             <span className="truncate font-medium text-[var(--yurui-text-primary)]">
               {title || story}
             </span>

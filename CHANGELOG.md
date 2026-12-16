@@ -1,5 +1,23 @@
 # Changelog
 
+## v0.4.2 (2026-12-17)
+
+### Website & WebAssembly Showcase
+- **Official Static Website (`website/`, `cmd/webdemo/`)**: Built a pure-static bilingual (EN/ZH) documentation and interactive gallery site using Fumadocs + React Router, compiling Yurui widgets via `cmd/webdemo` to Go WebAssembly (`js/wasm` + WebGL 2) across 27 component stories and a fullscreen 13-page Theme Lab Playground.
+- **Theme Sync & Typography**: Added real-time theme synchronization across the website and embedded WASM iframes (`Lavender`, `Sakura`, `Monochrome Ink` × `Dark`/`Light` × `Standard`/`Medium`/`High`), **Outfit** (EN) + **Noto Sans SC** (ZH) display headings and brand wordmark, unified collapsible Fumadocs sidebar across Docs and Components with instant locale switching, and clean single-document viewport scrolling.
+- **Markdown for LLMs (`website/app/routes/llms.*.ts`, `website/app/lib/llms-components.ts`)**: Enabled Fumadocs `includeProcessedMarkdown` and pre-rendered `/llms.txt`, `/llms-full.txt`, and per-page `.md` endpoints for all EN/ZH docs and component pages, paired with `Copy Markdown` and `Open` AI action popovers.
+
+### Component & Motion Improvements
+- **Non-Squish Collapse & Layout Polish (`yui/split.go`, `yui/layout.go`)**: Preserved uncollapsed content widths inside `Split` and `AppShell` `Inspector` during collapse transitions so text clips cleanly instead of narrowing/rewrapping; added `(*AppShellEl).InspectorElement()`, hid empty layout slots, skipped unnecessary non-password `Input` repaints, and read signals with `Peek` in drag handlers.
+- **`EditTable` Max-Height Scroll & Dialog Ergonomics (`yui/edittable.go`, `motion/presets.go`, `cmd/postman/`)**: Wrapped `EditTable` rows in a height-capped `yui.Scroll()` viewport (default `260px`) with `.MaxHeight(px)` and `.TrackScroll(sc)`, pinned non-shrinking headers and `+ Add` footers so adding rows inside `Dialog` never clips beneath the dialog bottom (`cmd/postman` Environment Variables dialog caps at `220px`), and enabled `Collapse(true)` height transitions in `motion.ListItemTransition()`.
+- **Control Label Separation (`yui/checkbox.go`, `yui/switch.go`, `yui/radio.go`)**: Split visible `.Text(...)` labels from accessibility-only `.Label(...)` attributes to prevent overlapping caption text on compact checkboxes (`EditTable` header select-all).
+
+### Breaking Changes
+- **Removed `StatusBar` & `AppShellScope.Bottom` (`yui/layout.go`)**: Removed `StatusBar`, `StatusItem`, and `AppShellScope.Bottom` along with their demo/doc entries.
+
+### Verification
+- Expanded `yui/yui_test.go` with `TestSplitNoTextSquishAndCheckboxA11yLabel`, `TestEditTableMaxHeightAndDialogAddRow`, and `TestAppShellInspectorNoTextSquish` (all passing with zero reactive diagnostics).
+
 ## v0.4.1 (2026-12-14)
 
 ### Layout & Navigation

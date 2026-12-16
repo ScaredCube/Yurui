@@ -23,7 +23,9 @@ export default {
       paths.add(`${prefix}/docs`);
 
       for (const item of COMPONENT_ROUTE_SEEDS) {
-        paths.add(`${prefix}/components/${item.chapter}/${item.story}`);
+        const compPath = `${prefix}/components/${item.chapter}/${item.story}`;
+        paths.add(compPath);
+        paths.add(`${compPath}.md`);
       }
     }
 
@@ -33,10 +35,14 @@ export default {
       const base = normalized.replace(/(\.zh)?\.mdx$/, '');
       const slug = base === 'index' ? '' : base.replace(/\/index$/, '');
       const prefix = isZh ? '/zh' : '';
-      paths.add(slug ? `${prefix}/docs/${slug}` : `${prefix}/docs`);
+      const docPath = slug ? `${prefix}/docs/${slug}` : `${prefix}/docs`;
+      paths.add(docPath);
+      paths.add(`${docPath}.md`);
     }
 
     paths.add('/api/search');
+    paths.add('/llms.txt');
+    paths.add('/llms-full.txt');
     return Array.from(paths);
   },
 } satisfies Config;

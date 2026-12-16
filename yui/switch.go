@@ -10,11 +10,12 @@ import (
 
 // SwitchEl is a pill toggle switch with spring thumb travel and velocity stretch.
 type SwitchEl struct {
-	el         ui.Element
-	size       *ui.Signal[ControlSize]
-	disabledFn *ui.Signal[func() bool]
-	labelFn    *ui.Signal[func() string]
-	disabled   *ui.Memo[bool]
+	el          ui.Element
+	size        *ui.Signal[ControlSize]
+	disabledFn  *ui.Signal[func() bool]
+	textFn      *ui.Signal[func() string]
+	a11yLabelFn *ui.Signal[func() string]
+	disabled    *ui.Memo[bool]
 }
 
 func switchDimensions(size ControlSize) (w, h, pad float32) {
@@ -31,10 +32,11 @@ func switchDimensions(size ControlSize) (w, h, pad float32) {
 // Switch creates a spring-animated switch bound to on.
 func Switch[V ui.StringValue](on *ui.Signal[bool], label V) *SwitchEl {
 	sw := &SwitchEl{
-		el:         ui.SwitchBase(on),
-		size:       ui.NewSignal(SizeMD).OwnedWrite(),
-		disabledFn: ui.NewSignalFunc(func() bool { return false }, nil).OwnedWrite(),
-		labelFn:    ui.NewSignalFunc(stringGetter(label), nil).OwnedWrite(),
+		el:          ui.SwitchBase(on),
+		size:        ui.NewSignal(SizeMD).OwnedWrite(),
+		disabledFn:  ui.NewSignalFunc(func() bool { return false }, nil).OwnedWrite(),
+		textFn:      ui.NewSignalFunc(stringGetter(label), nil).OwnedWrite(),
+		a11yLabelFn: ui.NewSignalFunc(func() string { return "" }, nil).OwnedWrite(),
 	}
 	tokSig := theme.Signal()
 	sw.disabled = ui.NewMemo(func() bool { return sw.disabledFn.Get()() })
@@ -57,7 +59,12 @@ func Switch[V ui.StringValue](on *ui.Signal[bool], label V) *SwitchEl {
 	sw.el.
 		FocusRing(false).
 		Disabled(sw.disabled).
-		Label(func() string { return sw.labelFn.Get()() }).
+		Label(func() string {
+			if a := sw.a11yLabelFn.Get()(); a != "" {
+				return a
+			}
+			return sw.textFn.Get()()
+		}).
 		OnHover(func(h bool) { hovered.Set(h) }).
 		OnPress(func(p bool) { pressed.Set(p) }).
 		Style(s.Dynamic(func() s.Attr {
@@ -167,8 +174,8 @@ func Switch[V ui.StringValue](on *ui.Signal[bool], label V) *SwitchEl {
 				track.Repaint()
 			})
 
-			ui.Show(func() bool { return sw.labelFn.Get()() != "" }, func() {
-				ui.Text(func() string { return sw.labelFn.Get()() }).Style(
+			ui.Show(func() bool { return sw.textFn.Get()() != "" }, func() {
+				ui.Text(func() string { return sw.textFn.Get()() }).Style(
 					s.SingleLine(true),
 					s.Dynamic(func() s.Attr {
 						tok := tokSig.Get()
@@ -185,10 +192,17 @@ func Switch[V ui.StringValue](on *ui.Signal[bool], label V) *SwitchEl {
 	return sw
 }
 
-// Label updates the single-line text label beside the switch and its a11y label.
+// Text updates the visible single-line text displayed beside the switch.
+// Accepts string, func() string, or ui.Reader[string].
+func (sw *SwitchEl) Text(text any) *SwitchEl {
+	sw.textFn.Set(anyStringGetter(text))
+	return sw
+}
+
+// Label sets the accessibility label for the switch without changing its visible text.
 // Accepts string, func() string, or ui.Reader[string].
 func (sw *SwitchEl) Label(label any) *SwitchEl {
-	sw.labelFn.Set(anyStringGetter(label))
+	sw.a11yLabelFn.Set(anyStringGetter(label))
 	return sw
 }
 

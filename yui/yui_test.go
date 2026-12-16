@@ -170,11 +170,6 @@ func TestReactiveGraphZeroDiagnostics(t *testing.T) {
 			sh.Inspector(inspOpen, func() {
 				ui.Text("Inspector Content")
 			})
-			sh.Bottom(func() {
-				yui.StatusBar().Leading(func() {
-					yui.StatusItem(yui.IconSuccess(), "OK").Tone(yui.ToneSuccess)
-				})
-			})
 		}).ResponsiveSidebar(sbMode, 700, 500)
 
 		yui.Drawer(drawerOpen, func(d *yui.DrawerScope) {
@@ -1469,10 +1464,11 @@ func TestAppShellAndInspector(t *testing.T) {
 	sel := ui.NewSignal("home")
 	inspOpen := ui.NewSignal(false)
 	var inspSize ui.Reader[ui.Size]
+	var shell *yui.AppShellEl
 
 	tt := ui.NewTester(func() {
 		theme.Apply(theme.Dark(theme.PresetLavender))
-		sh := yui.AppShell(func(sc *yui.AppShellScope) {
+		shell = yui.AppShell(func(sc *yui.AppShellScope) {
 			sc.Top(func() {
 				yui.TitleBar("App", "Shell", nil)
 			})
@@ -1493,13 +1489,7 @@ func TestAppShellAndInspector(t *testing.T) {
 				})
 				inspSize = box.Size()
 			})
-			sc.Bottom(func() {
-				yui.StatusBar().Leading(func() {
-					yui.StatusItem(nil, "Ready")
-				})
-			})
 		}).InspectorWidth(260).ResponsiveSidebar(mode, 760, 560)
-		_ = sh
 	}, 960, 640)
 	defer tt.Close()
 
@@ -1507,8 +1497,8 @@ func TestAppShellAndInspector(t *testing.T) {
 	if mode.Peek() != yui.SidebarExpanded {
 		t.Fatalf("expected wide window (960) to keep SidebarExpanded, got %v", mode.Peek())
 	}
-	if got := inspSize.Peek().Width; got > 0.5 {
-		t.Fatalf("expected closed inspector width 0, got %v", got)
+	if got := shell.InspectorElement().LayoutBounds().W; got > 0.5 {
+		t.Fatalf("expected closed inspector slot width 0, got %v", got)
 	}
 
 	// Open Inspector -> transitions smoothly to 260 DIPs (minus 1px border => inner ~259).
@@ -1517,6 +1507,9 @@ func TestAppShellAndInspector(t *testing.T) {
 	}
 	tt.Advance(400 * time.Millisecond)
 	tt.Frame()
+	if got := shell.InspectorElement().LayoutBounds().W; got < 259 || got > 261 {
+		t.Fatalf("expected open inspector slot width near 260, got %v", got)
+	}
 	if got := inspSize.Peek().Width; got < 255 || got > 261 {
 		t.Fatalf("expected open inspector inner width near 259, got %v", got)
 	}
@@ -1681,7 +1674,7 @@ func TestLayoutPrimitivesAndSplitCollapsed(t *testing.T) {
 				Trailing(func() {
 					yui.Badge("Live")
 				})
-			yui.PageHeader("Primitives", "Toolbar, PageHeader, StatusBar, Split.Collapsed").
+			yui.PageHeader("Primitives", "Toolbar, PageHeader, Split.Collapsed").
 				Actions(func() {
 					yui.PrimaryButton("Action")
 				})
@@ -1695,9 +1688,6 @@ func TestLayoutPrimitivesAndSplitCollapsed(t *testing.T) {
 				})
 				paneBSize = b.Size()
 			}).Collapsed(splitCollapsed).FillWidth().Grow(1)
-			yui.StatusBar().Leading(func() {
-				yui.StatusItem(yui.IconSuccess(), "Healthy").Tone(yui.ToneSuccess)
-			})
 		})
 	}, 600, 400)
 	defer tt.Close()
@@ -2049,5 +2039,250 @@ func TestDialogHeightTransition(t *testing.T) {
 		t.Fatalf("expected restored dialog height ~%v, got %v", hTall, hRestored)
 	}
 
+	assertCleanReactiveGraph(t, tt)
+}
+
+func TestSplitNoTextSquishAndCheckboxA11yLabel(t *testing.T) {
+	splitW := ui.NewSignal(float32(200))
+	collapsed := ui.NewSignal(false)
+	var firstText, secondWrap ui.Element
+
+	tt := ui.NewTester(func() {
+		theme.Apply(theme.Dark(theme.PresetLavender))
+		yui.Split(splitW,
+			func() {
+				firstText = ui.Text("Primary Split Pane Drag divider or toggle collapse")
+			},
+			func() {
+				secondWrap = ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill))
+			},
+		).Limits(140, 320).Reset(200).Collapsed(collapsed).Fill()
+	}, 640, 240)
+	defer tt.Close()
+
+	tt.Frame()
+	wOpen := firstText.LayoutBounds().W
+	secRightOpen := secondWrap.LayoutBounds().X + secondWrap.LayoutBounds().W
+	if secRightOpen > 640.5 {
+		t.Fatalf("expected initial second pane right <= 640, got %v", secRightOpen)
+	}
+
+	collapsed.Set(true)
+	tt.Advance(80 * time.Millisecond)
+	tt.Frame()
+	wMid := firstText.LayoutBounds().W
+	secRightMid := secondWrap.LayoutBounds().X + secondWrap.LayoutBounds().W
+	if wMid < wOpen-1 {
+		t.Fatalf("expected inner text width not to squish during collapse (open=%v, mid=%v)", wOpen, wMid)
+	}
+	if secRightMid > 640.5 {
+		t.Fatalf("expected second pane not to overshoot right edge during collapse, got %v", secRightMid)
+	}
+
+	tt.Advance(300 * time.Millisecond)
+	tt.Frame()
+	assertCleanReactiveGraph(t, tt)
+
+	// Verify CheckboxEl.Label sets accessibility label only (no visible text layout width).
+	checked := ui.NewSignal(false)
+	var cbEl *yui.CheckboxEl
+	ttCb := ui.NewTester(func() {
+		theme.Apply(theme.Dark(theme.PresetLavender))
+		ui.Row().Style(s.Padding(16)).Children(func() {
+			cbEl = yui.Checkbox(checked, "").Size(yui.SizeSM).Label("Select all rows")
+		})
+	}, 300, 120)
+	defer ttCb.Close()
+	ttCb.UseScreenReader()
+	ttCb.Frame()
+	if w := cbEl.Element().LayoutBounds().W; w > 24 {
+		t.Fatalf("expected Checkbox(..., \"\").Label(\"Select all rows\") to stay compact without visible text, got width=%v", w)
+	}
+	if _, ok := ttCb.AccessNamed("Select all rows"); !ok {
+		t.Fatalf("expected Checkbox a11y label \"Select all rows\" to be registered")
+	}
+	assertCleanReactiveGraph(t, ttCb)
+}
+
+func TestEditTableMaxHeightAndDialogAddRow(t *testing.T) {
+	// 1. Standalone EditTable shrink-wraps small lists and caps & scrolls long lists.
+	makeRow := func(id uint64) testEditRow {
+		return testEditRow{ID: id, Enabled: ui.NewSignal(true), Key: ui.NewSignal("KEY")}
+	}
+	rows := ui.NewSignalFunc([]testEditRow{makeRow(1), makeRow(2)}, nil)
+	sc := ui.NewScrollState()
+	var tableRoot ui.Element
+	nextID := uint64(3)
+
+	tt := ui.NewTester(func() {
+		theme.Apply(theme.Dark(theme.PresetLavender))
+		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(16)).Children(func() {
+			et := yui.EditTable(
+				rows,
+				func(r testEditRow) uint64 { return r.ID },
+				[]yui.EditColumn{{Title: "Key", Grow: 1, MinWidth: 120}},
+				func(r testEditRow) yui.EditRowMeta {
+					return yui.EditRowMeta{Key: r.ID, Enabled: r.Enabled}
+				},
+				func(r testEditRow, _ int) {
+					yui.InlineInput(r.Key).Label("Key")
+				},
+			).TrackScroll(sc)
+			tableRoot = et.Element()
+		})
+	}, 640, 520)
+	defer tt.Close()
+
+	tt.Frame()
+	if h := tableRoot.LayoutBounds().H; h < 95 || h > 140 {
+		t.Fatalf("expected 2-row EditTable to shrink-wrap cleanly (~116px), got h=%v", h)
+	}
+	if sc.MaxY() > 1 {
+		t.Fatalf("expected 2-row EditTable not to overflow, got MaxY=%v", sc.MaxY())
+	}
+
+	many := append([]testEditRow{}, rows.Peek()...)
+	for len(many) < 10 {
+		many = append(many, makeRow(nextID))
+		nextID++
+	}
+	rows.Set(many)
+	tt.Advance(350 * time.Millisecond)
+	tt.Frame()
+	if h := tableRoot.LayoutBounds().H; h > 300 {
+		t.Fatalf("expected 10-row EditTable root to cap with 260px viewport (~294px), got h=%v", h)
+	}
+	if sc.MaxY() <= 50 {
+		t.Fatalf("expected 10-row EditTable to become scrollable (MaxY > 50), got MaxY=%v", sc.MaxY())
+	}
+	assertCleanReactiveGraph(t, tt)
+
+	// 2. EditTable inside Dialog: adding rows must never clip the "Add Variable" button
+	// during height animation, and panel height must stay bounded once scroll cap engages.
+	dlgRows := ui.NewSignalFunc([]testEditRow{makeRow(101), makeRow(102)}, nil)
+	dlgOpen := ui.NewSignal(true)
+	dlgNextID := uint64(103)
+	var panel, addBtn, doneBtn ui.Element
+
+	ttDlg := ui.NewTester(func() {
+		theme.Apply(theme.Dark(theme.PresetLavender))
+		ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill))
+		yui.Dialog(dlgOpen, func(d *yui.DialogScope) {
+			panel = d.Panel()
+			d.Header("Environment Variables", "Add variables below.")
+			d.Body(func() {
+				yui.EditTable(
+					dlgRows,
+					func(r testEditRow) uint64 { return r.ID },
+					[]yui.EditColumn{{Title: "Variable", Grow: 1, MinWidth: 120}},
+					func(r testEditRow) yui.EditRowMeta {
+						return yui.EditRowMeta{Key: r.ID, Enabled: r.Enabled}
+					},
+					func(r testEditRow, _ int) {
+						yui.InlineInput(r.Key).Label("Variable")
+					},
+				).MaxHeight(220).Footer(func() {
+					btn := yui.GhostButton("Add Variable").Size(yui.SizeSM).OnClick(func() {
+						cur := dlgRows.Peek()
+						next := append([]testEditRow{}, cur...)
+						next = append(next, makeRow(dlgNextID))
+						dlgNextID++
+						dlgRows.Set(next)
+					})
+					addBtn = btn.Element()
+				})
+			})
+			d.Footer(func() {
+				doneBtn = yui.PrimaryButton("Done").OnClick(d.Close).Element()
+			})
+		})
+	}, 720, 720)
+	defer ttDlg.Close()
+
+	ttDlg.Advance(350 * time.Millisecond)
+	ttDlg.Frame()
+
+	sampleDurations := []time.Duration{
+		16 * time.Millisecond,
+		24 * time.Millisecond,
+		40 * time.Millisecond,
+		60 * time.Millisecond,
+		80 * time.Millisecond,
+		130 * time.Millisecond,
+	}
+
+	var prevPanelH float32
+	for step := 0; step < 6; step++ {
+		if err := ttDlg.Click("Add Variable"); err != nil {
+			t.Fatalf("step %d: click Add Variable: %v", step, err)
+		}
+		for _, dt := range sampleDurations {
+			ttDlg.Advance(dt)
+			ttDlg.Frame()
+			_ = ttDlg.Image()
+			pb := panel.LayoutBounds()
+			ab := addBtn.LayoutBounds()
+			db := doneBtn.LayoutBounds()
+			if ab.H < 24 {
+				t.Fatalf("step %d (%v): Add Variable button shrunk to H=%v", step, dt, ab.H)
+			}
+			if ab.Y+ab.H > pb.Y+pb.H-12 {
+				t.Fatalf("step %d (%v): Add Variable bottom (%v) sank near/past dialog panel bottom (%v)", step, dt, ab.Y+ab.H, pb.Y+pb.H)
+			}
+			if ab.Y+ab.H > db.Y+1 {
+				t.Fatalf("step %d (%v): Add Variable bottom (%v) overlapped/passed Done button top (%v)", step, dt, ab.Y+ab.H, db.Y)
+			}
+		}
+		if step >= 4 {
+			curH := panel.LayoutBounds().H
+			if prevPanelH > 0 && curH > prevPanelH+1 {
+				t.Fatalf("step %d: expected dialog height to stay capped once EditTable reached max height (prev=%v, cur=%v)", step, prevPanelH, curH)
+			}
+			prevPanelH = curH
+		}
+	}
+	assertCleanReactiveGraph(t, ttDlg)
+}
+
+func TestAppShellInspectorNoTextSquish(t *testing.T) {
+	open := ui.NewSignal(true)
+	var inspText ui.Element
+	var shell *yui.AppShellEl
+
+	tt := ui.NewTester(func() {
+		theme.Apply(theme.Dark(theme.PresetLavender))
+		shell = yui.AppShell(func(sh *yui.AppShellScope) {
+			sh.Main(func() {
+				ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill))
+			})
+			sh.Inspector(open, func() {
+				ui.Column().Style(s.Width(s.Fill), s.Padding(12)).Children(func() {
+					inspText = ui.Text("Inspector property details without wrapping mid-collapse")
+				})
+			})
+		}).InspectorWidth(240)
+	}, 720, 320)
+	defer tt.Close()
+
+	tt.Frame()
+	openW := inspText.LayoutBounds().W
+	if openW < 100 {
+		t.Fatalf("expected open inspector text width >= 100, got %v", openW)
+	}
+
+	open.Set(false)
+	tt.Advance(80 * time.Millisecond)
+	tt.Frame()
+	_ = tt.Image()
+	midW := inspText.LayoutBounds().W
+	if midW < openW-1 {
+		t.Fatalf("expected inspector text not to squish/rewrap during collapse (openW=%v, midW=%v)", openW, midW)
+	}
+
+	tt.Advance(350 * time.Millisecond)
+	tt.Frame()
+	if got := shell.InspectorElement().LayoutBounds().W; got > 0.5 {
+		t.Fatalf("expected settled collapsed inspector slot width <= 0.5, got %v", got)
+	}
 	assertCleanReactiveGraph(t, tt)
 }
