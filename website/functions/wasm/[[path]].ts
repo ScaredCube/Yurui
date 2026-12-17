@@ -1,3 +1,5 @@
+import { BUILD_BRANCH } from './_branch';
+
 interface R2ObjectBody {
   readonly key: string;
   readonly size: number;
@@ -19,11 +21,6 @@ interface PagesContext {
   env: Env;
   params: { path?: string | string[] };
   next: () => Promise<Response>;
-  waitUntil: (promise: Promise<unknown>) => void;
-}
-
-interface CacheStorageWithDefault {
-  default: Cache;
 }
 
 type Encoding = 'br' | 'gzip' | null;
@@ -71,13 +68,6 @@ async function getFromPrefix(
   return null;
 }
 
-function getDefaultCache(): Cache | null {
-  if (typeof caches !== 'undefined' && 'default' in caches) {
-    return (caches as unknown as CacheStorageWithDefault).default;
-  }
-  return null;
-}
-
 export async function onRequest(context: PagesContext): Promise<Response> {
   const { request, env, params } = context;
   if (request.method !== 'GET' && request.method !== 'HEAD') {
@@ -100,27 +90,13 @@ export async function onRequest(context: PagesContext): Promise<Response> {
 
   const target = segments[0];
   const isWasm = target === 'yurui-demo.wasm';
-  const branch = (env.CF_PAGES_BRANCH || 'main').trim();
+  const branch = (env.CF_PAGES_BRANCH || BUILD_BRANCH || 'main').trim();
   const isProd = branch === 'main';
   const acceptEncoding = request.headers.get('Accept-Encoding') || '';
 
   const candidates: Candidate[] = isWasm
     ? getWasmCandidates(acceptEncoding)
     : [{ filename: 'wasm_exec.js', encoding: null }];
-
-  const cache = isProd ? getDefaultCache() : null;
-  const preferredEnc = candidates[0]?.encoding ?? 'raw';
-  const cacheUrl = new URL(request.url);
-  cacheUrl.searchParams.set('__enc', preferredEnc ?? 'raw');
-  cacheUrl.searchParams.set('__v', '2');
-  const cacheKey = new Request(cacheUrl.toString(), { method: 'GET' });
-
-  if (cache && request.method === 'GET') {
-    const cached = await cache.match(cacheKey);
-    if (cached) {
-      return cached;
-    }
-  }
 
   let source = 'main';
   let resolved = isProd
@@ -178,9 +154,5 @@ export async function onRequest(context: PagesContext): Promise<Response> {
     headers,
     ...(candidate.encoding ? { encodeBody: 'manual' as const } : {}),
   };
-  const response = new Response(object.body, responseInit);
-  if (cache) {
-    context.waitUntil(cache.put(cacheKey, response.clone()));
-  }
-  return response;
+  return new Response(object.body, responseInit);
 }

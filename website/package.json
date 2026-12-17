@@ -6,7 +6,7 @@
     "build:wasm": "node scripts/build-wasm.mjs",
     "dev": "react-router dev",
     "build": "npm run build:wasm && react-router build",
-    "build:web": "react-router build",
+    "build:web": "node -e \"require('node:fs').writeFileSync('functions/wasm/_branch.ts', 'export const BUILD_BRANCH = ' + JSON.stringify((process.env.CF_PAGES_BRANCH || 'main').trim()) + ';\\n')\" && react-router build",
     "typecheck": "react-router typegen && tsc --noEmit",
     "preview": "node scripts/serve-static.mjs"
   },
