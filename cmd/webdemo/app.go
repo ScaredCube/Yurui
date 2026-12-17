@@ -8,6 +8,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"github.com/ScaredCube/Yurui/internal/demofonts"
 	"github.com/ScaredCube/Yurui/theme"
 	"github.com/ScaredCube/Yurui/yui"
 )
@@ -419,7 +420,9 @@ func (a *demoApp) applyThemeParams(mode, preset, contrast string) {
 }
 
 func (a *demoApp) computeTokens() theme.Tokens {
-	tok := theme.Build(a.preset.Get(), a.darkMode.Get(), a.contrast.Get())
+	tok := theme.Build(a.preset.Get(), a.darkMode.Get(), a.contrast.Get()).WithFonts(theme.FontScale{
+		Display: demofonts.DisplayFamily,
+	})
 	if a.labStrongBdr.Get() {
 		tok.BorderSubtle = tok.BorderStrong
 		if tok.IsDark {
@@ -578,7 +581,7 @@ func (a *demoApp) sectionBlock(title string, fn func()) {
 				s.FontWeight(600),
 				s.Dynamic(func() s.Attr {
 					tok := a.tokSig.Get()
-					return s.Of(s.FontSize(13), s.TextColor(tok.TextSecondary))
+					return s.Of(s.FontSize(13), s.TextColor(tok.TextSecondary), s.Font(tok.DisplayFont()))
 				}),
 			)
 		}

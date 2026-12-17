@@ -94,7 +94,7 @@ func (d *DialogScope) Header(title, description string) {
 					s.FontWeight(600),
 					s.Dynamic(func() s.Attr {
 						tok := d.tokSig.Get()
-						return s.Of(s.FontSize(tok.Type.Title), s.TextColor(tok.TextPrimary))
+						return s.Of(s.FontSize(tok.Type.Title), s.TextColor(tok.TextPrimary), displayFontAttr(tok))
 					}),
 				)
 			}

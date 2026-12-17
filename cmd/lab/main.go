@@ -5,9 +5,12 @@ import (
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
+
+	"github.com/ScaredCube/Yurui/internal/demofonts"
 )
 
 func main() {
+	_ = demofonts.Register()
 	app := newLabApp()
 	app.winRef = &windowRef{}
 	mygo.App.WhenReady(func() {

@@ -2286,3 +2286,54 @@ func TestAppShellInspectorNoTextSquish(t *testing.T) {
 	}
 	assertCleanReactiveGraph(t, tt)
 }
+
+func TestThemeCustomFontsAndDisplayFont(t *testing.T) {
+	base := theme.Dark(theme.PresetLavender)
+	if base.DisplayFont() != "" {
+		t.Fatalf("expected default DisplayFont empty, got %q", base.DisplayFont())
+	}
+	if base.MonoFont() != "monospace" {
+		t.Fatalf("expected default MonoFont monospace, got %q", base.MonoFont())
+	}
+
+	custom := base.WithFonts(theme.FontScale{
+		Body:    "Inter, system-ui",
+		Display: "Outfit, Noto Sans SC, system-ui",
+		Mono:    "JetBrains Mono, monospace",
+	})
+	if custom.DisplayFont() != "Outfit, Noto Sans SC, system-ui" {
+		t.Fatalf("unexpected DisplayFont: %q", custom.DisplayFont())
+	}
+	if custom.MonoFont() != "JetBrains Mono, monospace" {
+		t.Fatalf("unexpected MonoFont: %q", custom.MonoFont())
+	}
+	if mygoTheme := custom.ToMyGoTheme(); mygoTheme.Font != "Inter, system-ui" {
+		t.Fatalf("expected ToMyGoTheme().Font %q, got %q", "Inter, system-ui", mygoTheme.Font)
+	}
+
+	bodyOnly := base.WithFonts(theme.FontScale{Body: "Inter"})
+	if bodyOnly.DisplayFont() != "Inter" {
+		t.Fatalf("expected DisplayFont to fall back to Font.Body %q, got %q", "Inter", bodyOnly.DisplayFont())
+	}
+
+	dlgOpen := ui.NewSignal(true)
+	tt := ui.NewTester(func() {
+		theme.Apply(custom)
+		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(12), s.Gap(8)).Children(func() {
+			yui.PageHeader("Typography Title", "Display font check")
+			yui.Card().Children(func() {
+				yui.CardHeader("Card Display Header", "Sub")
+			})
+			yui.EmptyState("Empty Title", "Sub")
+			yui.Kbd("Ctrl+K")
+		})
+		yui.Dialog(dlgOpen, func(d *yui.DialogScope) {
+			d.Header("Dialog Display Header", "Sub")
+		})
+	}, 640, 480)
+	defer tt.Close()
+
+	tt.Advance(250 * time.Millisecond)
+	tt.Frame()
+	assertCleanReactiveGraph(t, tt)
+}

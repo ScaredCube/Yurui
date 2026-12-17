@@ -51,6 +51,22 @@ if (!loaderSrc) {
 }
 fs.copyFileSync(loaderSrc, outLoader);
 
+const outfitPkgDir = path.join(websiteDir, 'node_modules', '@fontsource-variable', 'outfit');
+const outfitDestDir = path.join(outDir, 'fonts', 'outfit');
+const outfitFilesDest = path.join(outfitDestDir, 'files');
+if (fs.existsSync(path.join(outfitPkgDir, 'index.css'))) {
+  fs.mkdirSync(outfitFilesDest, { recursive: true });
+  fs.copyFileSync(path.join(outfitPkgDir, 'index.css'), path.join(outfitDestDir, 'index.css'));
+  const filesSrc = path.join(outfitPkgDir, 'files');
+  if (fs.existsSync(filesSrc)) {
+    for (const entry of fs.readdirSync(filesSrc)) {
+      if (entry.endsWith('.woff2')) {
+        fs.copyFileSync(path.join(filesSrc, entry), path.join(outfitFilesDest, entry));
+      }
+    }
+  }
+}
+
 const rawBytes = fs.readFileSync(outWasm);
 const gzBytes = zlib.gzipSync(rawBytes, { level: 9 });
 const toMB = (n) => (n / (1024 * 1024)).toFixed(2);

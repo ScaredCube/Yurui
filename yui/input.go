@@ -193,7 +193,7 @@ func Input(value *ui.Signal[string]) *InputEl {
 						_, _, gap := inputAffixMetrics(sz)
 						font := ""
 						if in.mono.Get() {
-							font = "monospace"
+							font = tok.MonoFont()
 						}
 						return s.Of(s.FontSize(controlFontSize(tok, sz)), s.TextColor(affixFg.Get()), s.Font(font), s.MarginRight(gap))
 					}),
@@ -237,7 +237,7 @@ func Input(value *ui.Signal[string]) *InputEl {
 								}
 								font := ""
 								if in.mono.Get() {
-									font = "monospace"
+									font = tok.MonoFont()
 								}
 								return s.Of(
 									s.FontSize(fs),
@@ -260,7 +260,7 @@ func Input(value *ui.Signal[string]) *InputEl {
 					}
 					font := ""
 					if lastMono {
-						font = "monospace"
+						font = tok.MonoFont()
 					}
 					st := s.Of(s.FontSize(fs), s.Font(font))
 					plainLayout := p.ShapeText(lastVal, st, 0)
@@ -330,7 +330,7 @@ func Input(value *ui.Signal[string]) *InputEl {
 						_, _, gap := inputAffixMetrics(sz)
 						font := ""
 						if in.mono.Get() {
-							font = "monospace"
+							font = tok.MonoFont()
 						}
 						return s.Of(s.FontSize(controlFontSize(tok, sz)), s.TextColor(affixFg.Get()), s.Font(font), s.MarginLeft(gap))
 					}),

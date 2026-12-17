@@ -287,6 +287,13 @@ func controlFontSize(tok theme.Tokens, size ControlSize) float32 {
 	}
 }
 
+func displayFontAttr(tok theme.Tokens) s.Attr {
+	if f := tok.DisplayFont(); f != "" {
+		return s.Font(f)
+	}
+	return s.Attr{}
+}
+
 func controlPaddingX(size ControlSize) float32 {
 	switch size {
 	case SizeSM:

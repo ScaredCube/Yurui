@@ -195,10 +195,12 @@ func newCodeEditor(value *ui.Signal[string], lang CodeLang, defaultReadOnly bool
 							ui.Show(func() bool { return ce.titleFn.Get()() != "" }, func() {
 								ui.Text(func() string { return ce.titleFn.Get()() }).Style(
 									s.SingleLine(true),
-									s.Font("monospace"),
 									s.FontSize(11.5),
 									s.FontWeight(s.Medium),
-									s.Dynamic(func() s.Attr { return s.TextColor(tokSig.Get().TextSecondary) }),
+									s.Dynamic(func() s.Attr {
+										tok := tokSig.Get()
+										return s.Of(s.TextColor(tok.TextSecondary), s.Font(tok.MonoFont()))
+									}),
 								)
 							})
 
@@ -220,9 +222,11 @@ func newCodeEditor(value *ui.Signal[string], lang CodeLang, defaultReadOnly bool
 							}).Style(
 								s.SingleLine(true),
 								s.MarginRight(4),
-								s.Font("monospace"),
 								s.FontSize(11),
-								s.Dynamic(func() s.Attr { return s.TextColor(tokSig.Get().TextSecondary) }),
+								s.Dynamic(func() s.Attr {
+									tok := tokSig.Get()
+									return s.Of(s.TextColor(tok.TextSecondary), s.Font(tok.MonoFont()))
+								}),
 							)
 
 							if lang == LangJSON && !defaultReadOnly {
@@ -294,7 +298,6 @@ func newCodeEditor(value *ui.Signal[string], lang CodeLang, defaultReadOnly bool
 						Disabled(ce.disabled).
 						Style(
 							s.Padding(10, 12),
-							s.Font("monospace"),
 							s.FontSize(12.5),
 							s.LineHeight(1.55),
 							s.TabSize(2),
@@ -305,6 +308,7 @@ func newCodeEditor(value *ui.Signal[string], lang CodeLang, defaultReadOnly bool
 									fg = tok.TextDisabled
 								}
 								return s.Of(
+									s.Font(tok.MonoFont()),
 									s.TextColor(fg),
 									s.PlaceholderColor(tok.TextDisabled),
 									s.CaretColor(tok.Accent),

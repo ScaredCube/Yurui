@@ -114,7 +114,7 @@ func TOTPInput(value *ui.Signal[string], digits ...int) *TOTPInputEl {
 				}
 
 				base := s.Of(
-					s.Font("monospace"),
+					s.Font(tok.MonoFont()),
 					s.FontWeight(s.Semibold),
 					s.FontSize(fs),
 					s.Gap(gap),

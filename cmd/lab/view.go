@@ -249,9 +249,10 @@ func (a *labApp) renderPageTopRow(title string) {
 		ui.Text(title).Style(
 			s.SingleLine(true),
 			s.FontSize(24),
-			s.FontWeight(600),
+			s.FontWeight(s.Bold),
 			s.Dynamic(func() s.Attr {
-				return s.TextColor(theme.Current().TextPrimary)
+				tok := theme.Current()
+				return s.Of(s.TextColor(tok.TextPrimary), s.Font(tok.DisplayFont()))
 			}),
 		)
 		a.renderThemeControls()
@@ -337,7 +338,7 @@ func (a *labApp) labSection(title string, fn func()) {
 				s.FontWeight(600),
 				s.Dynamic(func() s.Attr {
 					tok := theme.Current()
-					return s.Of(s.FontSize(14), s.TextColor(tok.TextPrimary))
+					return s.Of(s.FontSize(14), s.TextColor(tok.TextPrimary), s.Font(tok.DisplayFont()))
 				}),
 			)
 		}

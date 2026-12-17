@@ -59,7 +59,7 @@ func EmptyState[T, D ui.StringValue](title T, description D) *EmptyStateEl {
 					s.FontWeight(600),
 					s.Dynamic(func() s.Attr {
 						tok := tokSig.Get()
-						return s.Of(s.FontSize(tok.Type.Body), s.TextColor(tok.TextPrimary))
+						return s.Of(s.FontSize(tok.Type.Body), s.TextColor(tok.TextPrimary), displayFontAttr(tok))
 					}),
 				)
 			})

@@ -74,4 +74,4 @@ go run github.com/egoist/mygo/cmd/mygo@v1.0.0-beta.13 vet ./yui
 
 ## License
 
-[MIT](LICENSE). Embedded Lucide SVG icons in `yui/icons/` are licensed under the [ISC License](yui/icons/LICENSE).
+[MIT](LICENSE). Embedded Lucide SVG icons in `yui/icons/` are licensed under the [ISC License](yui/icons/LICENSE). The bundled Outfit font in `internal/demofonts/` is licensed under the [SIL Open Font License 1.1](internal/demofonts/LICENSE).

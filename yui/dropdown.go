@@ -186,7 +186,7 @@ func Dropdown(selected *ui.Signal[int], options []string) *DropdownEl {
 								}
 								font := ""
 								if d.mono.Get() {
-									font = "monospace"
+									font = tok.MonoFont()
 								}
 								return s.Of(s.FontSize(fs), s.TextColor(fg), s.FontWeight(fw), s.Font(font))
 							}),
@@ -266,7 +266,7 @@ func Dropdown(selected *ui.Signal[int], options []string) *DropdownEl {
 								}
 								font := ""
 								if d.mono.Get() {
-									font = "monospace"
+									font = tok.MonoFont()
 								}
 								return s.Of(s.FontSize(tok.Type.Body), s.TextColor(fg), s.FontWeight(fw), s.Font(font))
 							}),

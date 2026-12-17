@@ -646,7 +646,7 @@ func PageHeader[T, S ui.StringValue](title T, subtitle S) *PageHeaderEl {
 							s.FontWeight(600),
 							s.Dynamic(func() s.Attr {
 								tok := tokSig.Get()
-								return s.Of(s.FontSize(tok.Type.Title), s.TextColor(tok.TextPrimary))
+								return s.Of(s.FontSize(tok.Type.Title), s.TextColor(tok.TextPrimary), displayFontAttr(tok))
 							}),
 						)
 					})

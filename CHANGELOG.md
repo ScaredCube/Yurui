@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Custom Fonts & Demo Display Typography
+- **Font Tokens (`theme/tokens.go`)**: Added `theme.FontScale` (`Body`, `Display`, `Mono`), `Tokens.Font`, `Tokens.WithFonts(...)`, `Tokens.DisplayFont()`, and `Tokens.MonoFont()`, and bridged `Font.Body` into `ui.Theme.Font`.
+- **Component Font Wiring (`yui/`)**: Wired `DisplayFont()` into `CardHeader`, `PageHeader`, `Dialog.Header`, `Drawer.Header`, `TitleBar`, and `EmptyState`, and wired `MonoFont()` into `Badge`, `Input`, `TextArea`, `InlineInput`, `Dropdown`, `Kbd`, `TOTPInput`, and `CodeEditor`/`CodeView`.
+- **Outfit / Noto Sans SC Display Headings (`internal/demofonts/`, `cmd/lab/`, `cmd/webdemo/`, `website/`)**: Embedded `Outfit-Variable.ttf` (SIL Open Font License 1.1) for desktop registration via `ui.RegisterFont`, loaded Outfit and Noto Sans SC web fonts via CSS in `website/public/wasm/embed.html` with zero WASM binary bloat, documented custom fonts in `theme.mdx` / `theme.zh.mdx`, and added `TestRegister` and `TestThemeCustomFontsAndDisplayFont`.
+
 ## v0.4.2 (2026-12-17)
 
 ### Website & WebAssembly Showcase

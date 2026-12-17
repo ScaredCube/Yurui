@@ -95,6 +95,15 @@ type TypographyScale struct {
 	Heading float32 // 20
 }
 
+// FontScale defines optional font family stacks for UI body text, display headings,
+// and monospace code/numeric text. Empty fields keep the platform default
+// (or "monospace" for Mono).
+type FontScale struct {
+	Body    string
+	Display string
+	Mono    string
+}
+
 // Tokens holds all semantic colors and metrics for a single theme appearance.
 type Tokens struct {
 	Name   string
@@ -140,6 +149,7 @@ type Tokens struct {
 	Radius RadiusScale
 	Height ControlHeights
 	Type   TypographyScale
+	Font   FontScale
 }
 
 var (
@@ -169,6 +179,28 @@ func Build(p Preset, dark bool, contrast ContrastLevel) Tokens {
 	default:
 		return buildFromScheme(PresetLavender, lavenderSchemes, dark, contrast)
 	}
+}
+
+// WithFonts returns a copy of Tokens using the given font family overrides.
+func (t Tokens) WithFonts(f FontScale) Tokens {
+	t.Font = f
+	return t
+}
+
+// DisplayFont returns the heading/title display font family, falling back to Font.Body.
+func (t Tokens) DisplayFont() string {
+	if t.Font.Display != "" {
+		return t.Font.Display
+	}
+	return t.Font.Body
+}
+
+// MonoFont returns the monospace font family, defaulting to "monospace".
+func (t Tokens) MonoFont() string {
+	if t.Font.Mono != "" {
+		return t.Font.Mono
+	}
+	return "monospace"
 }
 
 // ToMyGoTheme converts these design tokens into a native *ui.Theme so built-in
@@ -207,5 +239,6 @@ func (t Tokens) ToMyGoTheme() *ui.Theme {
 		Radius:             t.Radius.Control,
 		Spacing:            t.Space.XS,
 		FontSize:           t.Type.Body,
+		Font:               t.Font.Body,
 	}
 }

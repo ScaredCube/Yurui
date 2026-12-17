@@ -34,3 +34,18 @@ theme.Apply(tok)
 - **圆角（`Radius`）**: `Control: 6`, `Container: 10`, `Pill: 9999`
 - **控件高度（`Height`）**: `SM: 28`, `MD: 32`, `LG: 38`
 - **字号（`Type`）**: `Caption: 12`, `Body: 13`, `Title: 16`, `Heading: 20`
+
+## 自定义字体
+
+`theme.Tokens` 提供了 `Font`（`theme.FontScale`）字段，支持分别配置正文（`Body`）、标题（`Display`）与等宽（`Mono`）字体栈。桌面端可通过 `ui.RegisterFont(ttfBytes, family)` 注册内嵌或本地 TTF/OTF 字体后调用 `tok.WithFonts(...)`：
+
+```go
+_ = ui.RegisterFont(outfitTTF, "Outfit")
+
+tok := theme.Dark(theme.PresetLavender).WithFonts(theme.FontScale{
+	Display: "Outfit, Noto Sans SC, system-ui",
+})
+theme.Apply(tok)
+```
+
+设置后，`PageHeader`、`CardHeader`、`Dialog.Header`、`Drawer.Header`、`TitleBar` 与 `EmptyState` 的标题会自动使用 `tok.DisplayFont()`；代码编辑器、键帽、TOTP 输入框及 `.Mono()` 控件会自动读取 `tok.MonoFont()`。

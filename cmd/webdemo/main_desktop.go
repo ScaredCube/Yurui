@@ -9,10 +9,12 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 
+	"github.com/ScaredCube/Yurui/internal/demofonts"
 	"github.com/ScaredCube/Yurui/theme"
 )
 
 func main() {
+	_ = demofonts.Register()
 	story := flag.String("story", "home-hero", "story ID to launch")
 	mode := flag.String("mode", "dark", "theme mode: dark or light")
 	preset := flag.String("preset", "lavender", "theme preset: lavender, sakura, or ink")

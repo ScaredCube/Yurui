@@ -167,9 +167,10 @@ func Badge[V ui.StringValue](text V) *BadgeEl {
 				s.Dynamic(func() s.Attr {
 					_, _, fs, _, _ := badgeMetrics(b.size.Get())
 					pal := palette.Get()
+					tok := tokSig.Get()
 					font := ""
 					if b.mono.Get() {
-						font = "monospace"
+						font = tok.MonoFont()
 					}
 					return s.Of(s.FontSize(fs), s.TextColor(pal.fg), s.Font(font))
 				}),

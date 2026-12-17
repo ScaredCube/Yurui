@@ -107,7 +107,7 @@ func TextArea(value *ui.Signal[string]) *TextAreaEl {
 						}
 						font := ""
 						if ta.mono.Get() {
-							font = "monospace"
+							font = tok.MonoFont()
 						}
 						return s.Of(
 							s.FontSize(tok.Type.Body),

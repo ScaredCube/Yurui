@@ -279,7 +279,7 @@ func (a *demoApp) renderHomeLayout() {
 						).Children(func() {
 							ui.Text("Primary Split Pane").Style(s.FontWeight(600), s.Dynamic(func() s.Attr {
 								tok := a.tokSig.Get()
-								return s.Of(s.FontSize(tok.Type.Body), s.TextColor(tok.TextPrimary))
+								return s.Of(s.FontSize(tok.Type.Body), s.TextColor(tok.TextPrimary), s.Font(tok.DisplayFont()))
 							}))
 							ui.Text("Drag divider or toggle collapse").Style(s.Dynamic(func() s.Attr {
 								tok := a.tokSig.Get()

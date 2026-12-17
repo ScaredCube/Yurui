@@ -8,6 +8,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"github.com/ScaredCube/Yurui/internal/demofonts"
 	"github.com/ScaredCube/Yurui/theme"
 	"github.com/ScaredCube/Yurui/yui"
 )
@@ -373,7 +374,9 @@ func (a *labApp) computeTokens() theme.Tokens {
 		preset = presets[idx]
 	}
 
-	tok := theme.Build(preset, dark, contrast)
+	tok := theme.Build(preset, dark, contrast).WithFonts(theme.FontScale{
+		Display: demofonts.DisplayFamily,
+	})
 	if a.highContrast.Get() {
 		tok.BorderSubtle = tok.BorderStrong
 		if tok.IsDark {

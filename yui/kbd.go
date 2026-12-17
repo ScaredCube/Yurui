@@ -32,11 +32,11 @@ func Kbd[V ui.StringValue](keys V) *KbdEl {
 		Children(func() {
 			ui.Text(keys).Style(
 				s.SingleLine(true),
-				s.Font("monospace"),
 				s.FontSize(11),
 				s.FontWeight(500),
 				s.Dynamic(func() s.Attr {
-					return s.TextColor(tokSig.Get().TextSecondary)
+					tok := tokSig.Get()
+					return s.Of(s.TextColor(tok.TextSecondary), s.Font(tok.MonoFont()))
 				}),
 			)
 		})

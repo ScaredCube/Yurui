@@ -187,7 +187,7 @@ func TitleBar[T, S ui.StringValue](title T, subtitle S, win WindowController) *T
 							if !activeReader.Get() {
 								col = tok.TextSecondary
 							}
-							return s.TextColor(col)
+							return s.Of(s.TextColor(col), displayFontAttr(tok))
 						}),
 					)
 

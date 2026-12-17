@@ -4,6 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Yurui Live Component</title>
+    <link rel="stylesheet" href="./fonts/outfit/index.css" />
     <style>
       :root {
         --bg: #141318;
@@ -124,6 +125,32 @@
           return;
         }
 
+        // Reuse parent document stylesheets (such as Noto Sans SC Variable) when embedded same-origin.
+        try {
+          if (window.parent && window.parent !== window && window.parent.document) {
+            var parentLinks = window.parent.document.querySelectorAll('link[rel="stylesheet"]');
+            for (var i = 0; i < parentLinks.length; i++) {
+              var href = parentLinks[i].href;
+              if (href) {
+                var ln = document.createElement("link");
+                ln.rel = "stylesheet";
+                ln.href = href;
+                document.head.appendChild(ln);
+              }
+            }
+          }
+        } catch (e) {}
+
+        var fontsReady = (document.fonts && typeof document.fonts.load === "function")
+          ? Promise.race([
+              Promise.all([
+                document.fonts.load('600 16px "Outfit Variable"').catch(function () {}),
+                document.fonts.load('700 40px "Outfit Variable"').catch(function () {}),
+              ]),
+              new Promise(function (resolve) { setTimeout(resolve, 1500); }),
+            ])
+          : Promise.resolve();
+
         var go = new Go();
         var wasmUrl = "./yurui-demo.wasm";
         var loadPromise = typeof WebAssembly.instantiateStreaming === "function"
@@ -146,9 +173,9 @@
                 return WebAssembly.instantiate(buf, go.importObject);
               });
 
-        loadPromise
-          .then(function (res) {
-            go.run(res.instance);
+        Promise.all([loadPromise, fontsReady])
+          .then(function (results) {
+            go.run(results[0].instance);
           })
           .catch(function (err) {
             hideLoader();

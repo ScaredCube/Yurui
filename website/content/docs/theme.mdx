@@ -34,3 +34,18 @@ theme.Apply(tok)
 - **Radius (`Radius`)**: `Control: 6`, `Container: 10`, `Pill: 9999`
 - **Heights (`Height`)**: `SM: 28`, `MD: 32`, `LG: 38`
 - **Type (`Type`)**: `Caption: 12`, `Body: 13`, `Title: 16`, `Heading: 20`
+
+## Custom Fonts
+
+`theme.Tokens` exposes `Font` (`theme.FontScale`) with optional `Body`, `Display`, and `Mono` family stacks. Register embedded or downloaded font bytes once with `ui.RegisterFont(ttfBytes, family)`, then apply `tok.WithFonts(...)`:
+
+```go
+_ = ui.RegisterFont(outfitTTF, "Outfit")
+
+tok := theme.Dark(theme.PresetLavender).WithFonts(theme.FontScale{
+	Display: "Outfit, Noto Sans SC, system-ui",
+})
+theme.Apply(tok)
+```
+
+`PageHeader`, `CardHeader`, `Dialog.Header`, `Drawer.Header`, `TitleBar`, and `EmptyState` automatically pick up `tok.DisplayFont()`, while code blocks, keycaps, TOTP boxes, and `.Mono()` controls honor `tok.MonoFont()`.

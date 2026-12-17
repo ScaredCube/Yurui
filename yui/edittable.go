@@ -413,7 +413,7 @@ func InlineInput(value *ui.Signal[string]) *InlineInputEl {
 				}
 				font := ""
 				if in.mono.Get() {
-					font = "monospace"
+					font = tok.MonoFont()
 				}
 				base := s.Of(
 					s.FontSize(tok.Type.Caption),

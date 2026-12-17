@@ -26,7 +26,10 @@ func (a *labApp) renderOverviewPage() {
 			s.SingleLine(true),
 			s.FontSize(44),
 			s.FontWeight(s.Bold),
-			s.Dynamic(func() s.Attr { return s.TextColor(theme.Current().TextPrimary) }),
+			s.Dynamic(func() s.Attr {
+				tok := theme.Current()
+				return s.Of(s.TextColor(tok.TextPrimary), s.Font(tok.DisplayFont()))
+			}),
 		)
 
 		ui.Text("Warm & Quiet native components for MyGo.").Style(

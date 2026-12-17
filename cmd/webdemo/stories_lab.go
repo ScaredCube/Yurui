@@ -66,7 +66,7 @@ func (a *demoApp) renderFullLab() {
 					yui.VDivider().Height(16)
 					ui.Text("Yurui Theme Lab").Style(s.FontWeight(600), s.SingleLine(true), s.Dynamic(func() s.Attr {
 						tok := a.tokSig.Get()
-						return s.Of(s.FontSize(tok.Type.Body), s.TextColor(tok.TextPrimary))
+						return s.Of(s.FontSize(tok.Type.Body), s.TextColor(tok.TextPrimary), s.Font(tok.DisplayFont()))
 					}))
 					yui.Badge("Live WASM").Size(yui.SizeSM).Tone(yui.ToneAccent)
 				}).
@@ -217,7 +217,8 @@ func (a *demoApp) renderLabContentPage(idx int) {
 	case 0:
 		ui.Column().Style(s.Width(s.Fill), s.Padding(20, 0, 14, 0), s.Align(s.Center), s.Gap(10)).Children(func() {
 			ui.Text("Yurui").Style(s.SingleLine(true), s.FontSize(40), s.FontWeight(s.Bold), s.Dynamic(func() s.Attr {
-				return s.TextColor(a.tokSig.Get().TextPrimary)
+				tok := a.tokSig.Get()
+				return s.Of(s.TextColor(tok.TextPrimary), s.Font(tok.DisplayFont()))
 			}))
 			ui.Text("Warm & Quiet native components for MyGo.").Style(s.FontSize(14), s.Dynamic(func() s.Attr {
 				return s.TextColor(a.tokSig.Get().TextSecondary)
