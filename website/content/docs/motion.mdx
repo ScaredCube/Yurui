@@ -1,23 +1,50 @@
 ---
-title: Motion & Springs
-description: Unified spring physics, transition attributes, and reduced-motion ergonomics.
+title: Motion & Transitions
+description: Built-in spring animations, pairing Tabs with TabPanels, and reusable transition helpers.
 ---
 
-Package `motion` provides calibrated spring presets and `style.Attr` transition helpers built directly on MyGo's GPU animation engine.
+Smooth, responsive motion is a core part of Yurui. Most interactive controls—buttons, switches, checkboxes, sidebars, splits, drawers, dialogs, and toasts—already include calibrated spring animations out of the box.
+
+## Don't Miss Built-in Page Transitions
+
+Some transitions require pairing Yurui's layout helpers rather than switching views manually. A common oversight (especially when generating UI code with an AI agent) is using `yui.Tabs` by itself and swapping the content below with a plain `if` or `ui.Show`, which skips the directional slide animation.
+
+Always pair `yui.Tabs` with **`yui.TabPanels`**:
+
+```go
+active := ui.NewSignal(0)
+
+yui.Tabs(active, "General", "Appearance", "Shortcuts")
+
+yui.TabPanels(active, func(idx int) {
+	switch idx {
+	case 0:
+		generalView()
+	case 1:
+		appearanceView()
+	case 2:
+		shortcutsView()
+	}
+}).Fill() // Use .Fill() when the panel fills remaining height so transitions don't jump
+```
 
 ## Spring & Timing Presets
 
-| Preset | Duration / Bounce | Purpose |
-|---|---|---|
-| `motion.Press` | `220ms` · `Bounce: 0.20` | Tactile `0.97` button press scale |
-| `motion.TabSlide` | `280ms` · `Bounce: 0.14` | Segmented tab active pill glide |
-| `motion.SwitchThumb` | `300ms` · `Bounce: 0.24` | Switch thumb travel with subtle overshoot |
-| `motion.PanelSlide` | `260ms` · `Bounce: 0` | Critically damped sidebar, split, and drawer transitions |
-| `motion.PasswordReveal` | `240ms` · `EaseInOut` | Synchronized curtain sweep and eye slash stroke |
-| `motion.DigitPop` | `220ms` · `Bounce: 0.26` | TOTP digit completion pulse |
-| `motion.ColorFade` | `120ms` · `EaseOut` | Non-motion color cross-fade across hover/focus |
+When building your own custom widgets or containers, you can reuse the same presets from `motion` so everything feels consistent:
 
-## Transition Helpers
+| Preset | Timing | Typical Use |
+|---|---|---|
+| `motion.Press` | `220ms` · `Bounce: 0.20` | Button press feedback |
+| `motion.TabSlide` | `280ms` · `Bounce: 0.14` | Active tab indicator & page transitions |
+| `motion.SwitchThumb` | `300ms` · `Bounce: 0.24` | Switch knob slide |
+| `motion.PanelSlide` | `260ms` · `Bounce: 0` | Sidebar, split pane, and drawer transitions |
+| `motion.PasswordReveal` | `240ms` · `EaseInOut` | Password visibility toggle |
+| `motion.DigitPop` | `220ms` · `Bounce: 0.26` | TOTP code completion feedback |
+| `motion.ColorFade` | `120ms` · `EaseOut` | Hover and focus color transitions |
+
+## Reusable Transition Helpers
+
+Package `motion` also provides ready-made `style.Attr` helpers for custom elements:
 
 ```go
 ui.Box().Style(
@@ -26,8 +53,11 @@ ui.Box().Style(
 )
 ```
 
+- `motion.ColorTransition()` — smooth hover/focus color shifts
+- `motion.ListItemTransition()` — enter/exit transitions for dynamic list rows
+- `motion.OverlayTransition()` / `motion.TooltipTransition()` / `motion.ToastTransition()`
 - `motion.DialogPanelTransition()` / `motion.DialogBackdropTransition()`
 - `motion.DrawerPanelTransition(enterXPercent, enterYPercent)`
-- `motion.ToastTransition()` & `motion.TooltipTransition()`
-- `motion.SidebarWidthTransition()` & `motion.ListItemTransition()`
-- Respects OS / browser `prefers-reduced-motion` preferences automatically through MyGo.
+- `motion.SidebarWidthTransition()`
+
+System reduced-motion preferences (`prefers-reduced-motion`) are respected automatically.

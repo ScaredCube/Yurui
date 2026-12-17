@@ -1,23 +1,50 @@
 ---
-title: 动效与弹簧物理
-description: 统一的弹簧预设、过渡属性封装与减少动态效果适配。
+title: 动效与过渡
+description: 内置弹簧交互动画、Tabs 与 TabPanels 的配合用法，以及可复用的过渡辅助函数。
 ---
 
-`motion` 包基于 MyGo 原生 GPU 动画引擎封装了统一校准的弹簧参数与 `style.Attr` 过渡辅助函数。
+流畅自然的交互动效是 Yurui 的核心特性之一。按钮按压、开关切换、侧边栏展开、分栏折叠、抽屉、对话框与通知等常用组件均已内置校准好的弹簧动画，引入即可直接使用。
 
-## 核心弹簧与曲线预设
+## 别漏用内置的页面过渡组件
 
-| 预设 | 时长 / 弹性（Bounce） | 用途 |
+有几类动效需要配合 Yurui 提供的容器组件才能生效。一个很常见的疏漏（尤其在使用 AI 辅助编写界面时）是只放了 `yui.Tabs`，底下的内容区却自己用 `if` 或 `ui.Show` 硬切，结果丢失了方向感知的平滑翻页动画。
+
+使用标签页时，请搭配 **`yui.TabPanels`** 一起渲染内容：
+
+```go
+active := ui.NewSignal(0)
+
+yui.Tabs(active, "常规", "外观", "快捷键")
+
+yui.TabPanels(active, func(idx int) {
+	switch idx {
+	case 0:
+		generalView()
+	case 1:
+		appearanceView()
+	case 2:
+		shortcutsView()
+	}
+}).Fill() // 内容区需要撑满剩余高度时加上 .Fill()，切换时高度不会跳动
+```
+
+## 常用动画预设
+
+编写自定义组件或面板时，可以直接复用 `motion` 包中的弹簧与缓动预设，让整套界面的手感保持一致：
+
+| 预设 | 参数 | 常见用途 |
 |---|---|---|
-| `motion.Press` | `220ms` · `Bounce: 0.20` | 按钮 `0.97` 触感按压缩放 |
-| `motion.TabSlide` | `280ms` · `Bounce: 0.14` | 分段标签激活胶囊滑动 |
-| `motion.SwitchThumb` | `300ms` · `Bounce: 0.24` | 开关滑块带轻度过冲的位移 |
-| `motion.PanelSlide` | `260ms` · `Bounce: 0` | 侧边栏、分栏折叠与抽屉的临界阻尼滑动 |
-| `motion.PasswordReveal` | `240ms` · `EaseInOut` | 密码窗帘扫光遮罩与矢量斜杠同步过渡 |
-| `motion.DigitPop` | `220ms` · `Bounce: 0.26` | TOTP 验证码输入完成时的脉冲反馈 |
-| `motion.ColorFade` | `120ms` · `EaseOut` | Hover/Focus 颜色柔和淡入淡出 |
+| `motion.Press` | `220ms` · `Bounce: 0.20` | 按钮按压缩放反馈 |
+| `motion.TabSlide` | `280ms` · `Bounce: 0.14` | 标签指示条滑动与页面切换 |
+| `motion.SwitchThumb` | `300ms` · `Bounce: 0.24` | 开关滑块位移 |
+| `motion.PanelSlide` | `260ms` · `Bounce: 0` | 侧边栏、分栏折叠与抽屉平滑进出 |
+| `motion.PasswordReveal` | `240ms` · `EaseInOut` | 密码显隐切换过渡 |
+| `motion.DigitPop` | `220ms` · `Bounce: 0.26` | 验证码输入完成脉冲反馈 |
+| `motion.ColorFade` | `120ms` · `EaseOut` | 悬停与聚焦状态的颜色淡入淡出 |
 
-## 常用过渡组合
+## 可复用的过渡辅助函数
+
+`motion` 包也封装了现成的 `style.Attr` 过渡组合，可直接挂在自定义容器或动态列表项上：
 
 ```go
 ui.Box().Style(
@@ -26,8 +53,11 @@ ui.Box().Style(
 )
 ```
 
+- `motion.ColorTransition()`：悬停与聚焦颜色柔和过渡
+- `motion.ListItemTransition()`：动态增删列表项的展开与收起过渡
+- `motion.OverlayTransition()` / `motion.TooltipTransition()` / `motion.ToastTransition()`
 - `motion.DialogPanelTransition()` / `motion.DialogBackdropTransition()`
 - `motion.DrawerPanelTransition(enterXPercent, enterYPercent)`
-- `motion.ToastTransition()` 与 `motion.TooltipTransition()`
-- `motion.SidebarWidthTransition()` 与 `motion.ListItemTransition()`
-- 通过 MyGo 自动响应操作系统与浏览器的 `prefers-reduced-motion` 设置。
+- `motion.SidebarWidthTransition()`
+
+当系统开启「减少动态效果」（`prefers-reduced-motion`）时，动效会自动适配。

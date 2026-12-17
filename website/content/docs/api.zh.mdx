@@ -1,30 +1,30 @@
 ---
-title: 包结构与 API 导览
-description: yui、theme 与 motion 三个核心 Go 包的概览与在线交互画廊直链。
+title: 包结构与 API
+description: yui、theme 与 motion 三个核心包的概览与 GoDoc 入口。
 ---
 
-Yurui 在 `github.com/ScaredCube/Yurui` 下划分为三个职责清晰的 Go 包：
+Yurui 在 `github.com/ScaredCube/Yurui` 下分为三个核心 Go 包：
 
-## `yui` — 组件集合
+## `yui` — 组件库
 
 - **操作与徽章**：[`Button`](/zh/components/actions-badges/button)、[`IconButton`](/zh/components/actions-badges/icon-button)、[`Badge`](/zh/components/actions-badges/badge)、[`Kbd`](/zh/components/actions-badges/kbd)
 - **输入与选择**：[`Input`](/zh/components/inputs-selection/input)、[`PasswordInput` 与 `TOTP6`](/zh/components/inputs-selection/password-totp)、[`TextArea`](/zh/components/inputs-selection/textarea)、[`Switch` 与 `Checkbox`](/zh/components/inputs-selection/switch-checkbox)、[`Radio` 与 `Dropdown`](/zh/components/inputs-selection/radio-dropdown)、[`Slider`](/zh/components/inputs-selection/slider)
-- **导航与布局**：[`Tabs`](/zh/components/navigation-layout/tabs)、[`Collapsible` 与 `Accordion`](/zh/components/navigation-layout/collapsible-accordion)、[`Sidebar`](/zh/components/navigation-layout/sidebar)、[`AppShell`](/zh/components/navigation-layout/app-shell)、[`Split`](/zh/components/navigation-layout/split)、[`Card` 与 `Divider`](/zh/components/navigation-layout/card-chrome)
-- **浮层与反馈**：[`Dialog`](/zh/components/overlays-feedback/dialog)、[`Drawer`](/zh/components/overlays-feedback/drawer)、[`Popover` 与 `Tooltip`](/zh/components/overlays-feedback/popover-tooltip)、[`ContextMenu`](/zh/components/overlays-feedback/context-menu)、[`Alert` 与 `Toast`](/zh/components/overlays-feedback/alert-toast)、[`Progress` 与 `Spinner`](/zh/components/overlays-feedback/progress-spinner-empty)
+- **导航与布局**：[`Tabs` 与 `TabPanels`](/zh/components/navigation-layout/tabs)、[`Collapsible` 与 `Accordion`](/zh/components/navigation-layout/collapsible-accordion)、[`Sidebar`](/zh/components/navigation-layout/sidebar)、[`AppShell`](/zh/components/navigation-layout/app-shell)、[`Split`](/zh/components/navigation-layout/split)、[`Card` 与 `Divider`](/zh/components/navigation-layout/card-chrome)
+- **浮层与反馈**：[`Dialog`](/zh/components/overlays-feedback/dialog)、[`Drawer`](/zh/components/overlays-feedback/drawer)、[`Popover` 与 `Tooltip`](/zh/components/overlays-feedback/popover-tooltip)、[`ContextMenu`](/zh/components/overlays-feedback/context-menu)、[`Alert` 与 `Toast`](/zh/components/overlays-feedback/alert-toast)、[`Progress`、`Spinner` 与 `EmptyState`](/zh/components/overlays-feedback/progress-spinner-empty)
 - **数据、代码与日程**：[`Table`](/zh/components/data-code-time/table)、[`EditTable`](/zh/components/data-code-time/edit-table)、[`CodeEditor`](/zh/components/data-code-time/code-editor)、[`Calendar` 与 `DatePicker`](/zh/components/data-code-time/calendar-pickers)、[`Schedule`](/zh/components/data-code-time/schedule)
 
-完整 GoDoc 请参阅 [pkg.go.dev/github.com/ScaredCube/Yurui/yui](https://pkg.go.dev/github.com/ScaredCube/Yurui/yui)。
+完整 GoDoc：[pkg.go.dev/github.com/ScaredCube/Yurui/yui](https://pkg.go.dev/github.com/ScaredCube/Yurui/yui)
 
-## `theme` — 设计令牌
+## `theme` — 主题与设计令牌
 
 - `theme.Dark(preset)`、`theme.Light(preset)`、`theme.Build(preset, dark, contrast)`
 - `theme.Apply(tok)`、`theme.Signal()`、`theme.Current()`、`theme.Peek()`、`theme.Reset()`
 
-完整 GoDoc 请参阅 [pkg.go.dev/github.com/ScaredCube/Yurui/theme](https://pkg.go.dev/github.com/ScaredCube/Yurui/theme)。
+完整 GoDoc：[pkg.go.dev/github.com/ScaredCube/Yurui/theme](https://pkg.go.dev/github.com/ScaredCube/Yurui/theme)
 
-## `motion` — 弹簧物理与过渡
+## `motion` — 动效与过渡
 
 - `motion.Press`、`motion.TabSlide`、`motion.SwitchThumb`、`motion.PanelSlide`、`motion.PasswordReveal`、`motion.DigitPop`
-- `motion.ColorTransition()`、`motion.OverlayTransition()`、`motion.DialogPanelTransition()`、`motion.DrawerPanelTransition()`、`motion.ToastTransition()`
+- `motion.ColorTransition()`、`motion.OverlayTransition()`、`motion.DialogPanelTransition()`、`motion.DrawerPanelTransition()`、`motion.ToastTransition()`、`motion.ListItemTransition()`
 
-完整 GoDoc 请参阅 [pkg.go.dev/github.com/ScaredCube/Yurui/motion](https://pkg.go.dev/github.com/ScaredCube/Yurui/motion)。
+完整 GoDoc：[pkg.go.dev/github.com/ScaredCube/Yurui/motion](https://pkg.go.dev/github.com/ScaredCube/Yurui/motion)

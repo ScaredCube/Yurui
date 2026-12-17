@@ -1,43 +1,61 @@
 ---
-title: 主题与设计令牌
-description: 内置色板、明暗模式、三档对比度与窗口级响应式主题绑定。
+title: 主题与配色
+description: 内置色板、明暗模式、对比度分级、自定义调色与自定义字体配置。
 ---
 
-`theme` 包定义了 Warm & Quiet 不透明设计令牌，并将其无缝桥接至 MyGo 原生 `*ui.Theme`。
+`theme` 包管理 Yurui 的配色方案、间距圆角与字号规范，用来统一整个应用的视觉表现。
 
-## 色板与对比度分级
+## 内置色板
 
-| 色板 | 枚举常量 | 视觉气质 |
+| 色板 | 常量 | 风格说明 |
 |---|---|---|
-| Lavender | `theme.PresetLavender` | 柔和薰衣草灰调（默认） |
-| Sakura | `theme.PresetSakura` | 温润梅红与樱花强调色 |
-| Monochrome Ink | `theme.PresetInk` | 温暖中性纸面上的极简水墨 |
+| Lavender | `theme.PresetLavender` | 浅紫灰调（默认） |
+| Sakura | `theme.PresetSakura` | 浅粉调 |
+| Monochrome Ink | `theme.PresetInk` | 中性黑白灰 |
 
-每套色板均支持 `Dark` / `Light` 双模式以及三档对比度：`ContrastStandard`、`ContrastMedium` 与 `ContrastHigh`。
+每套色板均支持 `Dark` / `Light` 明暗模式，以及三档对比度：`ContrastStandard`、`ContrastMedium`、`ContrastHigh`。
 
 ```go
 tok := theme.Build(theme.PresetSakura, true, theme.ContrastMedium)
 theme.Apply(tok)
 ```
 
-## 窗口级响应式绑定
+如果只需要标准对比度，可以直接使用 `theme.Dark(preset)` 或 `theme.Light(preset)`。
 
-`theme.Apply(tok)` 会为当前窗口注册基于 `weak.Pointer[ui.Context]` 与 `runtime.AddCleanup` 的主题信号，并通过 `tok.ToMyGoTheme()` 同步文本光标、选区、滚动条和焦点环。
+## 应用与读取当前主题
 
-- 在组件或视图构造阶段使用 `theme.Signal()` 捕获 `ui.Reader[Tokens]`。
-- 在 `s.Dynamic(...)` 或 `ui.NewMemo` 等响应式作用域中调用 `theme.Current()` 订阅实时切换。
-- 在事件回调或一次性初始化中使用 `theme.Peek()` 避免误订阅。
+在窗口根节点调用 `theme.Apply(tok)` 即可绑定主题；后续再次调用 `theme.Apply(...)` 会实时更新整个窗口的配色。
 
-## 几何与排版度量
+- `theme.Current()`：在响应式作用域（如 `s.Dynamic(...)`、`ui.NewMemo`）中读取当前主题，切换主题时自动刷新。
+- `theme.Signal()`：在组件构造阶段捕获响应式 `ui.Reader[Tokens]`。
+- `theme.Peek()`：在事件回调或一次性初始化中读取当前值，不建立响应式订阅。
 
-- **间距网格（`Space`）**: `XS: 4`, `SM: 8`, `MD: 12`, `LG: 16`, `XL: 24`, `XXL: 32`
-- **圆角（`Radius`）**: `Control: 6`, `Container: 10`, `Pill: 9999`
-- **控件高度（`Height`）**: `SM: 28`, `MD: 32`, `LG: 38`
-- **字号（`Type`）**: `Caption: 12`, `Body: 13`, `Title: 16`, `Heading: 20`
+## 自定义主题色
+
+`theme.Tokens` 是一个字段完全公开的值结构体。如果需要调整局部配色，可以直接基于任意预设拷贝一份，修改对应颜色字段后再调用 `theme.Apply`：
+
+```go
+tok := theme.Dark(theme.PresetInk)
+tok.Accent = s.Hex("#3B82F6")
+tok.AccentHover = s.Hex("#60A5FA")
+tok.AccentPressed = s.Hex("#2563EB")
+tok.FocusRing = tok.Accent.Alpha(0.45)
+
+theme.Apply(tok)
+```
+
+## 间距与排版度量
+
+所有组件共用一套统一的尺寸常量，编写自定义布局时也可以直接读取：
+
+- **间距（`Space`）**：`XS: 4`、`SM: 8`、`MD: 12`、`LG: 16`、`XL: 24`、`XXL: 32`
+- **圆角（`Radius`）**：`Control: 6`、`Container: 10`、`Pill: 9999`
+- **控件高度（`Height`）**：`SM: 28`、`MD: 32`、`LG: 38`
+- **字号（`Type`）**：`Caption: 12`、`Body: 13`、`Title: 16`、`Heading: 20`
 
 ## 自定义字体
 
-`theme.Tokens` 提供了 `Font`（`theme.FontScale`）字段，支持分别配置正文（`Body`）、标题（`Display`）与等宽（`Mono`）字体栈。桌面端可通过 `ui.RegisterFont(ttfBytes, family)` 注册内嵌或本地 TTF/OTF 字体后调用 `tok.WithFonts(...)`：
+`theme.Tokens` 提供了 `Font`（`theme.FontScale`）字段，可分别配置正文（`Body`）、标题（`Display`）与等宽（`Mono`）字体栈。通过 `ui.RegisterFont(ttfBytes, family)` 注册内嵌或本地 TTF/OTF 字体后，调用 `tok.WithFonts(...)` 即可生效：
 
 ```go
 _ = ui.RegisterFont(outfitTTF, "Outfit")
@@ -48,4 +66,4 @@ tok := theme.Dark(theme.PresetLavender).WithFonts(theme.FontScale{
 theme.Apply(tok)
 ```
 
-设置后，`PageHeader`、`CardHeader`、`Dialog.Header`、`Drawer.Header`、`TitleBar` 与 `EmptyState` 的标题会自动使用 `tok.DisplayFont()`；代码编辑器、键帽、TOTP 输入框及 `.Mono()` 控件会自动读取 `tok.MonoFont()`。
+设置后，`PageHeader`、`CardHeader`、`Dialog.Header`、`Drawer.Header`、`TitleBar` 与 `EmptyState` 的标题会自动使用 `tok.DisplayFont()`；`CodeEditor`、`Kbd`、`TOTPInput` 以及 `.Mono()` 控件会自动使用 `tok.MonoFont()`。

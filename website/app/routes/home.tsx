@@ -9,11 +9,11 @@ import { useYuruiTheme, type ThemeContrast, type ThemePreset } from '~/lib/theme
 
 export function meta() {
   return [
-    { title: 'Yurui — Warm & Quiet Native UI for MyGo' },
+    { title: 'Yurui — Quiet, Fluid Native UI for MyGo' },
     {
       name: 'description',
       content:
-        'Warm & Quiet opaque native UI component library for MyGo, running live in the browser via Go WebAssembly and WebGL 2.',
+        'A quiet, lightweight native UI component library for MyGo with cohesive design and smooth interaction animations.',
     },
   ];
 }
@@ -30,21 +30,21 @@ const PRESET_CARDS: {
   {
     id: 'lavender',
     name: 'Lavender',
-    desc: { en: 'Muted lavender-gray palette (Default)', zh: '柔和薰衣草灰调（默认）' },
+    desc: { en: 'Soft lavender-gray (Default)', zh: '浅紫灰调（默认）' },
     dark: { canvas: '#141318', surface: '#1C1B20', accent: '#CDBDFF', border: '#48454E' },
     light: { canvas: '#F9F7FE', surface: '#FCFBFF', accent: '#7858D6', border: '#D1C9E6' },
   },
   {
     id: 'sakura',
     name: 'Sakura',
-    desc: { en: 'Warm plum and sakura highlights', zh: '温润梅红与樱花强调色' },
+    desc: { en: 'Soft pink', zh: '浅粉调' },
     dark: { canvas: '#191113', surface: '#22191C', accent: '#FFB0C8', border: '#514347' },
     light: { canvas: '#FFF9FA', surface: '#FFFCFD', accent: '#D42B69', border: '#E2C6CC' },
   },
   {
     id: 'ink',
     name: 'Monochrome Ink',
-    desc: { en: 'Minimal neutral ink on warm paper', zh: '温暖中性纸面上的极简水墨' },
+    desc: { en: 'Neutral monochrome', zh: '中性黑白灰' },
     dark: { canvas: '#141413', surface: '#1C1C1A', accent: '#F2F1ED', border: '#383834' },
     light: { canvas: '#F7F6F3', surface: '#FFFFFF', accent: '#1C1B18', border: '#DCD8CF' },
   },
@@ -181,7 +181,7 @@ export default function HomePage() {
           );
         })}
 
-        {/* Three Opaque Palettes & Live Theme Matrix */}
+        {/* Three Palettes & Live Theme Matrix */}
         <section className="border-b border-[var(--yurui-border-subtle)] bg-[var(--yurui-bg-surface)]">
           <div className="mx-auto max-w-[1360px] px-4 py-16 sm:px-6 lg:py-20">
             <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">

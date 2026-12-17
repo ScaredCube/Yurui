@@ -1,24 +1,20 @@
 ---
 title: Introduction
-description: Warm & Quiet opaque native UI component library built on MyGo v1.0.
+description: A quiet, lightweight native UI component library built on MyGo.
 ---
 
-**Yurui** (`github.com/ScaredCube/Yurui`) is a pure Go desktop and browser UI component library built on top of [`egoist/mygo`](https://github.com/egoist/mygo) headless primitives (`CGO_ENABLED=0`).
+**Yurui** (`github.com/ScaredCube/Yurui`) is a native UI component library built on [`egoist/mygo`](https://github.com/egoist/mygo). Its name comes from *Yuru-ui*—inspired by the word *Yuru* in *Yuru Camp*—reflecting a light, relaxed, and uncluttered approach to desktop interface design.
 
-## Design Principles
+Yurui was created to make building clean, cohesive native desktop applications straightforward without relying on web wrappers. Following MyGo, your UI code runs natively across Windows, macOS, Linux, and the browser.
 
-- **100% Opaque Surface Hierarchy**: Four distinct elevation layers (`BgCanvas` → `BgSurface` → `BgMuted` → `BgElevated`) separated by crisp `1px` borders instead of muddy translucency.
-- **Locked Desktop Geometry**: Strict `4px` spacing grid (`XS: 4`, `SM: 8`, `MD: 12`, `LG: 16`, `XL: 24`, `XXL: 32`), `6px` control radius, `10px` container radius, and aligned control heights (`28px` / `32px` / `38px`).
-- **Retained Signal Architecture**: Built for MyGo v1.0 reactive signals (`*ui.Signal[T]`, `ui.Reader[T]`, `ui.NewMemo`, `ui.Watch`) with zero-diagnostic reactive hygiene.
-- **Unified Spring Motion**: Every button press, switch flip, tab pill, collapsible sidebar, drawer, and dialog shares spring presets from `motion/`.
+## Design Philosophy
 
-## Platform Support
+- **Quiet & Lightweight**: Clean, restrained visual language inspired by soft modern palettes, intentionally holding back from heavy ornamentation so interfaces stay comfortable over long sessions.
+- **Solid Surfaces, Subtle Depth**: Core layouts rely on crisp solid color layers and hairline borders rather than heavy translucency, while reserving subtle frosted glass strictly for floating surfaces like popovers and notifications.
+- **Fluid Native Motion**: Smooth, natural interaction animations are treated as a first-class part of every component—from button presses and switches to directional tab transitions, sidebars, drawers, and dialogs.
+- **Ready for AI-Assisted Development**: Consistent APIs, complete desktop primitives, and structured documentation (`/llms.txt`) make it easy to build polished personal tools by hand or alongside an AI coding agent.
 
-| Target | Renderer | Status |
-|---|---|---|
-| Windows | Direct3D 11 (`CGO_ENABLED=0`) | Supported |
-| macOS | Metal | Supported |
-| Linux | OpenGL | Supported |
-| Browsers (`js/wasm`) | WebGL 2 (with 2D canvas fallback) | Supported |
+## Next Steps
 
-Explore all 27 live native component stories in the [Components Gallery](/components) or launch the full 13-page [Playground](/playground).
+- Head to [Quick Start](/docs/installation) to set up Go and MyGo, run a minimal window, or copy the starter prompt for AI-assisted coding.
+- Browse all 27 interactive examples in the [Components](/components) gallery, or explore the full [Playground](/playground).

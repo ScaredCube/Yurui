@@ -1,11 +1,28 @@
 # Yurui
 
-Warm & Quiet opaque native UI component library built on [MyGo](https://github.com/egoist/mygo).
+A quiet, lightweight native UI component library built on [MyGo](https://github.com/egoist/mygo).
+
+**[Website](https://yurui.scc.moe)** · **[Documentation](https://yurui.scc.moe/docs)** · **[Components](https://yurui.scc.moe/components)** · **[Playground](https://yurui.scc.moe/playground)** · **[中文文档](https://yurui.scc.moe/zh/docs)**
+
+Yurui (*Yuru-ui*, inspired by *Yuru* from *Laid-Back Camp*) aims to make building clean, cohesive, and fluid native desktop applications in Go straightforward—whether you are crafting an app by hand or building personal tools with AI coding agents.
+
+## Highlights
+
+- **Quiet, uncluttered visual language**: Clean solid surface hierarchy with subtle frosted accents reserved for select overlays such as popovers and notifications.
+- **Fluid native motion**: Built-in spring transitions across buttons, switches, tabs, sidebars, drawers, and dialogs so native interfaces feel responsive and natural.
+- **Ready-to-use themes**: Three hand-tuned palettes (`Lavender`, `Sakura`, and `Monochrome Ink`) with Light/Dark modes, three contrast tiers, and custom font support.
+- **Built for AI-assisted workflows**: Consistent Go APIs, complete component coverage, and LLM-friendly documentation ([`llms.txt`](https://yurui.scc.moe/llms.txt)).
+
+## Documentation & Components
+
+- **Guides & Quick Start**: [yurui.scc.moe/docs](https://yurui.scc.moe/docs) ([中文指南](https://yurui.scc.moe/zh/docs))
+- **Interactive Components**: [yurui.scc.moe/components](https://yurui.scc.moe/components) — live previews, Go snippets, and API quick references for all 27 component stories
+- **Live Playground**: [yurui.scc.moe/playground](https://yurui.scc.moe/playground) — full 13-page showcase
 
 ## Requirements
 
 - **Go**: `1.27.3+`
-- **MyGo**: `github.com/egoist/mygo v1.0.0-beta.13` (`CGO_ENABLED=0`)
+- **MyGo**: `github.com/egoist/mygo v1.0.0-beta.13`
 
 ## Installation
 
@@ -61,13 +78,11 @@ func main() {
 }
 ```
 
-## Preview & Verification
+## Sample Apps & Verification
 
 ```sh
 go run ./cmd/lab
 go run ./cmd/postman
-go build -trimpath -ldflags="-s -w -H windowsgui" -o bin/lab.exe ./cmd/lab
-go build -trimpath -ldflags="-s -w -H windowsgui" -o bin/postman.exe ./cmd/postman
 go test -v ./...
 go run github.com/egoist/mygo/cmd/mygo@v1.0.0-beta.13 vet ./yui
 ```

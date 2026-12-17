@@ -1,11 +1,42 @@
 ---
 title: Icons
-description: 34 embedded Lucide SVG vector icons parsed lazily with sync.OnceValue.
+description: Using any Lucide or custom SVG icon alongside Yurui's 34 built-in icons.
 ---
 
-Yurui embeds 34 crisp Lucide SVG icons in `yui/icons/` (ISC License) and parses each icon lazily on first access via `sync.OnceValue`.
+Yurui ships with 34 built-in icons mainly to cover its own components and the Playground demos. **You are not limited to these 34 icons**—every icon slot in Yurui accepts any standard `*ui.SVG`.
 
-## Using Built-in Icons
+## Using Custom or Third-Party Icons
+
+Yurui's built-in icons come from [Lucide](https://lucide.dev/icons) (ISC License). To keep a consistent stroke weight and style across your app, you can download any SVG from Lucide (or use your own SVGs), embed them with Go's `//go:embed`, parse them with `ui.MustParseSVG`, and pass them directly to any Yurui component:
+
+```go
+package main
+
+import (
+	_ "embed"
+
+	"github.com/ScaredCube/Yurui/yui"
+	"github.com/egoist/mygo/ui"
+)
+
+//go:embed assets/bell.svg
+var bellSVG []byte
+
+var iconBell = ui.MustParseSVG(bellSVG)
+
+func toolbar() {
+	// Pass directly to Button, IconButton, Input, Sidebar, or yui.Icon(...)
+	yui.PrimaryButton("Notifications").Icon(iconBell)
+	yui.IconButton("Alerts", iconBell)
+	yui.Icon(iconBell)
+}
+```
+
+Any SVG using `currentColor` for its stroke or fill will automatically inherit the active theme's text color and icon size.
+
+## Built-in Icons
+
+For common actions, you can call the built-in helpers directly:
 
 ```go
 yui.PrimaryButton("New Item").Icon(yui.IconPlus())
@@ -13,16 +44,8 @@ yui.Input(query).Icon(yui.IconSearch())
 yui.IconButton("Settings", yui.IconSettings())
 ```
 
-Built-in accessors include:
+Included helpers:
 
 - **Navigation & Layout**: `IconPanelLeft`, `IconPanelLeftClose`, `IconPanelLeftOpen`, `IconPanelRight`, `IconPanelTop`, `IconMenu`, `IconLayoutGrid`, `IconLayers`, `IconFolder`, `IconChevronLeft`, `IconChevronRight`, `IconChevronDown`
 - **Actions & Editing**: `IconPlus`, `IconClose`, `IconPlay`, `IconSearch`, `IconSend`, `IconSave`, `IconDownload`, `IconEdit`, `IconCopy`, `IconTrash`, `IconSliders`, `IconSettings`, `IconTerminal`
-- **Status & Security**: `IconCheck`, `IconSuccess`, `IconInfo`, `IconAlert`, `IconStar`, `IconStarFilled`, `IconEye`, `IconEyeOff`, `IconCalendar`, `IconClock`
-
-## Syncing Icons
-
-To update embedded Lucide SVGs in the repository:
-
-```sh
-go run ./scripts/sync_icons.go
-```
+- **Status & Time**: `IconCheck`, `IconSuccess`, `IconInfo`, `IconAlert`, `IconStar`, `IconStarFilled`, `IconEye`, `IconEyeOff`, `IconCalendar`, `IconClock`

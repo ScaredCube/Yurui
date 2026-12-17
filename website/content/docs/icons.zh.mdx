@@ -1,26 +1,51 @@
 ---
-title: 图标系统
-description: 基于 sync.OnceValue 惰性解析的 34 个内置 Lucide 矢量 SVG 图标。
+title: 图标
+description: 引入任意 Lucide 或自定义 SVG 图标，以及使用内置的 34 个常用图标。
 ---
 
-Yurui 在 `yui/icons/` 中内嵌了 34 个精炼的 Lucide 矢量 SVG 图标（ISC 协议），并通过 `sync.OnceValue` 在首次访问时按需解析。
+Yurui 内置了 34 个常用图标，主要用于满足组件库自身控件和在线游乐场演示的需求。**实际开发时完全不必局限于这 34 个内置图标**——Yurui 所有接受图标的位置，底层都可以直接传入任意标准的 `*ui.SVG`。
+
+## 引入外部或自定义图标
+
+Yurui 的内置图标来自 [Lucide](https://lucide.dev/icons)（ISC 协议）。如果应用需要更多图标，建议直接从 Lucide 挑选（与内置图标线条粗细和风格完全一致），或者使用自己的 SVG 文件：通过 Go 的 `//go:embed` 嵌入后，用 `ui.MustParseSVG` 解析一次，即可传给任意 Yurui 组件：
+
+```go
+package main
+
+import (
+	_ "embed"
+
+	"github.com/ScaredCube/Yurui/yui"
+	"github.com/egoist/mygo/ui"
+)
+
+//go:embed assets/bell.svg
+var bellSVG []byte
+
+var iconBell = ui.MustParseSVG(bellSVG)
+
+func toolbar() {
+	// 可直接传给 Button、IconButton、Input、Sidebar 或 yui.Icon(...)
+	yui.PrimaryButton("通知").Icon(iconBell)
+	yui.IconButton("提醒", iconBell)
+	yui.Icon(iconBell)
+}
+```
+
+只要 SVG 使用 `currentColor` 作为描边或填充色，图标就会自动跟随当前主题的文字颜色和尺寸。
 
 ## 使用内置图标
 
+对于常见的基础操作，也可以直接调用内置函数：
+
 ```go
-yui.PrimaryButton("New Item").Icon(yui.IconPlus())
+yui.PrimaryButton("新建").Icon(yui.IconPlus())
 yui.Input(query).Icon(yui.IconSearch())
-yui.IconButton("Settings", yui.IconSettings())
+yui.IconButton("设置", yui.IconSettings())
 ```
 
-内置图标分类：
+全部内置图标列表：
 
 - **导航与布局**：`IconPanelLeft`、`IconPanelLeftClose`、`IconPanelLeftOpen`、`IconPanelRight`、`IconPanelTop`、`IconMenu`、`IconLayoutGrid`、`IconLayers`、`IconFolder`、`IconChevronLeft`、`IconChevronRight`、`IconChevronDown`
 - **操作与编辑**：`IconPlus`、`IconClose`、`IconPlay`、`IconSearch`、`IconSend`、`IconSave`、`IconDownload`、`IconEdit`、`IconCopy`、`IconTrash`、`IconSliders`、`IconSettings`、`IconTerminal`
-- **状态与安全**：`IconCheck`、`IconSuccess`、`IconInfo`、`IconAlert`、`IconStar`、`IconStarFilled`、`IconEye`、`IconEyeOff`、`IconCalendar`、`IconClock`
-
-## 同步更新图标
-
-```sh
-go run ./scripts/sync_icons.go
-```
+- **状态与时间**：`IconCheck`、`IconSuccess`、`IconInfo`、`IconAlert`、`IconStar`、`IconStarFilled`、`IconEye`、`IconEyeOff`、`IconCalendar`、`IconClock`

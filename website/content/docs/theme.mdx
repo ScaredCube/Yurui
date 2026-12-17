@@ -1,43 +1,61 @@
 ---
-title: Theme & Design Tokens
-description: Presets, Light/Dark modes, contrast tiers, and root-scoped reactive theme binding.
+title: Themes & Tokens
+description: Built-in palettes, Light/Dark modes, contrast tiers, custom color overrides, and custom fonts.
 ---
 
-Package `theme` defines the Warm & Quiet opaque design tokens and bridges them to MyGo's native `*ui.Theme`.
+Package `theme` provides Yurui's built-in color palettes, layout metrics, and typography tokens, keeping all components visually consistent across your application.
 
-## Presets & Contrast Tiers
+## Built-in Palettes
 
-| Preset | Constant | Character |
+| Palette | Constant | Tone |
 |---|---|---|
-| Lavender | `theme.PresetLavender` | Muted lavender-gray default palette |
-| Sakura | `theme.PresetSakura` | Warm plum and sakura accents |
-| Monochrome Ink | `theme.PresetInk` | Minimal neutral ink on warm paper |
+| Lavender | `theme.PresetLavender` | Soft lavender-gray (Default) |
+| Sakura | `theme.PresetSakura` | Soft pink |
+| Monochrome Ink | `theme.PresetInk` | Neutral monochrome |
 
-Each preset builds across `Dark` / `Light` and three contrast tiers: `ContrastStandard`, `ContrastMedium`, and `ContrastHigh`.
+Each palette supports `Dark` and `Light` modes as well as three contrast levels: `ContrastStandard`, `ContrastMedium`, and `ContrastHigh`.
 
 ```go
 tok := theme.Build(theme.PresetSakura, true, theme.ContrastMedium)
 theme.Apply(tok)
 ```
 
-## Reactive Window Binding
+For standard contrast, you can also use the shorthand helpers `theme.Dark(preset)` and `theme.Light(preset)`.
 
-`theme.Apply(tok)` binds a leak-safe `weak.Pointer[ui.Context]` entry for the current window and keeps MyGo's native carets, selections, scrollbars, and focus rings synchronized via `tok.ToMyGoTheme()`.
+## Reading the Active Theme
 
-- Use `theme.Signal()` to capture the reactive `ui.Reader[Tokens]` once during view/widget construction.
-- Use `theme.Current()` inside reactive scopes (`s.Dynamic(...)`, `ui.NewMemo`) to subscribe to live theme updates.
-- Use `theme.Peek()` inside event handlers or one-time initialization without creating a dependency.
+Call `theme.Apply(tok)` at your window root to bind a theme to the current window. Calling `theme.Apply(...)` again updates the entire window live.
 
-## Geometry Metrics
+- `theme.Current()`: Read the active `Tokens` inside reactive scopes (`s.Dynamic(...)`, `ui.NewMemo`, etc.) so styles update automatically when the theme changes.
+- `theme.Signal()`: Capture the reactive `ui.Reader[Tokens]` once during component construction.
+- `theme.Peek()`: Read the current `Tokens` without subscribing—ideal inside event handlers or one-time setup.
+
+## Customizing Colors
+
+`theme.Tokens` is a plain struct with exported color fields. If you want to adjust specific colors, copy any built-in preset, override the fields you need, and pass it to `theme.Apply`:
+
+```go
+tok := theme.Dark(theme.PresetInk)
+tok.Accent = s.Hex("#3B82F6")
+tok.AccentHover = s.Hex("#60A5FA")
+tok.AccentPressed = s.Hex("#2563EB")
+tok.FocusRing = tok.Accent.Alpha(0.45)
+
+theme.Apply(tok)
+```
+
+## Layout & Typography Metrics
+
+All Yurui widgets share a consistent set of spacing, radius, height, and font-size tokens:
 
 - **Spacing (`Space`)**: `XS: 4`, `SM: 8`, `MD: 12`, `LG: 16`, `XL: 24`, `XXL: 32`
 - **Radius (`Radius`)**: `Control: 6`, `Container: 10`, `Pill: 9999`
-- **Heights (`Height`)**: `SM: 28`, `MD: 32`, `LG: 38`
-- **Type (`Type`)**: `Caption: 12`, `Body: 13`, `Title: 16`, `Heading: 20`
+- **Control Heights (`Height`)**: `SM: 28`, `MD: 32`, `LG: 38`
+- **Font Sizes (`Type`)**: `Caption: 12`, `Body: 13`, `Title: 16`, `Heading: 20`
 
 ## Custom Fonts
 
-`theme.Tokens` exposes `Font` (`theme.FontScale`) with optional `Body`, `Display`, and `Mono` family stacks. Register embedded or downloaded font bytes once with `ui.RegisterFont(ttfBytes, family)`, then apply `tok.WithFonts(...)`:
+`theme.Tokens` includes a `Font` (`theme.FontScale`) field for configuring `Body`, `Display`, and `Mono` font stacks separately. Register an embedded or local TTF/OTF font with `ui.RegisterFont`, then apply it via `tok.WithFonts(...)`:
 
 ```go
 _ = ui.RegisterFont(outfitTTF, "Outfit")
@@ -48,4 +66,4 @@ tok := theme.Dark(theme.PresetLavender).WithFonts(theme.FontScale{
 theme.Apply(tok)
 ```
 
-`PageHeader`, `CardHeader`, `Dialog.Header`, `Drawer.Header`, `TitleBar`, and `EmptyState` automatically pick up `tok.DisplayFont()`, while code blocks, keycaps, TOTP boxes, and `.Mono()` controls honor `tok.MonoFont()`.
+Once configured, `PageHeader`, `CardHeader`, `Dialog.Header`, `Drawer.Header`, `TitleBar`, and `EmptyState` automatically use `tok.DisplayFont()`, while `CodeEditor`, `Kbd`, `TOTPInput`, and `.Mono()` controls use `tok.MonoFont()`.

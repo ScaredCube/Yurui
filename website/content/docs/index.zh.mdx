@@ -1,24 +1,20 @@
 ---
 title: 简介
-description: 基于 MyGo v1.0 构建的温润静谧（Warm & Quiet）纯 Go 原生 UI 组件库。
+description: 基于 MyGo 构建的轻盈、安静的原生 UI 组件库。
 ---
 
-**Yurui**（`github.com/ScaredCube/Yurui`）是基于 [`egoist/mygo`](https://github.com/egoist/mygo) 无头原语构建的纯 Go 桌面与浏览器原生 UI 组件库（全程 `CGO_ENABLED=0`）。
+**Yurui**（`github.com/ScaredCube/Yurui`）是一套基于 [`egoist/mygo`](https://github.com/egoist/mygo) 构建的原生 UI 组件库。项目名由 *Yuru-ui* 缩合而来，灵感取自《摇曳露营》中的 **Yuru**，希望界面能呈现出轻盈、舒缓、干净利落的观感。
 
-## 设计哲学
+Yurui 的初衷很简单：不借助 Web 壳框架，也能用原生桌面开发方式轻松做出美观、风格统一且交互流畅的应用。依托 MyGo，使用 Yurui 编写的界面可直接运行在 Windows、macOS、Linux 与浏览器环境中。
 
-- **100% 不透明层级表面**：使用清晰的四层不透明高度（`BgCanvas` → `BgSurface` → `BgMuted` → `BgElevated`）与 `1px` 细边框建立层次，克制而干净。
-- **锁定桌面几何规范**：严格遵循 `4px` 间距网格（`4 / 8 / 12 / 16 / 24 / 32`）、`6px` 控件圆角、`10px` 容器圆角以及对齐的控件高度（`28px` / `32px` / `38px`）。
-- **保留式响应式信号架构**：全面拥抱 MyGo v1.0 信号系统（`*ui.Signal[T]`、`ui.Reader[T]`、`ui.NewMemo`、`ui.Watch`），并通过无头响应式诊断测试。
-- **统一弹簧物理动效**：按钮按压、开关拇指拉伸、标签胶囊滑动、侧边栏展开、抽屉与对话框均由 `motion` 包统一驱动。
+## 设计理念
 
-## 平台支持矩阵
+- **安静、轻盈、耐看**：整体偏向日式清爽与简洁，吸收了现代柔和配色的亲和感，同时刻意保持克制，避免过度设计带来的视觉疲劳。
+- **纯净实色为主，局部克制磨砂**：主体界面通过干净的纯色层级与细边框划分空间，不追求大面积通透效果，仅在气泡浮窗、通知等少数浮层上保留微弱的磨砂质感。
+- **流畅自然的交互动效**：将细腻、跟手的交互动画融入原生组件本身——从按钮按压、开关切换到标签页翻页、侧边栏伸缩与弹窗过渡，让原生界面同样具备顺滑的操作手感。
+- **友好适配 AI 辅助开发**：提供统一规范的组件体系与结构化文档（`/llms.txt`），无论是手动编写应用，还是配合 AI 编程助手快速搭建个人小工具，都能稳定产出完成度高、视觉统一的界面。
 
-| 平台 | 渲染后端 | 状态 |
-|---|---|---|
-| Windows | Direct3D 11（`CGO_ENABLED=0`） | 完整支持 |
-| macOS | Metal | 完整支持 |
-| Linux | OpenGL | 完整支持 |
-| 浏览器（`js/wasm`） | WebGL 2（含 2D Canvas 兜底） | 完整支持 |
+## 接下来
 
-你可以直接在 [组件画廊](/zh/components) 操作由 Go 编译为 WebAssembly 的全部 27 个实时原生组件，或在 [在线游乐场](/zh/playground) 体验完整 13 页 Yurui Theme Lab。
+- 前往 [快速上手](/zh/docs/installation) 查看环境依赖、最小示例，或直接复制内置的 AI 编程提示词开始搭建应用。
+- 在 [组件画廊](/zh/components) 预览 27 个交互组件，或打开 [在线游乐场](/zh/playground) 体验完整示例。

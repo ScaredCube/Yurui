@@ -1,30 +1,30 @@
 ---
-title: Package & API Map
-description: Overview of packages yui, theme, and motion with links to interactive stories and pkg.go.dev.
+title: Packages & API
+description: Overview of the yui, theme, and motion packages with links to examples and GoDoc.
 ---
 
-Yurui is organized into three focused Go packages under `github.com/ScaredCube/Yurui`:
+Yurui is organized into three Go packages under `github.com/ScaredCube/Yurui`:
 
 ## `yui` — Components
 
 - **Actions & Badges**: [`Button`](/components/actions-badges/button), [`IconButton`](/components/actions-badges/icon-button), [`Badge`](/components/actions-badges/badge), [`Kbd`](/components/actions-badges/kbd)
 - **Inputs & Selection**: [`Input`](/components/inputs-selection/input), [`PasswordInput` & `TOTP6`](/components/inputs-selection/password-totp), [`TextArea`](/components/inputs-selection/textarea), [`Switch` & `Checkbox`](/components/inputs-selection/switch-checkbox), [`Radio` & `Dropdown`](/components/inputs-selection/radio-dropdown), [`Slider`](/components/inputs-selection/slider)
-- **Navigation & Layout**: [`Tabs`](/components/navigation-layout/tabs), [`Collapsible` & `Accordion`](/components/navigation-layout/collapsible-accordion), [`Sidebar`](/components/navigation-layout/sidebar), [`AppShell`](/components/navigation-layout/app-shell), [`Split`](/components/navigation-layout/split), [`Card` & `Divider`](/components/navigation-layout/card-chrome)
-- **Overlays & Feedback**: [`Dialog`](/components/overlays-feedback/dialog), [`Drawer`](/components/overlays-feedback/drawer), [`Popover` & `Tooltip`](/components/overlays-feedback/popover-tooltip), [`ContextMenu`](/components/overlays-feedback/context-menu), [`Alert` & `Toast`](/components/overlays-feedback/alert-toast), [`Progress` & `Spinner`](/components/overlays-feedback/progress-spinner-empty)
+- **Navigation & Layout**: [`Tabs` & `TabPanels`](/components/navigation-layout/tabs), [`Collapsible` & `Accordion`](/components/navigation-layout/collapsible-accordion), [`Sidebar`](/components/navigation-layout/sidebar), [`AppShell`](/components/navigation-layout/app-shell), [`Split`](/components/navigation-layout/split), [`Card` & `Divider`](/components/navigation-layout/card-chrome)
+- **Overlays & Feedback**: [`Dialog`](/components/overlays-feedback/dialog), [`Drawer`](/components/overlays-feedback/drawer), [`Popover` & `Tooltip`](/components/overlays-feedback/popover-tooltip), [`ContextMenu`](/components/overlays-feedback/context-menu), [`Alert` & `Toast`](/components/overlays-feedback/alert-toast), [`Progress`, `Spinner` & `EmptyState`](/components/overlays-feedback/progress-spinner-empty)
 - **Data, Code & Time**: [`Table`](/components/data-code-time/table), [`EditTable`](/components/data-code-time/edit-table), [`CodeEditor`](/components/data-code-time/code-editor), [`Calendar` & `DatePicker`](/components/data-code-time/calendar-pickers), [`Schedule`](/components/data-code-time/schedule)
 
-Full GoDoc on [pkg.go.dev/github.com/ScaredCube/Yurui/yui](https://pkg.go.dev/github.com/ScaredCube/Yurui/yui).
+Full GoDoc: [pkg.go.dev/github.com/ScaredCube/Yurui/yui](https://pkg.go.dev/github.com/ScaredCube/Yurui/yui)
 
-## `theme` — Design Tokens
+## `theme` — Palettes & Tokens
 
 - `theme.Dark(preset)`, `theme.Light(preset)`, `theme.Build(preset, dark, contrast)`
 - `theme.Apply(tok)`, `theme.Signal()`, `theme.Current()`, `theme.Peek()`, `theme.Reset()`
 
-Full GoDoc on [pkg.go.dev/github.com/ScaredCube/Yurui/theme](https://pkg.go.dev/github.com/ScaredCube/Yurui/theme).
+Full GoDoc: [pkg.go.dev/github.com/ScaredCube/Yurui/theme](https://pkg.go.dev/github.com/ScaredCube/Yurui/theme)
 
-## `motion` — Spring Physics & Transitions
+## `motion` — Animations & Transitions
 
 - `motion.Press`, `motion.TabSlide`, `motion.SwitchThumb`, `motion.PanelSlide`, `motion.PasswordReveal`, `motion.DigitPop`
-- `motion.ColorTransition()`, `motion.OverlayTransition()`, `motion.DialogPanelTransition()`, `motion.DrawerPanelTransition()`, `motion.ToastTransition()`
+- `motion.ColorTransition()`, `motion.OverlayTransition()`, `motion.DialogPanelTransition()`, `motion.DrawerPanelTransition()`, `motion.ToastTransition()`, `motion.ListItemTransition()`
 
-Full GoDoc on [pkg.go.dev/github.com/ScaredCube/Yurui/motion](https://pkg.go.dev/github.com/ScaredCube/Yurui/motion).
+Full GoDoc: [pkg.go.dev/github.com/ScaredCube/Yurui/motion](https://pkg.go.dev/github.com/ScaredCube/Yurui/motion)

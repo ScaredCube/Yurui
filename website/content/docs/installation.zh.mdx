@@ -1,14 +1,18 @@
 ---
-title: 安装与快速上手
-description: 环境要求、模块安装、最小可运行示例以及内置示例应用与检查命令。
+title: 快速上手
+description: 环境要求、安装步骤、最小示例，以及可直接发给 AI 编程助手的预设提示词。
 ---
 
-## 环境要求
+## 前置依赖
 
-- **Go**: `1.27.3+`
-- **MyGo**: `github.com/egoist/mygo v1.0.0-beta.13`（`CGO_ENABLED=0`）
+在开始使用 Yurui 之前，请先确认本地已具备以下环境：
+
+- **Go**：`1.27.3` 及以上版本
+- **MyGo**：`github.com/egoist/mygo v1.0.0-beta.13`（Yurui 构建在 MyGo 框架之上，安装 Yurui 时会自动拉取依赖）
 
 ## 安装
+
+在你的 Go 项目中引入 Yurui：
 
 ```sh
 go get github.com/ScaredCube/Yurui
@@ -62,7 +66,28 @@ func main() {
 }
 ```
 
-## 运行本地示例与静态检查
+## 使用 AI 助手快速开发
+
+如果你习惯配合 AI 编程助手快速搭建桌面小工具（例如仓库内自带的 `cmd/postman` 接口调试工具），可以直接复制下方提示词发给 AI，并将最后一段替换成你的具体需求：
+
+```text
+请使用 Go、Yurui（github.com/ScaredCube/Yurui）和 MyGo（github.com/egoist/mygo v1.0.0-beta.13）帮我开发一个原生桌面应用。
+
+开发时请遵循以下约定：
+1. 动手前先查阅 Yurui 的文档（/llms.txt 或仓库中的 yui/、theme/、motion/ 源码），确保组件构造函数与方法签名准确无误。
+2. 在窗口根节点调用 theme.Apply(...) 应用主题，并在界面中通过 theme.Current() 响应式读取主题色，不要硬编码颜色值。
+3. 优先使用 Yurui 内置组件（如 AppShell、Sidebar、Split、Tabs、Dialog、Drawer、Table、EditTable、CodeEditor、Toast 等）；如需使用 Toast，请在窗口根节点挂载一次 yui.ToastViewport()。
+4. 保留组件库的交互过渡动画：使用 yui.Tabs 时，请务必搭配 yui.TabPanels(active, ...) 渲染内容页，不要手写条件分支硬切，以免丢失翻页动画。
+5. 不要局限于 Yurui 内置的 34 个图标。如果界面需要其他图标，请从 Lucide 图标库获取对应的 SVG，通过 //go:embed 嵌入并用 ui.MustParseSVG 解析后直接传入组件。
+6. 完成后请确保项目能够正常编译，并通过 `go test ./...` 与 `go run github.com/egoist/mygo/cmd/mygo@v1.0.0-beta.13 vet ./...` 检查。
+
+我想做的应用：
+[在这里描述你想做的桌面工具]
+```
+
+## 运行内置示例与检查
+
+仓库内提供了两个完整示例：`cmd/lab`（组件展示应用）与 `cmd/postman`（轻量 HTTP 调试工具）：
 
 ```sh
 go run ./cmd/lab
