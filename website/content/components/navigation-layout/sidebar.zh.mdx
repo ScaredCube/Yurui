@@ -1,6 +1,6 @@
 ---
 title: "Sidebar"
-description: "支持展开、紧凑图标栏与收起三态的桌面侧边栏，内置徽章、收起提示与拖拽调宽。"
+description: "提供展开、紧凑图标栏与完全收起三种状态，支持按需任选两态进行单次切换的桌面侧边栏，内置徽章、提示与拖拽调宽。"
 chapter: "navigation-layout"
 story: "sidebar"
 pkg: "yui"
@@ -10,12 +10,24 @@ canvasHeight: 420
 keywords: ["sidebar","navigation","rail","collapsible","侧边栏"]
 ---
 
+## 按需任选两态
+
+`Sidebar` 提供了三种布局状态——`SidebarExpanded`（展开）、`SidebarCompact`（紧凑图标栏）与 `SidebarCollapsed`（完全收起至 0 DIP），目的是**让应用从中任选两态组合**，而不是让用户在工具栏里点两下才能完成一次收展切换：
+
+- **展开 ⇄ 紧凑图标栏**：使用 `yui.SidebarToggle(mode, yui.SidebarExpanded, yui.SidebarCompact)`，快捷键搭配 `mode.ToggleCompact()`。
+- **展开 ⇄ 完全收起**：使用 `yui.SidebarToggle(mode, yui.SidebarExpanded, yui.SidebarCollapsed)`，快捷键搭配 `mode.ToggleCollapsed()`。
+
+如果省略 `modes` 直接调用 `yui.SidebarToggle(mode)`，按钮会按三态依次循环（展开 → 紧凑 → 收起 → 展开），通常不建议用于常规工具栏。上方交互预览中，左侧切换按钮演示的就是 **展开 ⇄ 紧凑** 的两态单次切换，旁边的分段选项卡则方便你直接查看三种外观状态。
+
 ## 用法
 
 ```go
 mode := ui.NewSignal(yui.SidebarExpanded)
 selected := ui.NewSignal("overview")
 width := ui.NewSignal(float32(216))
+
+// 传入所需两态，实现单次点击切换（展开 ⇄ 紧凑图标栏）
+yui.SidebarToggle(mode, yui.SidebarExpanded, yui.SidebarCompact).Size(yui.SizeSM)
 
 yui.Sidebar(mode, selected, func(sc *yui.SidebarScope) {
 	sc.Section("WORKSPACE", func() {
@@ -69,6 +81,8 @@ func main() {
 						selected := ui.NewSignal("overview")
 						width := ui.NewSignal(float32(216))
 
+						yui.SidebarToggle(mode, yui.SidebarExpanded, yui.SidebarCompact).Size(yui.SizeSM)
+
 						yui.Sidebar(mode, selected, func(sc *yui.SidebarScope) {
 							sc.Section("WORKSPACE", func() {
 								sc.Item("overview", yui.IconLayoutGrid(), "Overview")
@@ -96,6 +110,7 @@ func main() {
 
 ### 方法
 
+- `SidebarMode: .ToggleCompact() / .ToggleCollapsed() / .Next()`
 - `.ExpandedWidth(w) / .CompactWidth(w) / .Side(SidebarLeft | SidebarRight)`
 - `.Resizable(widthSig, minW, maxW) / .SnapCompactThreshold(px)`
 - `SidebarScope: .Header(fn) / .Footer(fn) / .Section(title, fn) / .CollapsibleSection(title, open, fn) / .Item(id, icon, label)`

@@ -53,7 +53,7 @@ func TestLabAppShellLayoutAndSidebar(t *testing.T) {
 	}
 	tt.Advance(300 * time.Millisecond)
 	tt.Frame()
-	if !tt.HasText("Three-State Sidebar") {
+	if !tt.HasText("Collapsible Sidebar") {
 		t.Fatalf("expected Sidebar & Shell content to be visible")
 	}
 
@@ -70,7 +70,7 @@ func TestLabAppShellLayoutAndSidebar(t *testing.T) {
 		t.Fatalf("expected AppShell Menu button to collapse embedded nav")
 	}
 
-	// Cycle sidebar mode with Ctrl+B: Expanded -> Compact -> Collapsed -> Expanded.
+	// Toggle sidebar mode with Ctrl+B: Expanded -> Compact -> Expanded.
 	tt.Key(ui.Ctrl, ui.KeyB)
 	tt.Advance(300 * time.Millisecond)
 	tt.Frame()
@@ -81,15 +81,8 @@ func TestLabAppShellLayoutAndSidebar(t *testing.T) {
 	tt.Key(ui.Ctrl, ui.KeyB)
 	tt.Advance(300 * time.Millisecond)
 	tt.Frame()
-	if app.sidebarMode.Peek() != yui.SidebarCollapsed {
-		t.Fatalf("expected SidebarCollapsed after second Ctrl+B, got %v", app.sidebarMode.Peek())
-	}
-
-	tt.Key(ui.Ctrl, ui.KeyB)
-	tt.Advance(300 * time.Millisecond)
-	tt.Frame()
 	if app.sidebarMode.Peek() != yui.SidebarExpanded {
-		t.Fatalf("expected SidebarExpanded after third Ctrl+B, got %v", app.sidebarMode.Peek())
+		t.Fatalf("expected SidebarExpanded after second Ctrl+B, got %v", app.sidebarMode.Peek())
 	}
 
 	// Switch to Dialogs & Drawers and test Right Drawer + Escape.

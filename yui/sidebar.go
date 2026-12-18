@@ -11,6 +11,11 @@ import (
 )
 
 // SidebarMode selects one of the three layout states of a collapsible Sidebar.
+//
+// Most desktop apps pick a two-state pair rather than cycling all three states—either
+// Expanded ⇄ Compact (icon rail, via ToggleCompact) or Expanded ⇄ Collapsed (full hide,
+// via ToggleCollapsed). Passing an explicit two-state pair to SidebarToggle gives users
+// crisp single-click toggling.
 type SidebarMode uint8
 
 const (
@@ -78,8 +83,9 @@ type sidebarResizeConfig struct {
 	maxW float32
 }
 
-// SidebarEl is a three-state (Expanded / Compact / Collapsed) desktop navigation
-// sidebar with spring width transitions, zero-jitter icon alignment, side tooltips,
+// SidebarEl is a collapsible desktop navigation sidebar supporting Expanded, Compact
+// (icon rail), and Collapsed (0 DIPs) modes so applications can pick any two-state
+// toggle pair, with spring width transitions, zero-jitter icon alignment, side tooltips,
 // keyboard navigation, and optional pointer drag resizing.
 type SidebarEl struct {
 	root        ui.Element
@@ -126,8 +132,11 @@ type SidebarItemEl struct {
 	onClick    func()
 }
 
-// Sidebar creates a three-state collapsible sidebar bound to mode and selected item ID.
-// Passing nil for mode or selected creates a self-contained internal signal.
+// Sidebar creates a collapsible sidebar bound to mode and selected item ID.
+// It supports Expanded, Compact, and Collapsed layout states—pair it with an explicit
+// two-state SidebarToggle (such as SidebarExpanded, SidebarCompact or
+// SidebarExpanded, SidebarCollapsed) for single-click toggling. Passing nil for mode
+// or selected creates a self-contained internal signal.
 func Sidebar(mode *ui.Signal[SidebarMode], selected *ui.Signal[string], fn func(sb *SidebarScope)) *SidebarEl {
 	if mode == nil {
 		mode = ui.NewSignal(SidebarExpanded).OwnedWrite()
@@ -1106,8 +1115,14 @@ func (it *SidebarItemEl) Element() ui.Element {
 }
 
 // SidebarToggle creates a state-aware IconButton that cycles mode through modes
-// (defaulting to Expanded -> Compact -> Collapsed -> Expanded) with dynamic icon
-// and tooltip feedback.
+// with dynamic icon and tooltip feedback.
+//
+// Pass the two modes your app uses for crisp single-click toggling, for example:
+//
+//	yui.SidebarToggle(mode, yui.SidebarExpanded, yui.SidebarCompact)   // Expanded ⇄ Icon Rail
+//	yui.SidebarToggle(mode, yui.SidebarExpanded, yui.SidebarCollapsed) // Expanded ⇄ Hidden
+//
+// Omitting modes defaults to cycling all three states (Expanded -> Compact -> Collapsed -> Expanded).
 func SidebarToggle(mode *ui.Signal[SidebarMode], modes ...SidebarMode) *IconButtonEl {
 	if mode == nil {
 		mode = ui.NewSignal(SidebarExpanded).OwnedWrite()

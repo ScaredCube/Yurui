@@ -74,7 +74,7 @@ If you are building a desktop tool with an AI coding agent, you can copy the pro
 Build a native desktop application in Go using Yurui (github.com/ScaredCube/Yurui) and MyGo (github.com/egoist/mygo v1.0.0-beta.13).
 
 Please follow these guidelines:
-1. Check Yurui's documentation (/llms.txt or package source under yui/, theme/, motion/) before writing code so all constructors and method names match the actual API.
+1. Check Yurui's documentation (yurui.scc.moe/llms.txt or package source under yui/, theme/, motion/) before writing code so all constructors and method names match the actual API.
 2. Apply a Yurui theme at the window root via theme.Apply(...) and read colors reactively via theme.Current() instead of hardcoding hex colors.
 3. Prefer Yurui's built-in components (AppShell, Sidebar, Split, Tabs, Dialog, Drawer, Table, EditTable, CodeEditor, Toast, etc.) and mount yui.ToastViewport() once at the root if using toasts.
 4. Preserve built-in transitions: when using yui.Tabs, always pair it with yui.TabPanels(active, ...) instead of plain conditional switching so tab pages animate smoothly.

@@ -226,7 +226,7 @@ func (a *demoApp) renderHomeLayout() {
 	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(16), s.Gap(12)).Children(func() {
 		ui.Row().Style(s.Width(s.Fill), s.Justify(s.SpaceBetween), s.Align(s.Center), s.Wrap(true), s.Gap(8)).Children(func() {
 			ui.Row().Style(s.Align(s.Center), s.Gap(8)).Children(func() {
-				yui.SidebarToggle(a.demoSidebarMode).Size(yui.SizeSM)
+				yui.SidebarToggle(a.demoSidebarMode, yui.SidebarExpanded, yui.SidebarCompact).Size(yui.SizeSM)
 				yui.Badge(ui.NewMemo(func() string { return a.demoSidebarMode.Get().String() })).Tone(yui.ToneAccent).Size(yui.SizeSM)
 			})
 			yui.Button(func() string {

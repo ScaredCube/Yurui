@@ -70,7 +70,7 @@ func (a *labApp) view() {
 	})
 
 	ui.Shortcut(ui.Ctrl, ui.KeyB, func() {
-		a.sidebarMode.Set(a.sidebarMode.Peek().Next())
+		a.sidebarMode.Set(a.sidebarMode.Peek().ToggleCompact())
 	})
 
 	pageIdx := ui.NewMemo(func() int {
@@ -87,7 +87,7 @@ func (a *labApp) view() {
 				Maximized(a.maximized).
 				BorderBottom(true).
 				Trailing(func() {
-					yui.SidebarToggle(a.sidebarMode).Size(yui.SizeSM)
+					yui.SidebarToggle(a.sidebarMode, yui.SidebarExpanded, yui.SidebarCompact).Size(yui.SizeSM)
 				})
 		})
 

@@ -25,7 +25,7 @@ func (a *labApp) renderSidebarPage() {
 		}
 	})
 
-	a.labSection("Three-State Sidebar", func() {
+	a.labSection("Collapsible Sidebar", func() {
 		ui.Row().Style(
 			s.Width(s.Fill),
 			s.Justify(s.SpaceBetween),
@@ -34,7 +34,7 @@ func (a *labApp) renderSidebarPage() {
 			s.Gap(10),
 		).Children(func() {
 			ui.Row().Style(s.Align(s.Center), s.Wrap(true), s.Gap(8)).Children(func() {
-				yui.SidebarToggle(a.demoSidebarMode).Size(yui.SizeSM)
+				yui.SidebarToggle(a.demoSidebarMode, yui.SidebarExpanded, yui.SidebarCompact).Size(yui.SizeSM)
 				yui.Tabs(a.demoSidebarModeTab, "Expanded", "Compact", "Collapsed").Size(yui.SizeSM)
 			})
 			ui.Row().Style(s.Align(s.Center), s.Wrap(true), s.Gap(10)).Children(func() {

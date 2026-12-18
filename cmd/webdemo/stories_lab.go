@@ -62,7 +62,7 @@ func (a *demoApp) renderFullLab() {
 		sh.Top(func() {
 			yui.Toolbar().Compact().BorderBottom(true).
 				Leading(func() {
-					yui.SidebarToggle(a.labSideMode).Size(yui.SizeSM)
+					yui.SidebarToggle(a.labSideMode, yui.SidebarExpanded, yui.SidebarCompact).Size(yui.SizeSM)
 					yui.VDivider().Height(16)
 					ui.Text("Yurui Theme Lab").Style(s.FontWeight(600), s.SingleLine(true), s.Dynamic(func() s.Attr {
 						tok := a.tokSig.Get()

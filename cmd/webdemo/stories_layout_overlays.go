@@ -87,10 +87,10 @@ func (a *demoApp) storySidebar() {
 		}
 	})
 
-	a.sectionBlock("Three-State Resizable Sidebar", func() {
+	a.sectionBlock("Collapsible & Resizable Sidebar", func() {
 		ui.Row().Style(s.Width(s.Fill), s.Justify(s.SpaceBetween), s.Align(s.Center), s.Wrap(true), s.Gap(8)).Children(func() {
 			ui.Row().Style(s.Align(s.Center), s.Wrap(true), s.Gap(8)).Children(func() {
-				yui.SidebarToggle(a.demoSidebarMode).Size(yui.SizeSM)
+				yui.SidebarToggle(a.demoSidebarMode, yui.SidebarExpanded, yui.SidebarCompact).Size(yui.SizeSM)
 				yui.Tabs(a.demoSidebarModeTab, "Expanded", "Compact", "Collapsed").Size(yui.SizeSM)
 			})
 			ui.Row().Style(s.Align(s.Center), s.Wrap(true), s.Gap(8)).Children(func() {

@@ -79,7 +79,7 @@ export const UI_COPY = {
         {
           index: '02',
           title: 'Layout & Shell',
-          desc: 'Three-state collapsible Sidebar, AppShell with a toggleable Inspector, and smooth Split panes.',
+          desc: 'Collapsible Sidebar (Expanded, Compact rail, or Collapsed), AppShell with a toggleable Inspector, and smooth Split panes.',
           story: 'home-layout',
           canvasTitle: 'Sidebar & Split',
           linkText: 'Explore Sidebar & Layout',
@@ -198,7 +198,7 @@ export const UI_COPY = {
         {
           index: '02',
           title: '布局与框架',
-          desc: '三态可折叠侧边栏 Sidebar、带侧边检查器的 AppShell，以及平滑可调的 Split 分栏。',
+          desc: '支持展开/紧凑/收起自由组合的侧边栏 Sidebar、带侧边检查器的 AppShell，以及平滑可调的 Split 分栏。',
           story: 'home-layout',
           canvasTitle: '侧边栏与分栏',
           linkText: '查看侧边栏与布局组件',

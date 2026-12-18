@@ -1,6 +1,6 @@
 ---
 title: "Sidebar"
-description: "Three-state desktop sidebar (Expanded, Compact, Collapsed) with badges, compact tooltips, and drag resizing."
+description: "Desktop sidebar supporting Expanded, Compact rail, and Collapsed states—designed for picking any two-state toggle pair, with badges, tooltips, and drag resizing."
 chapter: "navigation-layout"
 story: "sidebar"
 pkg: "yui"
@@ -10,12 +10,24 @@ canvasHeight: 420
 keywords: ["sidebar","navigation","rail","collapsible","侧边栏"]
 ---
 
+## Picking Two States
+
+`Sidebar` provides three layout states—`SidebarExpanded`, `SidebarCompact` (icon rail), and `SidebarCollapsed` (hidden at 0 DIPs)—so your application can **pick the two-state pair it actually uses** instead of forcing users to click twice through a 3-state cycle:
+
+- **Expanded ⇄ Compact (Icon Rail)** — pass `yui.SidebarToggle(mode, yui.SidebarExpanded, yui.SidebarCompact)` and bind shortcuts to `mode.ToggleCompact()`.
+- **Expanded ⇄ Collapsed (Full Hide)** — pass `yui.SidebarToggle(mode, yui.SidebarExpanded, yui.SidebarCollapsed)` and bind shortcuts to `mode.ToggleCollapsed()`.
+
+Calling `yui.SidebarToggle(mode)` without specifying `modes` falls back to cycling all three states (`Expanded -> Compact -> Collapsed -> Expanded`), which requires two clicks to return and is generally discouraged in app toolbars. In the interactive preview above, the toggle button demonstrates the two-state `Expanded ⇄ Compact` pair, while the `Expanded / Compact / Collapsed` tabs let you inspect all three visual states directly.
+
 ## Usage
 
 ```go
 mode := ui.NewSignal(yui.SidebarExpanded)
 selected := ui.NewSignal("overview")
 width := ui.NewSignal(float32(216))
+
+// Toggle cleanly between two states (Expanded ⇄ Compact icon rail)
+yui.SidebarToggle(mode, yui.SidebarExpanded, yui.SidebarCompact).Size(yui.SizeSM)
 
 yui.Sidebar(mode, selected, func(sc *yui.SidebarScope) {
 	sc.Section("WORKSPACE", func() {
@@ -69,6 +81,8 @@ func main() {
 						selected := ui.NewSignal("overview")
 						width := ui.NewSignal(float32(216))
 
+						yui.SidebarToggle(mode, yui.SidebarExpanded, yui.SidebarCompact).Size(yui.SizeSM)
+
 						yui.Sidebar(mode, selected, func(sc *yui.SidebarScope) {
 							sc.Section("WORKSPACE", func() {
 								sc.Item("overview", yui.IconLayoutGrid(), "Overview")
@@ -96,6 +110,7 @@ func main() {
 
 ### Methods
 
+- `SidebarMode: .ToggleCompact() / .ToggleCollapsed() / .Next()`
 - `.ExpandedWidth(w) / .CompactWidth(w) / .Side(SidebarLeft | SidebarRight)`
 - `.Resizable(widthSig, minW, maxW) / .SnapCompactThreshold(px)`
 - `SidebarScope: .Header(fn) / .Footer(fn) / .Section(title, fn) / .CollapsibleSection(title, open, fn) / .Item(id, icon, label)`

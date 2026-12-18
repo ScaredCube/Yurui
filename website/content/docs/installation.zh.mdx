@@ -74,7 +74,7 @@ func main() {
 请使用 Go、Yurui（github.com/ScaredCube/Yurui）和 MyGo（github.com/egoist/mygo v1.0.0-beta.13）帮我开发一个原生桌面应用。
 
 开发时请遵循以下约定：
-1. 动手前先查阅 Yurui 的文档（/llms.txt 或仓库中的 yui/、theme/、motion/ 源码），确保组件构造函数与方法签名准确无误。
+1. 动手前先查阅 Yurui 的文档（yurui.scc.moe/llms.txt 或仓库中的 yui/、theme/、motion/ 源码），确保组件构造函数与方法签名准确无误。
 2. 在窗口根节点调用 theme.Apply(...) 应用主题，并在界面中通过 theme.Current() 响应式读取主题色，不要硬编码颜色值。
 3. 优先使用 Yurui 内置组件（如 AppShell、Sidebar、Split、Tabs、Dialog、Drawer、Table、EditTable、CodeEditor、Toast 等）；如需使用 Toast，请在窗口根节点挂载一次 yui.ToastViewport()。
 4. 保留组件库的交互过渡动画：使用 yui.Tabs 时，请务必搭配 yui.TabPanels(active, ...) 渲染内容页，不要手写条件分支硬切，以免丢失翻页动画。
