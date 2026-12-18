@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.4.3 (2026-12-18)
 
 ### MyGo `v1.0.0-beta.14` Upgrade, Virtualized `CodeEditor` & Ergonomics
 - **Dependency Sync (`go.mod`, `README.md`, `website/content/docs/installation*.mdx`)**: Upgraded `github.com/egoist/mygo` from `v1.0.0-beta.13` to `v1.0.0-beta.14` across `go.mod`, `README.md`, and bilingual installation docs.
