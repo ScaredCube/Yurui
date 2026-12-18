@@ -1,0 +1,101 @@
+---
+title: "Alert & Toast"
+description: "Inline Alert banners and stacked Toast notifications with optional action buttons such as Undo."
+chapter: "overlays-feedback"
+story: "alert-toast"
+pkg: "yui"
+sourceFile: "yui/toast.go"
+pkgSymbol: "AlertEl"
+canvasHeight: 400
+keywords: ["alert","toast","notification","undo","通知","横幅"]
+---
+
+## Usage
+
+```go
+// Mount once at window root:
+yui.ToastViewport()
+
+yui.Alert("Success", "All reactive checks passed.").Tone(yui.ToneSuccess).FillWidth()
+
+yui.Button("Show Toast").OnClick(func() {
+	yui.ShowToastAction("Reset", "Counter cleared.", yui.ToneDanger, "Undo", func() {
+		// restore previous state
+	})
+})
+```
+
+## Full Example
+
+```go
+package main
+
+import (
+	"fmt"
+	"log"
+	"strings"
+	"time"
+
+	"github.com/ScaredCube/Yurui/theme"
+	"github.com/ScaredCube/Yurui/yui"
+	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+)
+
+func main() {
+	_ = fmt.Sprintf
+	_ = strings.TrimSpace
+	_ = time.Now
+
+	mygo.App.WhenReady(func() {
+		tok := theme.Dark(theme.PresetLavender)
+		mygo.NewWindow(mygo.WindowOptions{
+			Title:  "Yurui — Alert & Toast",
+			Width:  840,
+			Height: 560,
+			Content: ui.View(func() {
+				theme.Apply(tok)
+				ui.Column().
+					Style(
+						s.Width(s.Fill),
+						s.Height(s.Fill),
+						s.Padding(24),
+						s.Gap(16),
+						s.Background(func() s.Color { return theme.Current().BgCanvas }),
+					).
+					Children(func() {
+						// Mount once at window root:
+						yui.ToastViewport()
+
+						yui.Alert("Success", "All reactive checks passed.").Tone(yui.ToneSuccess).FillWidth()
+
+						yui.Button("Show Toast").OnClick(func() {
+							yui.ShowToastAction("Reset", "Counter cleared.", yui.ToneDanger, "Undo", func() {
+								// restore previous state
+							})
+						})
+					})
+				yui.ToastViewport()
+			}),
+		})
+	})
+	if err := mygo.App.Run(); err != nil {
+		log.Fatal(err)
+	}
+}
+
+```
+
+## API Reference
+
+### Constructors
+
+- `yui.Alert[T, D ui.StringValue](title T, description D) *AlertEl`
+- `yui.ToastViewport()`
+- `yui.ShowToast(title, description string, tone Tone) string`
+- `yui.ShowToastAction(title, description string, tone Tone, actionLabel string, onAction func()) string`
+
+### Methods
+
+- `Alert: .Tone(t Tone) / .Icon(svg) / .Action(fn) / .FillWidth()`

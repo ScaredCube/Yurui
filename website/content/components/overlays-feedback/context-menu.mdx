@@ -1,0 +1,103 @@
+---
+title: "ContextMenu"
+description: "Right-click context menus with section headers, icons, shortcut hints, separators, and danger actions."
+chapter: "overlays-feedback"
+story: "context-menu"
+pkg: "yui"
+sourceFile: "yui/menu.go"
+pkgSymbol: "MenuScope"
+canvasHeight: 320
+keywords: ["contextmenu","menu","rightclick","右键菜单"]
+---
+
+## Usage
+
+```go
+menuOpen := ui.NewSignal(false)
+row := ui.Row().Style(s.Padding(10, 14)).Children(func() {
+	yui.Badge("GET").Tone(yui.ToneSuccess).Mono()
+	ui.Text("/api/users")
+})
+
+yui.ContextMenu(row, menuOpen, func(m *yui.MenuScope) {
+	m.Section("Endpoint")
+	m.ItemIconShortcut(yui.IconCopy(), "Copy Path", "Ctrl+C", func() {})
+	m.Separator()
+	m.DangerItemIcon(yui.IconTrash(), "Delete", func() {})
+})
+```
+
+## Full Example
+
+```go
+package main
+
+import (
+	"fmt"
+	"log"
+	"strings"
+	"time"
+
+	"github.com/ScaredCube/Yurui/theme"
+	"github.com/ScaredCube/Yurui/yui"
+	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+)
+
+func main() {
+	_ = fmt.Sprintf
+	_ = strings.TrimSpace
+	_ = time.Now
+
+	mygo.App.WhenReady(func() {
+		tok := theme.Dark(theme.PresetLavender)
+		mygo.NewWindow(mygo.WindowOptions{
+			Title:  "Yurui — ContextMenu",
+			Width:  840,
+			Height: 560,
+			Content: ui.View(func() {
+				theme.Apply(tok)
+				ui.Column().
+					Style(
+						s.Width(s.Fill),
+						s.Height(s.Fill),
+						s.Padding(24),
+						s.Gap(16),
+						s.Background(func() s.Color { return theme.Current().BgCanvas }),
+					).
+					Children(func() {
+						menuOpen := ui.NewSignal(false)
+						row := ui.Row().Style(s.Padding(10, 14)).Children(func() {
+							yui.Badge("GET").Tone(yui.ToneSuccess).Mono()
+							ui.Text("/api/users")
+						})
+
+						yui.ContextMenu(row, menuOpen, func(m *yui.MenuScope) {
+							m.Section("Endpoint")
+							m.ItemIconShortcut(yui.IconCopy(), "Copy Path", "Ctrl+C", func() {})
+							m.Separator()
+							m.DangerItemIcon(yui.IconTrash(), "Delete", func() {})
+						})
+					})
+				yui.ToastViewport()
+			}),
+		})
+	})
+	if err := mygo.App.Run(); err != nil {
+		log.Fatal(err)
+	}
+}
+
+```
+
+## API Reference
+
+### Constructors
+
+- `yui.ContextMenu(target ui.Element, open *ui.Signal[bool], fn func(m *MenuScope))`
+
+### Methods
+
+- `MenuScope: .Section(title) / .Item(label, fn) / .ItemIcon(svg, label, fn)`
+- `.ItemIconShortcut(svg, label, shortcut, fn) / .DangerItemIcon(svg, label, fn) / .Separator()`

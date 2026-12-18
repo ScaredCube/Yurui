@@ -1,0 +1,103 @@
+---
+title: "Radio & Dropdown"
+description: "支持键盘方向键切换的单选框组，以及支持图标与自定义选项颜色的下拉菜单。"
+chapter: "inputs-selection"
+story: "radio-dropdown"
+pkg: "yui"
+sourceFile: "yui/dropdown.go"
+pkgSymbol: "DropdownEl"
+canvasHeight: 380
+keywords: ["radio","radiogroup","dropdown","select","单选","下拉"]
+---
+
+## 用法
+
+```go
+density := ui.NewSignal("comfortable")
+backendIdx := ui.NewSignal(0)
+
+yui.RadioGroup(func() {
+	yui.Radio(density, "compact", "Compact (28px)")
+	yui.Radio(density, "comfortable", "Comfortable (32px)")
+}).Label("Density")
+
+yui.Dropdown(backendIdx, []string{"WebGL 2", "Direct3D 11", "Metal"}).
+	Icon(yui.IconPanelTop()).
+	Width(180)
+```
+
+## 完整可运行示例
+
+```go
+package main
+
+import (
+	"fmt"
+	"log"
+	"strings"
+	"time"
+
+	"github.com/ScaredCube/Yurui/theme"
+	"github.com/ScaredCube/Yurui/yui"
+	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+)
+
+func main() {
+	_ = fmt.Sprintf
+	_ = strings.TrimSpace
+	_ = time.Now
+
+	mygo.App.WhenReady(func() {
+		tok := theme.Dark(theme.PresetLavender)
+		mygo.NewWindow(mygo.WindowOptions{
+			Title:  "Yurui — Radio & Dropdown",
+			Width:  840,
+			Height: 560,
+			Content: ui.View(func() {
+				theme.Apply(tok)
+				ui.Column().
+					Style(
+						s.Width(s.Fill),
+						s.Height(s.Fill),
+						s.Padding(24),
+						s.Gap(16),
+						s.Background(func() s.Color { return theme.Current().BgCanvas }),
+					).
+					Children(func() {
+						density := ui.NewSignal("comfortable")
+						backendIdx := ui.NewSignal(0)
+
+						yui.RadioGroup(func() {
+							yui.Radio(density, "compact", "Compact (28px)")
+							yui.Radio(density, "comfortable", "Comfortable (32px)")
+						}).Label("Density")
+
+						yui.Dropdown(backendIdx, []string{"WebGL 2", "Direct3D 11", "Metal"}).
+							Icon(yui.IconPanelTop()).
+							Width(180)
+					})
+				yui.ToastViewport()
+			}),
+		})
+	})
+	if err := mygo.App.Run(); err != nil {
+		log.Fatal(err)
+	}
+}
+
+```
+
+## API 参考
+
+### 构造函数
+
+- `yui.Radio[T comparable, V ui.StringValue](selected *ui.Signal[T], value T, label V) *RadioEl`
+- `yui.RadioGroup(fn func()) *RadioGroupEl`
+- `yui.Dropdown(selected *ui.Signal[int], options []string) *DropdownEl`
+
+### 方法
+
+- `RadioGroup: .Row() / .Gap(px) / .Label(string)`
+- `Dropdown: .Icon(svg) / .Mono() / .OptionColor(func(int) s.Color) / .Width(px) / .Size(sz)`

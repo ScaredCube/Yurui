@@ -1,0 +1,109 @@
+---
+title: "IconButton"
+description: "适用于工具栏的紧凑方形图标按钮，支持激活态切换与悬浮提示。"
+chapter: "actions-badges"
+story: "icon-button"
+pkg: "yui"
+sourceFile: "yui/iconbutton.go"
+pkgSymbol: "IconButtonEl"
+canvasHeight: 300
+keywords: ["iconbutton","icon","toolbar","toggle","pin","图标按钮"]
+---
+
+## 用法
+
+```go
+pinned := ui.NewSignal(false)
+
+pin := yui.IconButton("Pin panel", func() *ui.SVG {
+	if pinned.Get() {
+		return yui.IconStarFilled()
+	}
+	return yui.IconStar()
+}).Active(pinned).OnClick(func() {
+	pinned.Set(!pinned.Peek())
+})
+
+yui.Tooltip(pin.Element(), "Pin item")
+yui.IconButton("Run", yui.IconPlay()).Variant(yui.VariantPrimary)
+yui.IconButton("Delete", yui.IconTrash()).Variant(yui.VariantDanger)
+```
+
+## 完整可运行示例
+
+```go
+package main
+
+import (
+	"fmt"
+	"log"
+	"strings"
+	"time"
+
+	"github.com/ScaredCube/Yurui/theme"
+	"github.com/ScaredCube/Yurui/yui"
+	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+)
+
+func main() {
+	_ = fmt.Sprintf
+	_ = strings.TrimSpace
+	_ = time.Now
+
+	mygo.App.WhenReady(func() {
+		tok := theme.Dark(theme.PresetLavender)
+		mygo.NewWindow(mygo.WindowOptions{
+			Title:  "Yurui — IconButton",
+			Width:  840,
+			Height: 560,
+			Content: ui.View(func() {
+				theme.Apply(tok)
+				ui.Column().
+					Style(
+						s.Width(s.Fill),
+						s.Height(s.Fill),
+						s.Padding(24),
+						s.Gap(16),
+						s.Background(func() s.Color { return theme.Current().BgCanvas }),
+					).
+					Children(func() {
+						pinned := ui.NewSignal(false)
+
+						pin := yui.IconButton("Pin panel", func() *ui.SVG {
+							if pinned.Get() {
+								return yui.IconStarFilled()
+							}
+							return yui.IconStar()
+						}).Active(pinned).OnClick(func() {
+							pinned.Set(!pinned.Peek())
+						})
+
+						yui.Tooltip(pin.Element(), "Pin item")
+						yui.IconButton("Run", yui.IconPlay()).Variant(yui.VariantPrimary)
+						yui.IconButton("Delete", yui.IconTrash()).Variant(yui.VariantDanger)
+					})
+				yui.ToastViewport()
+			}),
+		})
+	})
+	if err := mygo.App.Run(); err != nil {
+		log.Fatal(err)
+	}
+}
+
+```
+
+## API 参考
+
+### 构造函数
+
+- `yui.IconButton[L ui.StringValue](label L, icon any) *IconButtonEl`
+- `yui.SidebarToggle(mode *ui.Signal[SidebarMode], modes ...SidebarMode) *IconButtonEl`
+
+### 方法
+
+- `.Variant(v ButtonVariant) / .Size(sz ControlSize)`
+- `.Active(boolOrSignal) / .Disabled(boolOrSignal)`
+- `.OnClick(func()) / .Element() ui.Element`

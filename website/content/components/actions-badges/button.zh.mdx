@@ -1,0 +1,111 @@
+---
+title: "Button"
+description: "支持多种样式变体、加载状态、前后置图标与自然按压回弹反馈的按钮组件。"
+chapter: "actions-badges"
+story: "button"
+pkg: "yui"
+sourceFile: "yui/button.go"
+pkgSymbol: "ButtonEl"
+canvasHeight: 380
+keywords: ["button","primary","ghost","danger","loading","icon","按钮"]
+---
+
+## 用法
+
+```go
+count := ui.NewSignal(0)
+loading := ui.NewSignal(false)
+
+ui.Row().Style(s.Align(s.Center), s.Wrap(true), s.Gap(10)).Children(func() {
+	yui.PrimaryButton(func() string {
+		return fmt.Sprintf("Primary (%d)", count.Get())
+	}).OnClick(func() { count.Set(count.Peek() + 1) })
+
+	yui.Button("Secondary").Icon(yui.IconPlus())
+	yui.GhostButton("Ghost").TrailingIcon(yui.IconChevronRight())
+	yui.DangerButton("Reset").OnClick(func() { count.Set(0) })
+	yui.PrimaryButton("Save").Loading(loading).Size(yui.SizeLG)
+})
+```
+
+## 完整可运行示例
+
+```go
+package main
+
+import (
+	"fmt"
+	"log"
+	"strings"
+	"time"
+
+	"github.com/ScaredCube/Yurui/theme"
+	"github.com/ScaredCube/Yurui/yui"
+	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+)
+
+func main() {
+	_ = fmt.Sprintf
+	_ = strings.TrimSpace
+	_ = time.Now
+
+	mygo.App.WhenReady(func() {
+		tok := theme.Dark(theme.PresetLavender)
+		mygo.NewWindow(mygo.WindowOptions{
+			Title:  "Yurui — Button",
+			Width:  840,
+			Height: 560,
+			Content: ui.View(func() {
+				theme.Apply(tok)
+				ui.Column().
+					Style(
+						s.Width(s.Fill),
+						s.Height(s.Fill),
+						s.Padding(24),
+						s.Gap(16),
+						s.Background(func() s.Color { return theme.Current().BgCanvas }),
+					).
+					Children(func() {
+						count := ui.NewSignal(0)
+						loading := ui.NewSignal(false)
+
+						ui.Row().Style(s.Align(s.Center), s.Wrap(true), s.Gap(10)).Children(func() {
+							yui.PrimaryButton(func() string {
+								return fmt.Sprintf("Primary (%d)", count.Get())
+							}).OnClick(func() { count.Set(count.Peek() + 1) })
+
+							yui.Button("Secondary").Icon(yui.IconPlus())
+							yui.GhostButton("Ghost").TrailingIcon(yui.IconChevronRight())
+							yui.DangerButton("Reset").OnClick(func() { count.Set(0) })
+							yui.PrimaryButton("Save").Loading(loading).Size(yui.SizeLG)
+						})
+					})
+				yui.ToastViewport()
+			}),
+		})
+	})
+	if err := mygo.App.Run(); err != nil {
+		log.Fatal(err)
+	}
+}
+
+```
+
+## API 参考
+
+### 构造函数
+
+- `yui.Button[V ui.StringValue](label V) *ButtonEl`
+- `yui.PrimaryButton[V ui.StringValue](label V) *ButtonEl`
+- `yui.GhostButton[V ui.StringValue](label V) *ButtonEl`
+- `yui.DangerButton[V ui.StringValue](label V) *ButtonEl`
+
+### 方法
+
+- `.Variant(VariantSecondary | VariantPrimary | VariantGhost | VariantDanger)`
+- `.Size(SizeSM | SizeMD | SizeLG)`
+- `.Icon(icon) / .TrailingIcon(icon)`
+- `.Loading(boolOrSignal) / .Disabled(boolOrSignal)`
+- `.OnClick(func()) / .FillWidth() / .Width(px)`

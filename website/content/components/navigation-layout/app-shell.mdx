@@ -1,0 +1,107 @@
+---
+title: "AppShell & Chrome"
+description: "Desktop application frame combining a top Toolbar, responsive Sidebar, main PageHeader, and toggleable Inspector."
+chapter: "navigation-layout"
+story: "app-shell"
+pkg: "yui"
+sourceFile: "yui/layout.go"
+pkgSymbol: "AppShellEl"
+canvasHeight: 380
+keywords: ["appshell","toolbar","pageheader","inspector","框架"]
+---
+
+## Usage
+
+```go
+inspectorOpen := ui.NewSignal(true)
+
+yui.AppShell(func(sh *yui.AppShellScope) {
+	sh.Top(func() {
+		yui.Toolbar().Compact().Leading(func() { yui.Badge("AppShell") })
+	})
+	sh.Main(func() {
+		yui.PageHeader("Canvas", "Main area resizes smoothly").BorderBottom(true)
+	})
+	sh.Inspector(inspectorOpen, func() {
+		ui.Text("Properties & metadata")
+	})
+}).InspectorWidth(210)
+```
+
+## Full Example
+
+```go
+package main
+
+import (
+	"fmt"
+	"log"
+	"strings"
+	"time"
+
+	"github.com/ScaredCube/Yurui/theme"
+	"github.com/ScaredCube/Yurui/yui"
+	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+)
+
+func main() {
+	_ = fmt.Sprintf
+	_ = strings.TrimSpace
+	_ = time.Now
+
+	mygo.App.WhenReady(func() {
+		tok := theme.Dark(theme.PresetLavender)
+		mygo.NewWindow(mygo.WindowOptions{
+			Title:  "Yurui — AppShell & Chrome",
+			Width:  840,
+			Height: 560,
+			Content: ui.View(func() {
+				theme.Apply(tok)
+				ui.Column().
+					Style(
+						s.Width(s.Fill),
+						s.Height(s.Fill),
+						s.Padding(24),
+						s.Gap(16),
+						s.Background(func() s.Color { return theme.Current().BgCanvas }),
+					).
+					Children(func() {
+						inspectorOpen := ui.NewSignal(true)
+
+						yui.AppShell(func(sh *yui.AppShellScope) {
+							sh.Top(func() {
+								yui.Toolbar().Compact().Leading(func() { yui.Badge("AppShell") })
+							})
+							sh.Main(func() {
+								yui.PageHeader("Canvas", "Main area resizes smoothly").BorderBottom(true)
+							})
+							sh.Inspector(inspectorOpen, func() {
+								ui.Text("Properties & metadata")
+							})
+						}).InspectorWidth(210)
+					})
+				yui.ToastViewport()
+			}),
+		})
+	})
+	if err := mygo.App.Run(); err != nil {
+		log.Fatal(err)
+	}
+}
+
+```
+
+## API Reference
+
+### Constructors
+
+- `yui.AppShell(fn func(sh *AppShellScope)) *AppShellEl`
+- `yui.Toolbar() *ToolbarEl`
+- `yui.PageHeader[T, S ui.StringValue](title T, subtitle S) *PageHeaderEl`
+
+### Methods
+
+- `AppShellScope: .Top(fn) / .Sidebar(fn) / .Main(fn) / .Inspector(open, fn) / .InspectorElement()`
+- `AppShellEl: .InspectorWidth(px) / .InspectorResizable(sig, min, max) / .ResponsiveSidebar(mode, compactBelow, collapseBelow)`

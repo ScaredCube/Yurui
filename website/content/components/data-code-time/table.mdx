@@ -1,0 +1,115 @@
+---
+title: "Table"
+description: "Typed virtualized table with resizable columns, row selection, context menus, and scroll state tracking."
+chapter: "data-code-time"
+story: "table"
+pkg: "yui"
+sourceFile: "yui/table.go"
+pkgSymbol: "TableEl"
+canvasHeight: 330
+keywords: ["table","virtual","grid","columns","表格"]
+---
+
+## Usage
+
+```go
+type HeaderRow struct{ Name, Value string }
+rows := []HeaderRow{
+	{"Content-Type", "application/json; charset=utf-8"},
+	{"Cache-Control", "no-store"},
+}
+cols := []ui.TableColumn{
+	{Title: "Header", Width: 200},
+	{Title: "Value", MinWidth: 240},
+}
+sel := ui.NewSignal("")
+
+yui.Table(rows, func(r HeaderRow) string { return r.Name }, cols, func(r HeaderRow, col int) {
+	if col == 0 {
+		ui.Text(r.Name)
+	} else {
+		ui.Text(r.Value)
+	}
+}).Select(sel).Height(220).FillWidth()
+```
+
+## Full Example
+
+```go
+package main
+
+import (
+	"fmt"
+	"log"
+	"strings"
+	"time"
+
+	"github.com/ScaredCube/Yurui/theme"
+	"github.com/ScaredCube/Yurui/yui"
+	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+)
+
+func main() {
+	_ = fmt.Sprintf
+	_ = strings.TrimSpace
+	_ = time.Now
+
+	mygo.App.WhenReady(func() {
+		tok := theme.Dark(theme.PresetLavender)
+		mygo.NewWindow(mygo.WindowOptions{
+			Title:  "Yurui — Table",
+			Width:  840,
+			Height: 560,
+			Content: ui.View(func() {
+				theme.Apply(tok)
+				ui.Column().
+					Style(
+						s.Width(s.Fill),
+						s.Height(s.Fill),
+						s.Padding(24),
+						s.Gap(16),
+						s.Background(func() s.Color { return theme.Current().BgCanvas }),
+					).
+					Children(func() {
+						type HeaderRow struct{ Name, Value string }
+						rows := []HeaderRow{
+							{"Content-Type", "application/json; charset=utf-8"},
+							{"Cache-Control", "no-store"},
+						}
+						cols := []ui.TableColumn{
+							{Title: "Header", Width: 200},
+							{Title: "Value", MinWidth: 240},
+						}
+						sel := ui.NewSignal("")
+
+						yui.Table(rows, func(r HeaderRow) string { return r.Name }, cols, func(r HeaderRow, col int) {
+							if col == 0 {
+								ui.Text(r.Name)
+							} else {
+								ui.Text(r.Value)
+							}
+						}).Select(sel).Height(220).FillWidth()
+					})
+				yui.ToastViewport()
+			}),
+		})
+	})
+	if err := mygo.App.Run(); err != nil {
+		log.Fatal(err)
+	}
+}
+
+```
+
+## API Reference
+
+### Constructors
+
+- `yui.Table[T any, K comparable, V ui.ListValue[T]](items V, key func(T) K, cols []ui.TableColumn, cell func(item T, col int)) *TableEl[T, K]`
+
+### Methods
+
+- `.Select(*ui.Signal[K]) / .OnActivate(func(T)) / .RowMenu(func(*MenuScope, T))`
+- `.Height(px) / .Fill() / .FillWidth() / .Borderless() / .TrackScroll(*ui.ScrollState)`

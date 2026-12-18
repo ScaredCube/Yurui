@@ -1,0 +1,138 @@
+---
+title: "EditTable & InlineInput"
+description: "支持行内直接编辑的表格，每行内置启用勾选框、可调列宽、删除按钮与底部新增操作。"
+chapter: "data-code-time"
+story: "edit-table"
+pkg: "yui"
+sourceFile: "yui/edittable.go"
+pkgSymbol: "EditTableEl"
+canvasHeight: 360
+keywords: ["edittable","inlineinput","grid","crud","可编辑表格"]
+---
+
+## 用法
+
+```go
+type Param struct {
+	ID      int
+	Key     *ui.Signal[string]
+	Value   *ui.Signal[string]
+	Enabled *ui.Signal[bool]
+}
+
+params := ui.NewSignalFunc([]Param{
+	{ID: 1, Key: ui.NewSignal("page"), Value: ui.NewSignal("1"), Enabled: ui.NewSignal(true)},
+}, nil)
+
+cols := []yui.EditColumn{
+	{Title: "Key", Width: 160, MinWidth: 90},
+	{Title: "Value", Width: 190, MinWidth: 110},
+	{Title: "Description", Grow: 1, MinWidth: 120},
+}
+
+yui.EditTable(params, func(p Param) int { return p.ID }, cols,
+	func(p Param) yui.EditRowMeta {
+		return yui.EditRowMeta{Enabled: p.Enabled, OnDelete: func() { /* delete */ }}
+	},
+	func(p Param, col int) {
+		if col == 0 {
+			yui.InlineInput(p.Key).Monospace()
+			return
+		}
+		yui.InlineInput(p.Value).Monospace()
+	},
+).MaxHeight(260).AddAction("+ Add Parameter", func() { /* append */ })
+```
+
+## 完整可运行示例
+
+```go
+package main
+
+import (
+	"fmt"
+	"log"
+	"strings"
+	"time"
+
+	"github.com/ScaredCube/Yurui/theme"
+	"github.com/ScaredCube/Yurui/yui"
+	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+)
+
+func main() {
+	_ = fmt.Sprintf
+	_ = strings.TrimSpace
+	_ = time.Now
+
+	mygo.App.WhenReady(func() {
+		tok := theme.Dark(theme.PresetLavender)
+		mygo.NewWindow(mygo.WindowOptions{
+			Title:  "Yurui — EditTable & InlineInput",
+			Width:  840,
+			Height: 560,
+			Content: ui.View(func() {
+				theme.Apply(tok)
+				ui.Column().
+					Style(
+						s.Width(s.Fill),
+						s.Height(s.Fill),
+						s.Padding(24),
+						s.Gap(16),
+						s.Background(func() s.Color { return theme.Current().BgCanvas }),
+					).
+					Children(func() {
+						type Param struct {
+							ID      int
+							Key     *ui.Signal[string]
+							Value   *ui.Signal[string]
+							Enabled *ui.Signal[bool]
+						}
+
+						params := ui.NewSignalFunc([]Param{
+							{ID: 1, Key: ui.NewSignal("page"), Value: ui.NewSignal("1"), Enabled: ui.NewSignal(true)},
+						}, nil)
+
+						cols := []yui.EditColumn{
+							{Title: "Key", Width: 160, MinWidth: 90},
+							{Title: "Value", Width: 190, MinWidth: 110},
+							{Title: "Description", Grow: 1, MinWidth: 120},
+						}
+
+						yui.EditTable(params, func(p Param) int { return p.ID }, cols,
+							func(p Param) yui.EditRowMeta {
+								return yui.EditRowMeta{Enabled: p.Enabled, OnDelete: func() { /* delete */ }}
+							},
+							func(p Param, col int) {
+								if col == 0 {
+									yui.InlineInput(p.Key).Monospace()
+									return
+								}
+								yui.InlineInput(p.Value).Monospace()
+							},
+						).MaxHeight(260).AddAction("+ Add Parameter", func() { /* append */ })
+					})
+				yui.ToastViewport()
+			}),
+		})
+	})
+	if err := mygo.App.Run(); err != nil {
+		log.Fatal(err)
+	}
+}
+
+```
+
+## API 参考
+
+### 构造函数
+
+- `yui.EditTable[T any, K comparable, V ui.ListValue[T]](items V, key func(T) K, cols []EditColumn, rowMeta func(T) EditRowMeta, cell func(T, int)) *EditTableEl`
+- `yui.InlineInput(value *ui.Signal[string]) *InlineInputEl`
+
+### 方法
+
+- `.MaxHeight(px) / .TrackScroll(*ui.ScrollState)`
+- `.AddAction(label, onAdd) / .Footer(fn) / .Element()`

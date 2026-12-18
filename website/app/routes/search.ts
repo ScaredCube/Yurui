@@ -1,7 +1,7 @@
 import { createI18nSearchAPI, type AdvancedIndex } from 'fumadocs-core/search/server';
-import { CHAPTERS, STORIES } from '~/data/components';
-import { i18n, localePath } from '~/lib/i18n';
-import { source } from '~/lib/source';
+import { getChapterMeta } from '~/lib/chapters';
+import { i18n } from '~/lib/i18n';
+import { componentsSource, source } from '~/lib/source';
 
 type I18nAdvancedIndex = AdvancedIndex & { locale: string };
 
@@ -22,29 +22,19 @@ async function buildAllIndexes(): Promise<I18nAdvancedIndex[]> {
       });
     }
 
-    for (const st of STORIES) {
-      const ch = CHAPTERS.find((c) => c.id === st.chapterId);
-      const loc = locale === 'zh' ? 'zh' : 'en';
-      const url = localePath(loc, `/components/${st.chapterId}/${st.slug}`);
+    const loc = locale === 'zh' ? 'zh' : 'en';
+    const componentPages = componentsSource.getPages(locale);
+    for (const page of componentPages) {
+      const loaded = await page.data.load();
+      const ch = getChapterMeta(page.data.chapter);
       indexes.push({
-        id: `component:${loc}:${st.id}`,
-        title: st.title[loc],
-        description: st.summary[loc],
+        id: `component:${loc}:${page.data.story}`,
+        title: page.data.title,
+        description: page.data.description,
         breadcrumbs: ch ? [loc === 'zh' ? '组件画廊' : 'Components', ch.title[loc]] : undefined,
-        url,
+        url: page.url,
         locale: loc,
-        structuredData: {
-          headings: [
-            { id: 'constructors', content: st.constructors.join(' ') },
-            { id: 'methods', content: st.methods.join(' ') },
-          ],
-          contents: [
-            {
-              heading: 'constructors',
-              content: `${st.summary[loc]} ${st.pkgSymbol} ${st.sourceFile} ${st.keywords.join(' ')}`,
-            },
-          ],
-        },
+        structuredData: loaded.structuredData,
       });
     }
   }

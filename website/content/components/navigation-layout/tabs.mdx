@@ -1,0 +1,99 @@
+---
+title: "Tabs & TabPanels"
+description: "Segmented tab bar with a sliding active indicator, paired with TabPanels for smooth directional page transitions."
+chapter: "navigation-layout"
+story: "tabs"
+pkg: "yui"
+sourceFile: "yui/tabs.go"
+pkgSymbol: "TabsEl"
+canvasHeight: 360
+keywords: ["tabs","segmented","tabpanels","标签页","切换"]
+---
+
+## Usage
+
+```go
+active := ui.NewSignal(0)
+
+yui.Tabs(active, "Overview", "Tokens", "Physics", "Accessibility")
+yui.TabPanels(active, func(idx int) {
+	// Renders each panel with directional spring slide
+	yui.Card().FillWidth().Children(func() {
+		ui.Text(fmt.Sprintf("Panel #%d", idx))
+	})
+})
+```
+
+## Full Example
+
+```go
+package main
+
+import (
+	"fmt"
+	"log"
+	"strings"
+	"time"
+
+	"github.com/ScaredCube/Yurui/theme"
+	"github.com/ScaredCube/Yurui/yui"
+	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+)
+
+func main() {
+	_ = fmt.Sprintf
+	_ = strings.TrimSpace
+	_ = time.Now
+
+	mygo.App.WhenReady(func() {
+		tok := theme.Dark(theme.PresetLavender)
+		mygo.NewWindow(mygo.WindowOptions{
+			Title:  "Yurui — Tabs & TabPanels",
+			Width:  840,
+			Height: 560,
+			Content: ui.View(func() {
+				theme.Apply(tok)
+				ui.Column().
+					Style(
+						s.Width(s.Fill),
+						s.Height(s.Fill),
+						s.Padding(24),
+						s.Gap(16),
+						s.Background(func() s.Color { return theme.Current().BgCanvas }),
+					).
+					Children(func() {
+						active := ui.NewSignal(0)
+
+						yui.Tabs(active, "Overview", "Tokens", "Physics", "Accessibility")
+						yui.TabPanels(active, func(idx int) {
+							// Renders each panel with directional spring slide
+							yui.Card().FillWidth().Children(func() {
+								ui.Text(fmt.Sprintf("Panel #%d", idx))
+							})
+						})
+					})
+				yui.ToastViewport()
+			}),
+		})
+	})
+	if err := mygo.App.Run(); err != nil {
+		log.Fatal(err)
+	}
+}
+
+```
+
+## API Reference
+
+### Constructors
+
+- `yui.Tabs(active *ui.Signal[int], items ...string) *TabsEl`
+- `yui.TabsWithIcons(active *ui.Signal[int], items ...TabItem) *TabsEl`
+- `yui.TabPanels(active ui.Reader[int], render func(index int)) *TabPanelsEl`
+
+### Methods
+
+- `Tabs: .Size(sz ControlSize) / .FullWidth() / .OnChange(func())`
+- `TabPanels: .Fill() / .Height(px) / .Distance(px)`

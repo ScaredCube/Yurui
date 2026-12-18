@@ -1,0 +1,100 @@
+---
+title: "Switch & Checkbox"
+description: "Animated pill switches and tri-state checkboxes (off, on, and mixed) with smooth spring feedback."
+chapter: "inputs-selection"
+story: "switch-checkbox"
+pkg: "yui"
+sourceFile: "yui/switch.go"
+pkgSymbol: "SwitchEl"
+canvasHeight: 360
+keywords: ["switch","toggle","checkbox","tristate","mixed","开关","复选框"]
+---
+
+## Usage
+
+```go
+enabled := ui.NewSignal(true)
+state := ui.NewSignal(ui.CheckMixed)
+
+yui.Switch(enabled, "Spring Physics").Size(yui.SizeMD)
+yui.CheckboxState(state, "All Modules").OnChange(func() {
+	if state.Peek() == ui.CheckOn {
+		// select all children
+	}
+})
+```
+
+## Full Example
+
+```go
+package main
+
+import (
+	"fmt"
+	"log"
+	"strings"
+	"time"
+
+	"github.com/ScaredCube/Yurui/theme"
+	"github.com/ScaredCube/Yurui/yui"
+	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+)
+
+func main() {
+	_ = fmt.Sprintf
+	_ = strings.TrimSpace
+	_ = time.Now
+
+	mygo.App.WhenReady(func() {
+		tok := theme.Dark(theme.PresetLavender)
+		mygo.NewWindow(mygo.WindowOptions{
+			Title:  "Yurui — Switch & Checkbox",
+			Width:  840,
+			Height: 560,
+			Content: ui.View(func() {
+				theme.Apply(tok)
+				ui.Column().
+					Style(
+						s.Width(s.Fill),
+						s.Height(s.Fill),
+						s.Padding(24),
+						s.Gap(16),
+						s.Background(func() s.Color { return theme.Current().BgCanvas }),
+					).
+					Children(func() {
+						enabled := ui.NewSignal(true)
+						state := ui.NewSignal(ui.CheckMixed)
+
+						yui.Switch(enabled, "Spring Physics").Size(yui.SizeMD)
+						yui.CheckboxState(state, "All Modules").OnChange(func() {
+							if state.Peek() == ui.CheckOn {
+								// select all children
+							}
+						})
+					})
+				yui.ToastViewport()
+			}),
+		})
+	})
+	if err := mygo.App.Run(); err != nil {
+		log.Fatal(err)
+	}
+}
+
+```
+
+## API Reference
+
+### Constructors
+
+- `yui.Switch[V ui.StringValue](on *ui.Signal[bool], label V) *SwitchEl`
+- `yui.Checkbox[V ui.StringValue](checked *ui.Signal[bool], label V) *CheckboxEl`
+- `yui.CheckboxState[V ui.StringValue](state *ui.Signal[ui.CheckState], label V) *CheckboxEl`
+
+### Methods
+
+- `.Size(SizeSM | SizeMD | SizeLG)`
+- `.Text(text) / .Label(a11yLabel)`
+- `.Disabled(boolOrSignal) / .OnChange(func())`

@@ -1,6 +1,5 @@
 import { glob } from 'node:fs/promises';
 import type { Config } from '@react-router/dev/config';
-import { COMPONENT_ROUTE_SEEDS } from './app/data/component-slugs';
 
 function normalizeBasename(raw?: string): string {
   if (!raw || raw.trim() === '' || raw.trim() === '/') return '/';
@@ -21,12 +20,16 @@ export default {
       paths.add(`${prefix}/components`);
       paths.add(`${prefix}/playground`);
       paths.add(`${prefix}/docs`);
+    }
 
-      for (const item of COMPONENT_ROUTE_SEEDS) {
-        const compPath = `${prefix}/components/${item.chapter}/${item.story}`;
-        paths.add(compPath);
-        paths.add(`${compPath}.md`);
-      }
+    for await (const file of glob('**/*.mdx', { cwd: 'content/components' })) {
+      const normalized = file.replaceAll('\\', '/');
+      const isZh = normalized.endsWith('.zh.mdx');
+      const slug = normalized.replace(/(\.zh)?\.mdx$/, '');
+      const prefix = isZh ? '/zh' : '';
+      const compPath = `${prefix}/components/${slug}`;
+      paths.add(compPath);
+      paths.add(`${compPath}.md`);
     }
 
     for await (const file of glob('**/*.mdx', { cwd: 'content/docs' })) {

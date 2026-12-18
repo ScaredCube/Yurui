@@ -1,5 +1,4 @@
-import { serveComponentMarkdown } from '~/lib/llms-components';
-import { docsLlms } from '~/lib/source';
+import { componentsLlms, docsLlms } from '~/lib/source';
 
 export async function loader({ request }: { request: Request }) {
   const url = new URL(request.url);
@@ -8,7 +7,8 @@ export async function loader({ request }: { request: Request }) {
     base && url.pathname.startsWith(base)
       ? url.pathname.slice(base.length) || '/'
       : url.pathname;
-  const compRes = serveComponentMarkdown(pathname);
+
+  const compRes = await componentsLlms.serve(pathname);
   if (compRes) return compRes;
 
   const docRes = await docsLlms.serve(pathname);

@@ -2,40 +2,44 @@ import { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { Search } from 'lucide-react';
 import { SiteHeader } from '~/components/site-header';
-import { CHAPTERS, getStoriesByChapter } from '~/data/components';
-import { UI_COPY, localePath, resolveLocale } from '~/lib/i18n';
+import { UI_COPY, resolveLocale } from '~/lib/i18n';
+import { getChapterGroups } from '~/lib/source';
 
 export function meta() {
   return [{ title: 'Components — Yurui' }];
 }
 
-export default function ComponentsIndexPage() {
+export async function loader({ params }: { params: { lang?: string } }) {
+  const locale = resolveLocale(params.lang);
+  return {
+    locale,
+    groups: getChapterGroups(locale),
+  };
+}
+
+export default function ComponentsIndexPage({
+  loaderData,
+}: {
+  loaderData: Awaited<ReturnType<typeof loader>>;
+}) {
   const { lang } = useParams();
-  const locale = resolveLocale(lang);
+  const locale = loaderData?.locale ?? resolveLocale(lang);
   const t = UI_COPY[locale].componentsPage;
   const [query, setQuery] = useState('');
 
   const filteredByChapter = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return CHAPTERS.map((chap) => {
-      const items = getStoriesByChapter(chap.id).filter((st) => {
-        if (!q) return true;
-        const hay = [
-          st.title.en,
-          st.title.zh,
-          st.summary.en,
-          st.summary.zh,
-          st.pkgSymbol,
-          st.sourceFile,
-          ...st.keywords,
-        ]
-          .join(' ')
-          .toLowerCase();
-        return hay.includes(q);
-      });
-      return { chapter: chap, items };
-    }).filter((group) => group.items.length > 0);
-  }, [query]);
+    return (loaderData?.groups ?? [])
+      .map(({ chapter, stories }) => {
+        const items = stories.filter((st) => {
+          if (!q) return true;
+          const hay = [st.title, st.description, st.chapter, st.story].join(' ').toLowerCase();
+          return hay.includes(q);
+        });
+        return { chapter, items };
+      })
+      .filter((group) => group.items.length > 0);
+  }, [loaderData?.groups, query]);
 
   return (
     <div className="min-h-dvh bg-[var(--yurui-bg-canvas)] text-[var(--yurui-text-primary)]">
@@ -86,11 +90,11 @@ export default function ComponentsIndexPage() {
                 <div className="flex flex-wrap gap-2 md:col-span-7">
                   {items.map((st) => (
                     <Link
-                      key={st.id}
-                      to={localePath(locale, `/components/${st.chapterId}/${st.slug}`)}
+                      key={st.story}
+                      to={st.url}
                       className="yurui-control inline-flex items-center gap-1.5 border border-[var(--yurui-border-subtle)] bg-[var(--yurui-bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--yurui-text-primary)] transition-colors hover:border-[var(--yurui-accent)] hover:bg-[var(--yurui-bg-hover)]"
                     >
-                      <span>{st.title[locale]}</span>
+                      <span>{st.title}</span>
                     </Link>
                   ))}
                 </div>

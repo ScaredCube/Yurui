@@ -1,0 +1,99 @@
+---
+title: "Drawer"
+description: "Slide-over panels anchored to the left, right, or bottom edge, with a scrollable body and pinned footer."
+chapter: "overlays-feedback"
+story: "drawer"
+pkg: "yui"
+sourceFile: "yui/drawer.go"
+pkgSymbol: "DrawerScope"
+canvasHeight: 340
+keywords: ["drawer","sheet","slideover","抽屉","底部面板"]
+---
+
+## Usage
+
+```go
+open := ui.NewSignal(false)
+
+yui.PrimaryButton("Right Drawer").OnClick(func() { open.Set(true) })
+
+yui.Drawer(open, func(d *yui.DrawerScope) {
+	d.Side(yui.DrawerRight).Size(320)
+	d.Header("Inspector Drawer", "Anchored to the right edge.")
+	d.Body(func() { ui.Text("Drawer body content") })
+	d.Footer(func() { yui.PrimaryButton("Done").OnClick(d.Close) })
+})
+```
+
+## Full Example
+
+```go
+package main
+
+import (
+	"fmt"
+	"log"
+	"strings"
+	"time"
+
+	"github.com/ScaredCube/Yurui/theme"
+	"github.com/ScaredCube/Yurui/yui"
+	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+)
+
+func main() {
+	_ = fmt.Sprintf
+	_ = strings.TrimSpace
+	_ = time.Now
+
+	mygo.App.WhenReady(func() {
+		tok := theme.Dark(theme.PresetLavender)
+		mygo.NewWindow(mygo.WindowOptions{
+			Title:  "Yurui — Drawer",
+			Width:  840,
+			Height: 560,
+			Content: ui.View(func() {
+				theme.Apply(tok)
+				ui.Column().
+					Style(
+						s.Width(s.Fill),
+						s.Height(s.Fill),
+						s.Padding(24),
+						s.Gap(16),
+						s.Background(func() s.Color { return theme.Current().BgCanvas }),
+					).
+					Children(func() {
+						open := ui.NewSignal(false)
+
+						yui.PrimaryButton("Right Drawer").OnClick(func() { open.Set(true) })
+
+						yui.Drawer(open, func(d *yui.DrawerScope) {
+							d.Side(yui.DrawerRight).Size(320)
+							d.Header("Inspector Drawer", "Anchored to the right edge.")
+							d.Body(func() { ui.Text("Drawer body content") })
+							d.Footer(func() { yui.PrimaryButton("Done").OnClick(d.Close) })
+						})
+					})
+				yui.ToastViewport()
+			}),
+		})
+	})
+	if err := mygo.App.Run(); err != nil {
+		log.Fatal(err)
+	}
+}
+
+```
+
+## API Reference
+
+### Constructors
+
+- `yui.Drawer(open *ui.Signal[bool], fn func(d *DrawerScope))`
+
+### Methods
+
+- `.Side(DrawerRight | DrawerLeft | DrawerBottom) / .Size(px)`
+- `.Header(title, desc) / .Body(fn) / .Footer(fn) / .Close()`

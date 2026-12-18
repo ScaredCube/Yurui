@@ -1,0 +1,100 @@
+---
+title: "CodeEditor & CodeView"
+description: "等宽代码编辑器与只读代码视图，支持 JSON、HTTP、Go 语法高亮、括号自动配对、JSON 格式化与一键复制。"
+chapter: "data-code-time"
+story: "code-editor"
+pkg: "yui"
+sourceFile: "yui/codeeditor.go"
+pkgSymbol: "CodeEditorEl"
+canvasHeight: 440
+keywords: ["codeeditor","codeview","json","http","syntax","代码编辑器"]
+---
+
+## 用法
+
+```go
+src := ui.NewSignal("{\n  \"service\": \"yurui\"\n}")
+
+yui.CodeEditor(src, yui.LangJSON).
+	Title("request.json").
+	Height(200)
+
+yui.CodeView("HTTP/1.1 200 OK\nContent-Type: application/json", yui.LangHTTP).
+	Title("response.http").
+	Height(150)
+```
+
+## 完整可运行示例
+
+```go
+package main
+
+import (
+	"fmt"
+	"log"
+	"strings"
+	"time"
+
+	"github.com/ScaredCube/Yurui/theme"
+	"github.com/ScaredCube/Yurui/yui"
+	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+)
+
+func main() {
+	_ = fmt.Sprintf
+	_ = strings.TrimSpace
+	_ = time.Now
+
+	mygo.App.WhenReady(func() {
+		tok := theme.Dark(theme.PresetLavender)
+		mygo.NewWindow(mygo.WindowOptions{
+			Title:  "Yurui — CodeEditor & CodeView",
+			Width:  840,
+			Height: 560,
+			Content: ui.View(func() {
+				theme.Apply(tok)
+				ui.Column().
+					Style(
+						s.Width(s.Fill),
+						s.Height(s.Fill),
+						s.Padding(24),
+						s.Gap(16),
+						s.Background(func() s.Color { return theme.Current().BgCanvas }),
+					).
+					Children(func() {
+						src := ui.NewSignal("{\n  \"service\": \"yurui\"\n}")
+
+						yui.CodeEditor(src, yui.LangJSON).
+							Title("request.json").
+							Height(200)
+
+						yui.CodeView("HTTP/1.1 200 OK\nContent-Type: application/json", yui.LangHTTP).
+							Title("response.http").
+							Height(150)
+					})
+				yui.ToastViewport()
+			}),
+		})
+	})
+	if err := mygo.App.Run(); err != nil {
+		log.Fatal(err)
+	}
+}
+
+```
+
+## API 参考
+
+### 构造函数
+
+- `yui.CodeEditor(value *ui.Signal[string], lang CodeLang) *CodeEditorEl`
+- `yui.CodeView[V ui.StringValue](code V, lang CodeLang) *CodeEditorEl`
+
+### 方法
+
+- `.Title(t) / .Placeholder(p) / .HideHeader()`
+- `.Height(px) / .MinHeight(px) / .Fill() / .FillWidth()`
+- `.ReadOnly(ro) / .Disabled(d) / .Invalid(bad)`
+- `.TrackScroll(*ui.ScrollState) / .ValidJSON() bool / .OnChange(func())`

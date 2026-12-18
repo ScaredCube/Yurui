@@ -1,0 +1,104 @@
+---
+title: "TextArea"
+description: "支持独立滚动、错误校验状态与辅助提示文字的多行文本输入框。"
+chapter: "inputs-selection"
+story: "textarea"
+pkg: "yui"
+sourceFile: "yui/textarea.go"
+pkgSymbol: "TextAreaEl"
+canvasHeight: 300
+keywords: ["textarea","multiline","notes","validation","文本域"]
+---
+
+## 用法
+
+```go
+notes := ui.NewSignal("Clean, responsive native desktop UI.")
+errShort := ui.NewMemo(func() bool {
+	return len(strings.TrimSpace(notes.Get())) < 12
+})
+
+yui.Field("Notes", "Minimum 12 characters", errShort, func() {
+	yui.TextArea(notes).
+		Placeholder("Describe changes...").
+		Height(120).
+		Invalid(errShort).
+		FillWidth()
+})
+```
+
+## 完整可运行示例
+
+```go
+package main
+
+import (
+	"fmt"
+	"log"
+	"strings"
+	"time"
+
+	"github.com/ScaredCube/Yurui/theme"
+	"github.com/ScaredCube/Yurui/yui"
+	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+)
+
+func main() {
+	_ = fmt.Sprintf
+	_ = strings.TrimSpace
+	_ = time.Now
+
+	mygo.App.WhenReady(func() {
+		tok := theme.Dark(theme.PresetLavender)
+		mygo.NewWindow(mygo.WindowOptions{
+			Title:  "Yurui — TextArea",
+			Width:  840,
+			Height: 560,
+			Content: ui.View(func() {
+				theme.Apply(tok)
+				ui.Column().
+					Style(
+						s.Width(s.Fill),
+						s.Height(s.Fill),
+						s.Padding(24),
+						s.Gap(16),
+						s.Background(func() s.Color { return theme.Current().BgCanvas }),
+					).
+					Children(func() {
+						notes := ui.NewSignal("Clean, responsive native desktop UI.")
+						errShort := ui.NewMemo(func() bool {
+							return len(strings.TrimSpace(notes.Get())) < 12
+						})
+
+						yui.Field("Notes", "Minimum 12 characters", errShort, func() {
+							yui.TextArea(notes).
+								Placeholder("Describe changes...").
+								Height(120).
+								Invalid(errShort).
+								FillWidth()
+						})
+					})
+				yui.ToastViewport()
+			}),
+		})
+	})
+	if err := mygo.App.Run(); err != nil {
+		log.Fatal(err)
+	}
+}
+
+```
+
+## API 参考
+
+### 构造函数
+
+- `yui.TextArea(value *ui.Signal[string]) *TextAreaEl`
+
+### 方法
+
+- `.Placeholder(p) / .Label(l) / .Monospace()`
+- `.Invalid(boolOrSignal) / .Disabled(boolOrSignal) / .ReadOnly(boolOrSignal)`
+- `.Height(px) / .MinHeight(px) / .FillWidth() / .TrackScroll(*ui.ScrollState)`

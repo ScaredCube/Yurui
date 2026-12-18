@@ -1,0 +1,105 @@
+---
+title: "Popover & Tooltip"
+description: "锚定触发元素的浮动气泡（可选轻磨砂质感）与支持方向配置的悬浮提示。"
+chapter: "overlays-feedback"
+story: "popover-tooltip"
+pkg: "yui"
+sourceFile: "yui/popover.go"
+pkgSymbol: "PopoverScope"
+canvasHeight: 360
+keywords: ["popover","tooltip","overlay","placement","气泡","提示"]
+---
+
+## 用法
+
+```go
+open := ui.NewSignal(false)
+
+trigger := yui.Button("Open Popover").OnClick(func() {
+	open.Set(!open.Peek())
+})
+
+yui.Popover(trigger.Element(), open, func(p *yui.PopoverScope) {
+	p.Width(248).Frosted()
+	ui.Text("Overlay Settings")
+	yui.Button("Done").Size(yui.SizeSM).OnClick(p.Close)
+})
+
+yui.Tooltip(trigger.Element(), "Anchored tooltip", ui.Placement{Side: ui.SideRight, Offset: 8})
+```
+
+## 完整可运行示例
+
+```go
+package main
+
+import (
+	"fmt"
+	"log"
+	"strings"
+	"time"
+
+	"github.com/ScaredCube/Yurui/theme"
+	"github.com/ScaredCube/Yurui/yui"
+	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+)
+
+func main() {
+	_ = fmt.Sprintf
+	_ = strings.TrimSpace
+	_ = time.Now
+
+	mygo.App.WhenReady(func() {
+		tok := theme.Dark(theme.PresetLavender)
+		mygo.NewWindow(mygo.WindowOptions{
+			Title:  "Yurui — Popover & Tooltip",
+			Width:  840,
+			Height: 560,
+			Content: ui.View(func() {
+				theme.Apply(tok)
+				ui.Column().
+					Style(
+						s.Width(s.Fill),
+						s.Height(s.Fill),
+						s.Padding(24),
+						s.Gap(16),
+						s.Background(func() s.Color { return theme.Current().BgCanvas }),
+					).
+					Children(func() {
+						open := ui.NewSignal(false)
+
+						trigger := yui.Button("Open Popover").OnClick(func() {
+							open.Set(!open.Peek())
+						})
+
+						yui.Popover(trigger.Element(), open, func(p *yui.PopoverScope) {
+							p.Width(248).Frosted()
+							ui.Text("Overlay Settings")
+							yui.Button("Done").Size(yui.SizeSM).OnClick(p.Close)
+						})
+
+						yui.Tooltip(trigger.Element(), "Anchored tooltip", ui.Placement{Side: ui.SideRight, Offset: 8})
+					})
+				yui.ToastViewport()
+			}),
+		})
+	})
+	if err := mygo.App.Run(); err != nil {
+		log.Fatal(err)
+	}
+}
+
+```
+
+## API 参考
+
+### 构造函数
+
+- `yui.Popover(anchor ui.Element, open *ui.Signal[bool], fn func(p *PopoverScope), place ...ui.Placement)`
+- `yui.Tooltip[V ui.StringValue](anchor ui.Element, text V, place ...ui.Placement)`
+
+### 方法
+
+- `PopoverScope: .Width(px) / .Padding(...) / .Frosted() / .Close() / .Panel()`

@@ -3,9 +3,17 @@ import { Link, useParams } from 'react-router';
 import { ArrowRight, Check, Copy, ExternalLink, Layers } from 'lucide-react';
 import { SiteHeader } from '~/components/site-header';
 import { WasmCanvas } from '~/components/wasm-canvas';
-import { CHAPTERS, getStoriesByChapter } from '~/data/components';
 import { UI_COPY, localePath, resolveLocale } from '~/lib/i18n';
+import { getChapterGroups } from '~/lib/source';
 import { useYuruiTheme, type ThemeContrast, type ThemePreset } from '~/lib/theme-context';
+
+export async function loader({ params }: { params: { lang?: string } }) {
+  const locale = resolveLocale(params.lang);
+  return {
+    locale,
+    groups: getChapterGroups(locale),
+  };
+}
 
 export function meta() {
   return [
@@ -50,9 +58,13 @@ const PRESET_CARDS: {
   },
 ];
 
-export default function HomePage() {
+export default function HomePage({
+  loaderData,
+}: {
+  loaderData?: Awaited<ReturnType<typeof loader>>;
+}) {
   const { lang } = useParams();
-  const locale = resolveLocale(lang);
+  const locale = loaderData?.locale ?? resolveLocale(lang);
   const t = UI_COPY[locale].home;
   const themeCopy = UI_COPY[locale].theme;
   const { theme, setPreset, setMode, setContrast } = useYuruiTheme();
@@ -282,36 +294,33 @@ export default function HomePage() {
             </div>
 
             <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-              {CHAPTERS.map((chap) => {
-                const items = getStoriesByChapter(chap.id);
-                return (
-                  <div
-                    key={chap.id}
-                    className="yurui-container border border-[var(--yurui-border-subtle)] bg-[var(--yurui-bg-surface)] p-5"
-                  >
-                    <span className="font-mono text-xs text-[var(--yurui-accent)]">
-                      {chap.number}
-                    </span>
-                    <h3 className="mt-2 text-lg font-semibold text-[var(--yurui-text-primary)]">
-                      {chap.title[locale]}
-                    </h3>
-                    <p className="mt-1 text-xs leading-relaxed text-[var(--yurui-text-secondary)]">
-                      {chap.description[locale]}
-                    </p>
-                    <div className="mt-4 flex flex-wrap gap-1.5">
-                      {items.map((st) => (
-                        <Link
-                          key={st.id}
-                          to={localePath(locale, `/components/${st.chapterId}/${st.slug}`)}
-                          className="yurui-control border border-[var(--yurui-border-subtle)] bg-[var(--yurui-bg-canvas)] px-2.5 py-1 text-xs text-[var(--yurui-text-secondary)] transition-colors hover:border-[var(--yurui-border-strong)] hover:text-[var(--yurui-text-primary)]"
-                        >
-                          {st.title[locale]}
-                        </Link>
-                      ))}
-                    </div>
+              {(loaderData?.groups ?? []).map(({ chapter: chap, stories: items }) => (
+                <div
+                  key={chap.id}
+                  className="yurui-container border border-[var(--yurui-border-subtle)] bg-[var(--yurui-bg-surface)] p-5"
+                >
+                  <span className="font-mono text-xs text-[var(--yurui-accent)]">
+                    {chap.number}
+                  </span>
+                  <h3 className="mt-2 text-lg font-semibold text-[var(--yurui-text-primary)]">
+                    {chap.title[locale]}
+                  </h3>
+                  <p className="mt-1 text-xs leading-relaxed text-[var(--yurui-text-secondary)]">
+                    {chap.description[locale]}
+                  </p>
+                  <div className="mt-4 flex flex-wrap gap-1.5">
+                    {items.map((st) => (
+                      <Link
+                        key={st.story}
+                        to={st.url}
+                        className="yurui-control border border-[var(--yurui-border-subtle)] bg-[var(--yurui-bg-canvas)] px-2.5 py-1 text-xs text-[var(--yurui-text-secondary)] transition-colors hover:border-[var(--yurui-border-strong)] hover:text-[var(--yurui-text-primary)]"
+                      >
+                        {st.title}
+                      </Link>
+                    ))}
                   </div>
-                );
-              })}
+                </div>
+              ))}
             </div>
           </div>
         </section>

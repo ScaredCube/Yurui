@@ -1,0 +1,93 @@
+---
+title: "Calendar, DatePicker & TimePicker"
+description: "Monthly Calendar with event markers, popover DatePicker, and 24-hour TimePicker."
+chapter: "data-code-time"
+story: "calendar-pickers"
+pkg: "yui"
+sourceFile: "yui/datepicker.go"
+pkgSymbol: "DatePickerEl"
+canvasHeight: 460
+keywords: ["calendar","datepicker","timepicker","date","time","日历","日期"]
+---
+
+## Usage
+
+```go
+selectedDate := ui.NewSignal(time.Now())
+selectedTime := ui.NewSignal(time.Now())
+
+yui.DatePicker(selectedDate).Clearable(true).Width(176)
+yui.TimePicker(selectedTime).StepMinutes(5).Width(120)
+yui.Calendar(selectedDate).FirstWeekday(time.Monday)
+```
+
+## Full Example
+
+```go
+package main
+
+import (
+	"fmt"
+	"log"
+	"strings"
+	"time"
+
+	"github.com/ScaredCube/Yurui/theme"
+	"github.com/ScaredCube/Yurui/yui"
+	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+)
+
+func main() {
+	_ = fmt.Sprintf
+	_ = strings.TrimSpace
+	_ = time.Now
+
+	mygo.App.WhenReady(func() {
+		tok := theme.Dark(theme.PresetLavender)
+		mygo.NewWindow(mygo.WindowOptions{
+			Title:  "Yurui — Calendar, DatePicker & TimePicker",
+			Width:  840,
+			Height: 560,
+			Content: ui.View(func() {
+				theme.Apply(tok)
+				ui.Column().
+					Style(
+						s.Width(s.Fill),
+						s.Height(s.Fill),
+						s.Padding(24),
+						s.Gap(16),
+						s.Background(func() s.Color { return theme.Current().BgCanvas }),
+					).
+					Children(func() {
+						selectedDate := ui.NewSignal(time.Now())
+						selectedTime := ui.NewSignal(time.Now())
+
+						yui.DatePicker(selectedDate).Clearable(true).Width(176)
+						yui.TimePicker(selectedTime).StepMinutes(5).Width(120)
+						yui.Calendar(selectedDate).FirstWeekday(time.Monday)
+					})
+				yui.ToastViewport()
+			}),
+		})
+	})
+	if err := mygo.App.Run(); err != nil {
+		log.Fatal(err)
+	}
+}
+
+```
+
+## API Reference
+
+### Constructors
+
+- `yui.Calendar(date *ui.Signal[time.Time]) *CalendarEl`
+- `yui.DatePicker(date *ui.Signal[time.Time]) *DatePickerEl`
+- `yui.TimePicker(value *ui.Signal[time.Time]) *TimePickerEl`
+
+### Methods
+
+- `DatePicker/Calendar: .Markers(m) / .FirstWeekday(time.Weekday) / .MinDate / .MaxDate`
+- `TimePicker: .StepMinutes(int) / .Width(px)`

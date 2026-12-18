@@ -1,0 +1,107 @@
+---
+title: "Schedule"
+description: "支持周视图时间轴与日议程切换、并发事件自动分栏排布与事件点击回调的日程组件。"
+chapter: "data-code-time"
+story: "schedule"
+pkg: "yui"
+sourceFile: "yui/schedule.go"
+pkgSymbol: "ScheduleEl"
+canvasHeight: 460
+keywords: ["schedule","timeline","events","agenda","日程","时间轴"]
+---
+
+## 用法
+
+```go
+selectedDate := ui.NewSignal(time.Now())
+events := ui.NewSignalFunc([]yui.ScheduleEvent{
+	{
+		ID: "ev-1", Title: "Design Review", Location: "Studio",
+		Start: time.Now(), End: time.Now().Add(time.Hour), Tone: yui.ToneAccent,
+	},
+}, nil)
+
+yui.Schedule(selectedDate, events).
+	HourRange(8, 20).
+	Height(380).
+	OnEventClick(func(ev yui.ScheduleEvent) {
+		yui.ShowToast(ev.Title, ev.Location, ev.Tone)
+	})
+```
+
+## 完整可运行示例
+
+```go
+package main
+
+import (
+	"fmt"
+	"log"
+	"strings"
+	"time"
+
+	"github.com/ScaredCube/Yurui/theme"
+	"github.com/ScaredCube/Yurui/yui"
+	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+)
+
+func main() {
+	_ = fmt.Sprintf
+	_ = strings.TrimSpace
+	_ = time.Now
+
+	mygo.App.WhenReady(func() {
+		tok := theme.Dark(theme.PresetLavender)
+		mygo.NewWindow(mygo.WindowOptions{
+			Title:  "Yurui — Schedule",
+			Width:  840,
+			Height: 560,
+			Content: ui.View(func() {
+				theme.Apply(tok)
+				ui.Column().
+					Style(
+						s.Width(s.Fill),
+						s.Height(s.Fill),
+						s.Padding(24),
+						s.Gap(16),
+						s.Background(func() s.Color { return theme.Current().BgCanvas }),
+					).
+					Children(func() {
+						selectedDate := ui.NewSignal(time.Now())
+						events := ui.NewSignalFunc([]yui.ScheduleEvent{
+							{
+								ID: "ev-1", Title: "Design Review", Location: "Studio",
+								Start: time.Now(), End: time.Now().Add(time.Hour), Tone: yui.ToneAccent,
+							},
+						}, nil)
+
+						yui.Schedule(selectedDate, events).
+							HourRange(8, 20).
+							Height(380).
+							OnEventClick(func(ev yui.ScheduleEvent) {
+								yui.ShowToast(ev.Title, ev.Location, ev.Tone)
+							})
+					})
+				yui.ToastViewport()
+			}),
+		})
+	})
+	if err := mygo.App.Run(); err != nil {
+		log.Fatal(err)
+	}
+}
+
+```
+
+## API 参考
+
+### 构造函数
+
+- `yui.Schedule[V ui.ListValue[ScheduleEvent]](selectedDate *ui.Signal[time.Time], events V) *ScheduleEl`
+
+### 方法
+
+- `.View(ScheduleWeek | ScheduleDay) / .HourRange(start, end) / .FirstWeekday(w)`
+- `.Height(px) / .Fill() / .OnEventClick(func(ScheduleEvent)) / .Borderless()`

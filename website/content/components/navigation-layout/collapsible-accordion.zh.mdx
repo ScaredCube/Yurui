@@ -1,0 +1,104 @@
+---
+title: "Collapsible & Accordion"
+description: "平滑展开与收起的单个折叠面板，以及支持键盘上下导航的手风琴分组。"
+chapter: "navigation-layout"
+story: "collapsible-accordion"
+pkg: "yui"
+sourceFile: "yui/collapsible.go"
+pkgSymbol: "AccordionEl"
+canvasHeight: 400
+keywords: ["collapsible","accordion","disclosure","折叠","手风琴"]
+---
+
+## 用法
+
+```go
+open := ui.NewSignal(false)
+sec1 := ui.NewSignal(true)
+sec2 := ui.NewSignal(false)
+
+yui.Collapsible("GPU Render Pipeline", open, func() {
+	yui.Alert("Hardware Accelerated", "Runs in WebGL 2.").Tone(yui.ToneAccent).FillWidth()
+}).Icon(yui.IconInfo())
+
+yui.Accordion(func(acc *yui.AccordionScope) {
+	acc.Item("Backends", sec1, func() { ui.Text("Windows, macOS, Linux, WebAssembly") })
+	acc.Item("Keyboard", sec2, func() { ui.Text("Up/Down/Home/End navigation") })
+})
+```
+
+## 完整可运行示例
+
+```go
+package main
+
+import (
+	"fmt"
+	"log"
+	"strings"
+	"time"
+
+	"github.com/ScaredCube/Yurui/theme"
+	"github.com/ScaredCube/Yurui/yui"
+	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+)
+
+func main() {
+	_ = fmt.Sprintf
+	_ = strings.TrimSpace
+	_ = time.Now
+
+	mygo.App.WhenReady(func() {
+		tok := theme.Dark(theme.PresetLavender)
+		mygo.NewWindow(mygo.WindowOptions{
+			Title:  "Yurui — Collapsible & Accordion",
+			Width:  840,
+			Height: 560,
+			Content: ui.View(func() {
+				theme.Apply(tok)
+				ui.Column().
+					Style(
+						s.Width(s.Fill),
+						s.Height(s.Fill),
+						s.Padding(24),
+						s.Gap(16),
+						s.Background(func() s.Color { return theme.Current().BgCanvas }),
+					).
+					Children(func() {
+						open := ui.NewSignal(false)
+						sec1 := ui.NewSignal(true)
+						sec2 := ui.NewSignal(false)
+
+						yui.Collapsible("GPU Render Pipeline", open, func() {
+							yui.Alert("Hardware Accelerated", "Runs in WebGL 2.").Tone(yui.ToneAccent).FillWidth()
+						}).Icon(yui.IconInfo())
+
+						yui.Accordion(func(acc *yui.AccordionScope) {
+							acc.Item("Backends", sec1, func() { ui.Text("Windows, macOS, Linux, WebAssembly") })
+							acc.Item("Keyboard", sec2, func() { ui.Text("Up/Down/Home/End navigation") })
+						})
+					})
+				yui.ToastViewport()
+			}),
+		})
+	})
+	if err := mygo.App.Run(); err != nil {
+		log.Fatal(err)
+	}
+}
+
+```
+
+## API 参考
+
+### 构造函数
+
+- `yui.Collapsible[V ui.StringValue](title V, open *ui.Signal[bool], content func()) *CollapsibleEl`
+- `yui.Accordion(fn func(a *AccordionScope)) *AccordionEl`
+
+### 方法
+
+- `Collapsible: .Icon(svg) / .OnChange(func())`
+- `AccordionScope: .Item(title, open, content) / .ItemIcon(title, icon, open, content)`

@@ -1,0 +1,94 @@
+---
+title: "Badge"
+description: "用于状态、方法或指标展示的标签组件，提供 Soft、Outline、Solid 与胶囊样式。"
+chapter: "actions-badges"
+story: "badge"
+pkg: "yui"
+sourceFile: "yui/badge.go"
+pkgSymbol: "BadgeEl"
+canvasHeight: 280
+keywords: ["badge","tag","pill","status","tone","徽章","标签"]
+---
+
+## 用法
+
+```go
+ui.Row().Style(s.Align(s.Center), s.Wrap(true), s.Gap(8)).Children(func() {
+	yui.Badge("GET").Tone(yui.ToneSuccess).Size(yui.SizeSM).Mono()
+	yui.Badge("POST").Tone(yui.ToneWarning).Size(yui.SizeSM).Mono()
+	yui.Badge("200 OK").Tone(yui.ToneSuccess).Variant(yui.BadgeOutline).Mono()
+	yui.Badge("500").Tone(yui.ToneDanger).Variant(yui.BadgeSolid).Mono()
+	yui.Badge("Verified").Icon(yui.IconSuccess()).Tone(yui.ToneAccent).Pill()
+})
+```
+
+## 完整可运行示例
+
+```go
+package main
+
+import (
+	"fmt"
+	"log"
+	"strings"
+	"time"
+
+	"github.com/ScaredCube/Yurui/theme"
+	"github.com/ScaredCube/Yurui/yui"
+	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+)
+
+func main() {
+	_ = fmt.Sprintf
+	_ = strings.TrimSpace
+	_ = time.Now
+
+	mygo.App.WhenReady(func() {
+		tok := theme.Dark(theme.PresetLavender)
+		mygo.NewWindow(mygo.WindowOptions{
+			Title:  "Yurui — Badge",
+			Width:  840,
+			Height: 560,
+			Content: ui.View(func() {
+				theme.Apply(tok)
+				ui.Column().
+					Style(
+						s.Width(s.Fill),
+						s.Height(s.Fill),
+						s.Padding(24),
+						s.Gap(16),
+						s.Background(func() s.Color { return theme.Current().BgCanvas }),
+					).
+					Children(func() {
+						ui.Row().Style(s.Align(s.Center), s.Wrap(true), s.Gap(8)).Children(func() {
+							yui.Badge("GET").Tone(yui.ToneSuccess).Size(yui.SizeSM).Mono()
+							yui.Badge("POST").Tone(yui.ToneWarning).Size(yui.SizeSM).Mono()
+							yui.Badge("200 OK").Tone(yui.ToneSuccess).Variant(yui.BadgeOutline).Mono()
+							yui.Badge("500").Tone(yui.ToneDanger).Variant(yui.BadgeSolid).Mono()
+							yui.Badge("Verified").Icon(yui.IconSuccess()).Tone(yui.ToneAccent).Pill()
+						})
+					})
+				yui.ToastViewport()
+			}),
+		})
+	})
+	if err := mygo.App.Run(); err != nil {
+		log.Fatal(err)
+	}
+}
+
+```
+
+## API 参考
+
+### 构造函数
+
+- `yui.Badge[V ui.StringValue](text V) *BadgeEl`
+
+### 方法
+
+- `.Tone(ToneNeutral | ToneAccent | ToneSuccess | ToneWarning | ToneDanger)`
+- `.Variant(BadgeSoft | BadgeOutline | BadgeSolid)`
+- `.Size(sz ControlSize) / .Icon(icon) / .Mono() / .Pill() / .Color(s.Color)`

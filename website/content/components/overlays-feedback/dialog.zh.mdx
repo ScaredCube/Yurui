@@ -1,0 +1,108 @@
+---
+title: "Dialog"
+description: "带背景遮罩、平滑高度过渡，并支持 Esc 键与点击外部关闭的居中模态对话框。"
+chapter: "overlays-feedback"
+story: "dialog"
+pkg: "yui"
+sourceFile: "yui/dialog.go"
+pkgSymbol: "DialogScope"
+canvasHeight: 340
+keywords: ["dialog","modal","scrim","对话框","弹窗"]
+---
+
+## 用法
+
+```go
+open := ui.NewSignal(false)
+name := ui.NewSignal("Studio Preset")
+
+yui.PrimaryButton("Open Dialog").OnClick(func() { open.Set(true) })
+
+yui.Dialog(open, func(d *yui.DialogScope) {
+	d.Header("New Workspace", "Set up a new project workspace.")
+	d.Body(func() {
+		yui.Input(name).Label("Profile Name").FillWidth()
+	})
+	d.Footer(func() {
+		yui.Button("Cancel").OnClick(d.Close)
+		yui.PrimaryButton("Create").OnClick(d.Close)
+	})
+})
+```
+
+## 完整可运行示例
+
+```go
+package main
+
+import (
+	"fmt"
+	"log"
+	"strings"
+	"time"
+
+	"github.com/ScaredCube/Yurui/theme"
+	"github.com/ScaredCube/Yurui/yui"
+	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+)
+
+func main() {
+	_ = fmt.Sprintf
+	_ = strings.TrimSpace
+	_ = time.Now
+
+	mygo.App.WhenReady(func() {
+		tok := theme.Dark(theme.PresetLavender)
+		mygo.NewWindow(mygo.WindowOptions{
+			Title:  "Yurui — Dialog",
+			Width:  840,
+			Height: 560,
+			Content: ui.View(func() {
+				theme.Apply(tok)
+				ui.Column().
+					Style(
+						s.Width(s.Fill),
+						s.Height(s.Fill),
+						s.Padding(24),
+						s.Gap(16),
+						s.Background(func() s.Color { return theme.Current().BgCanvas }),
+					).
+					Children(func() {
+						open := ui.NewSignal(false)
+						name := ui.NewSignal("Studio Preset")
+
+						yui.PrimaryButton("Open Dialog").OnClick(func() { open.Set(true) })
+
+						yui.Dialog(open, func(d *yui.DialogScope) {
+							d.Header("New Workspace", "Set up a new project workspace.")
+							d.Body(func() {
+								yui.Input(name).Label("Profile Name").FillWidth()
+							})
+							d.Footer(func() {
+								yui.Button("Cancel").OnClick(d.Close)
+								yui.PrimaryButton("Create").OnClick(d.Close)
+							})
+						})
+					})
+				yui.ToastViewport()
+			}),
+		})
+	})
+	if err := mygo.App.Run(); err != nil {
+		log.Fatal(err)
+	}
+}
+
+```
+
+## API 参考
+
+### 构造函数
+
+- `yui.Dialog(open *ui.Signal[bool], fn func(d *DialogScope))`
+
+### 方法
+
+- `DialogScope: .Width(px) / .Header(title, desc) / .Body(fn) / .Footer(fn) / .Close() / .Panel()`

@@ -1,0 +1,108 @@
+---
+title: "Input & Field"
+description: "支持前后图标、文本前后缀、错误校验状态与表单字段组合的单行输入框。"
+chapter: "inputs-selection"
+story: "input"
+pkg: "yui"
+sourceFile: "yui/input.go"
+pkgSymbol: "InputEl"
+canvasHeight: 380
+keywords: ["input","field","prefix","suffix","validation","search","输入框"]
+---
+
+## 用法
+
+```go
+workspace := ui.NewSignal("")
+amount := ui.NewSignal("0.00")
+
+yui.Field("Workspace", "", false, func() {
+	yui.Input(workspace).
+		Icon(yui.IconSearch()).
+		Placeholder("Studio Core").
+		Width(220)
+})
+
+yui.Field("Amount", "", false, func() {
+	yui.Input(amount).Prefix("$").Suffix("USD").Width(200)
+})
+```
+
+## 完整可运行示例
+
+```go
+package main
+
+import (
+	"fmt"
+	"log"
+	"strings"
+	"time"
+
+	"github.com/ScaredCube/Yurui/theme"
+	"github.com/ScaredCube/Yurui/yui"
+	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+)
+
+func main() {
+	_ = fmt.Sprintf
+	_ = strings.TrimSpace
+	_ = time.Now
+
+	mygo.App.WhenReady(func() {
+		tok := theme.Dark(theme.PresetLavender)
+		mygo.NewWindow(mygo.WindowOptions{
+			Title:  "Yurui — Input & Field",
+			Width:  840,
+			Height: 560,
+			Content: ui.View(func() {
+				theme.Apply(tok)
+				ui.Column().
+					Style(
+						s.Width(s.Fill),
+						s.Height(s.Fill),
+						s.Padding(24),
+						s.Gap(16),
+						s.Background(func() s.Color { return theme.Current().BgCanvas }),
+					).
+					Children(func() {
+						workspace := ui.NewSignal("")
+						amount := ui.NewSignal("0.00")
+
+						yui.Field("Workspace", "", false, func() {
+							yui.Input(workspace).
+								Icon(yui.IconSearch()).
+								Placeholder("Studio Core").
+								Width(220)
+						})
+
+						yui.Field("Amount", "", false, func() {
+							yui.Input(amount).Prefix("$").Suffix("USD").Width(200)
+						})
+					})
+				yui.ToastViewport()
+			}),
+		})
+	})
+	if err := mygo.App.Run(); err != nil {
+		log.Fatal(err)
+	}
+}
+
+```
+
+## API 参考
+
+### 构造函数
+
+- `yui.Input(value *ui.Signal[string]) *InputEl`
+- `yui.Field[L, H ui.StringValue, E ui.BoolValue](label L, helper H, isError E, content func()) ui.Element`
+
+### 方法
+
+- `.Placeholder(p) / .Label(l) / .Icon(svg) / .TrailingIcon(svg)`
+- `.Prefix(text) / .Suffix(text) / .Monospace()`
+- `.Invalid(boolOrSignal) / .Disabled(boolOrSignal) / .ReadOnly(boolOrSignal)`
+- `.OnChange(func()) / .OnSubmit(func()) / .Width(px) / .FillWidth()`

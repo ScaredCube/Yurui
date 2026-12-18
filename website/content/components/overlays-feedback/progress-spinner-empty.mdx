@@ -1,0 +1,99 @@
+---
+title: "Progress, Spinner & EmptyState"
+description: "Determinate and indeterminate progress bars, smooth loading spinners, and empty-state placeholders."
+chapter: "overlays-feedback"
+story: "progress-spinner-empty"
+pkg: "yui"
+sourceFile: "yui/spinner.go"
+pkgSymbol: "ProgressEl"
+canvasHeight: 380
+keywords: ["progress","spinner","emptystate","loading","进度条","空状态"]
+---
+
+## Usage
+
+```go
+pct := ui.NewSignal(0.55)
+
+yui.Progress(pct).Label("Transfer").FillWidth()
+yui.Progress(-1).Tone(yui.ToneAccent).Size(yui.SizeSM).FillWidth()
+yui.Spinner().Size(yui.SizeMD).Label("Loading")
+
+yui.EmptyState("No Results", "Adjust your filter or create a new item.").
+	Compact().
+	Action(func() { yui.PrimaryButton("Create").Size(yui.SizeSM) })
+```
+
+## Full Example
+
+```go
+package main
+
+import (
+	"fmt"
+	"log"
+	"strings"
+	"time"
+
+	"github.com/ScaredCube/Yurui/theme"
+	"github.com/ScaredCube/Yurui/yui"
+	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+)
+
+func main() {
+	_ = fmt.Sprintf
+	_ = strings.TrimSpace
+	_ = time.Now
+
+	mygo.App.WhenReady(func() {
+		tok := theme.Dark(theme.PresetLavender)
+		mygo.NewWindow(mygo.WindowOptions{
+			Title:  "Yurui — Progress, Spinner & EmptyState",
+			Width:  840,
+			Height: 560,
+			Content: ui.View(func() {
+				theme.Apply(tok)
+				ui.Column().
+					Style(
+						s.Width(s.Fill),
+						s.Height(s.Fill),
+						s.Padding(24),
+						s.Gap(16),
+						s.Background(func() s.Color { return theme.Current().BgCanvas }),
+					).
+					Children(func() {
+						pct := ui.NewSignal(0.55)
+
+						yui.Progress(pct).Label("Transfer").FillWidth()
+						yui.Progress(-1).Tone(yui.ToneAccent).Size(yui.SizeSM).FillWidth()
+						yui.Spinner().Size(yui.SizeMD).Label("Loading")
+
+						yui.EmptyState("No Results", "Adjust your filter or create a new item.").
+							Compact().
+							Action(func() { yui.PrimaryButton("Create").Size(yui.SizeSM) })
+					})
+				yui.ToastViewport()
+			}),
+		})
+	})
+	if err := mygo.App.Run(); err != nil {
+		log.Fatal(err)
+	}
+}
+
+```
+
+## API Reference
+
+### Constructors
+
+- `yui.Progress[V ui.FloatValue](value V) *ProgressEl`
+- `yui.Spinner() *SpinnerEl`
+- `yui.EmptyState[T, D ui.StringValue](title T, description D) *EmptyStateEl`
+
+### Methods
+
+- `Progress: .Tone(t) / .Size(sz) / .Width(px) / .FillWidth()`
+- `EmptyState: .Compact() / .Icon(fn) / .Action(fn) / .Fill()`
