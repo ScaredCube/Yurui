@@ -120,12 +120,12 @@ func (a *labApp) renderEditorPage() {
 			switch langIdx {
 			case 1:
 				previewText := "HTTP/1.1 200 OK\nContent-Type: application/json; charset=utf-8\nCache-Control: no-store\nX-Trace-Id: 8f31c0a2\n\n{\n  \"ok\": true,\n  \"latencyMs\": 18\n}"
-				yui.CodeView(previewText, yui.LangHTTP).Title("response.http").Height(168)
+				yui.CodeView(previewText, yui.LangHTTP).Title("response.http").Height(260)
 			case 2:
 				previewText := "// StreamJSON responds with formatted JSON.\nfunc handleEcho(w http.ResponseWriter, r *http.Request) {\n  if r.Method != \"POST\" {\n    return\n  }\n  w.WriteHeader(200)\n}"
-				yui.CodeView(previewText, yui.LangCode).Title("handler.go").Height(168)
+				yui.CodeView(previewText, yui.LangCode).Title("handler.go").Height(260)
 			default:
-				yui.CodeView(a.codeJSON, yui.LangJSON).Title("response.json").Height(168)
+				yui.CodeView(a.codeJSON, yui.LangJSON).Title("response.json").Height(260)
 			}
 		})
 	})

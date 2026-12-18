@@ -1,6 +1,8 @@
 package theme
 
 import (
+	"time"
+
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
@@ -238,5 +240,6 @@ func (t Tokens) ToMyGoTheme() *ui.Theme {
 		Spacing:            t.Space.XS,
 		FontSize:           t.Type.Body,
 		Font:               t.Font.Body,
+		TooltipWarm:        400 * time.Millisecond,
 	}
 }

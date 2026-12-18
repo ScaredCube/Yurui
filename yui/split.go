@@ -25,6 +25,7 @@ type SplitEl struct {
 	gap         *ui.Signal[float32]
 	gapSet      *ui.Signal[bool]
 	limits      *ui.Signal[ui.SplitLimits]
+	limitsFn    *ui.Signal[func(room float32) ui.SplitLimits]
 	resetVal    *ui.Signal[float32]
 	hasReset    *ui.Signal[bool]
 	collapsedFn *ui.Signal[func() bool]
@@ -102,6 +103,7 @@ func newSplit(size *ui.Signal[float32], first, second func(), vertical, percent 
 		gap:         ui.NewSignal(float32(1)).OwnedWrite(),
 		gapSet:      ui.NewSignal(false).OwnedWrite(),
 		limits:      ui.NewSignal(ui.SplitLimits{}).OwnedWrite(),
+		limitsFn:    ui.NewSignalFunc[func(room float32) ui.SplitLimits](nil, nil).OwnedWrite(),
 		resetVal:    ui.NewSignal(float32(0)).OwnedWrite(),
 		hasReset:    ui.NewSignal(false).OwnedWrite(),
 		collapsedFn: ui.NewSignalFunc(func() bool { return false }, nil).OwnedWrite(),
@@ -112,13 +114,31 @@ func newSplit(size *ui.Signal[float32], first, second func(), vertical, percent 
 	collapsed := ui.NewMemo(func() bool {
 		return sp.collapsedFn.Get()()
 	})
-	effLimits := ui.NewMemo(func() ui.SplitLimits {
-		l := sp.limits.Get()
-		if sp.second.Get() {
+	effLimitsFor := func(total float32, peek bool) ui.SplitLimits {
+		var fn func(room float32) ui.SplitLimits
+		var l ui.SplitLimits
+		var isSecond bool
+		if peek {
+			fn = sp.limitsFn.Peek()
+			isSecond = sp.second.Peek()
+		} else {
+			fn = sp.limitsFn.Get()
+			isSecond = sp.second.Get()
+		}
+		if fn != nil {
+			l = fn(total)
+			l.FirstMin, l.FirstMax = max(l.FirstMin, 0), max(l.FirstMax, 0)
+			l.SecondMin, l.SecondMax = max(l.SecondMin, 0), max(l.SecondMax, 0)
+		} else if peek {
+			l = sp.limits.Peek()
+		} else {
+			l = sp.limits.Get()
+		}
+		if isSecond {
 			return swapLimits(l)
 		}
 		return l
-	})
+	}
 
 	dirAttr := s.Direction(s.Horizontal)
 	if vertical {
@@ -154,14 +174,12 @@ func newSplit(size *ui.Signal[float32], first, second func(), vertical, percent 
 			raw = sp.size.Get()
 		}
 		var gapVal float32
-		var lim ui.SplitLimits
 		if peek {
 			gapVal = sp.gap.Peek()
-			lim = effLimits.Peek()
 		} else {
 			gapVal = sp.gap.Get()
-			lim = effLimits.Get()
 		}
+		lim := effLimitsFor(total, peek)
 		if sp.percent {
 			pct := min(max(raw, 0), 100)
 			if total <= gapVal {
@@ -181,7 +199,7 @@ func newSplit(size *ui.Signal[float32], first, second func(), vertical, percent 
 	setSplitDIPs := func(v float32) {
 		total := rootTotal()
 		gapVal := sp.gap.Peek()
-		v = fitSplitSize(v, total, gapVal, effLimits.Peek(), yuiSplitMinPane)
+		v = fitSplitSize(v, total, gapVal, effLimitsFor(total, true), yuiSplitMinPane)
 		if sp.percent {
 			if total <= gapVal {
 				return
@@ -359,6 +377,7 @@ func newSplit(size *ui.Signal[float32], first, second func(), vertical, percent 
 								s.Right(0),
 								s.Height(gripSz),
 								s.Y(offset),
+								s.HitSlop(3, 0),
 								s.Cursor(s.CursorResizeNS),
 							)
 						}
@@ -369,6 +388,7 @@ func newSplit(size *ui.Signal[float32], first, second func(), vertical, percent 
 							s.Bottom(0),
 							s.Width(gripSz),
 							s.X(offset),
+							s.HitSlop(0, 3),
 							s.Cursor(s.CursorResizeEW),
 						)
 					})).
@@ -388,7 +408,8 @@ func newSplit(size *ui.Signal[float32], first, second func(), vertical, percent 
 								if sp.percent {
 									v = min(max(v, 0), 100)
 								} else {
-									v = fitSplitSize(v, rootTotal(), sp.gap.Peek(), effLimits.Peek(), yuiSplitMinPane)
+									total := rootTotal()
+									v = fitSplitSize(v, total, sp.gap.Peek(), effLimitsFor(total, true), yuiSplitMinPane)
 								}
 								sp.size.Set(v)
 								if sp.onChange != nil {
@@ -438,6 +459,7 @@ func newSplit(size *ui.Signal[float32], first, second func(), vertical, percent 
 
 // Limits constrains the primary pane's minimum and maximum size in DIPs.
 func (sp *SplitEl) Limits(firstMin, firstMax float32) *SplitEl {
+	sp.limitsFn.Set(nil)
 	sp.limits.Set(ui.SplitLimits{
 		FirstMin: max(firstMin, 0),
 		FirstMax: max(firstMax, 0),
@@ -447,9 +469,17 @@ func (sp *SplitEl) Limits(firstMin, firstMax float32) *SplitEl {
 
 // FullLimits constrains both panes using ui.SplitLimits.
 func (sp *SplitEl) FullLimits(l ui.SplitLimits) *SplitEl {
+	sp.limitsFn.Set(nil)
 	l.FirstMin, l.FirstMax = max(l.FirstMin, 0), max(l.FirstMax, 0)
 	l.SecondMin, l.SecondMax = max(l.SecondMin, 0), max(l.SecondMax, 0)
 	sp.limits.Set(l)
+	return sp
+}
+
+// LimitsFunc constrains the panes dynamically from the split container's current room in DIPs.
+// Of Limits, FullLimits, and LimitsFunc, the last called decides; a nil fn clears dynamic limits.
+func (sp *SplitEl) LimitsFunc(fn func(room float32) ui.SplitLimits) *SplitEl {
+	sp.limitsFn.Set(fn)
 	return sp
 }
 

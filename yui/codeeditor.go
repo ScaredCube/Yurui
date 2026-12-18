@@ -5,11 +5,13 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+	"sync"
 	"time"
-	"unicode"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/editor"
+	"github.com/egoist/mygo/ui/syntax"
 
 	"github.com/ScaredCube/Yurui/motion"
 	"github.com/ScaredCube/Yurui/theme"
@@ -42,13 +44,160 @@ func (l CodeLang) label() string {
 	}
 }
 
-// CodeEditorEl is a themed monospace code editor / viewer with syntax
-// highlighting, smart bracket/quote completion, auto-indentation, JSON
-// validation/formatting, and one-click clipboard copy.
+var (
+	customLangsOnce sync.Once
+	httpSyntaxLang  *syntax.Language
+	codeSyntaxLang  *syntax.Language
+)
+
+func initCustomLanguages() {
+	customLangsOnce.Do(func() {
+		httpTok, _ := syntax.NewLexer(syntax.LexerRules{
+			Strings: []syntax.StringRule{
+				{Open: `"`, Close: `"`, Escape: '\\'},
+			},
+			Words: map[string]syntax.TokenKind{
+				"GET":     syntax.TokenKeyword,
+				"POST":    syntax.TokenKeyword,
+				"PUT":     syntax.TokenKeyword,
+				"PATCH":   syntax.TokenKeyword,
+				"DELETE":  syntax.TokenKeyword,
+				"HEAD":    syntax.TokenKeyword,
+				"OPTIONS": syntax.TokenKeyword,
+				"CONNECT": syntax.TokenKeyword,
+				"TRACE":   syntax.TokenKeyword,
+				"HTTP":    syntax.TokenType,
+				"true":    syntax.TokenConstant,
+				"false":   syntax.TokenConstant,
+				"null":    syntax.TokenConstant,
+			},
+			Keys:       true,
+			IdentChars: "-",
+			Operators:  ":/?&=+-",
+		})
+		httpSyntaxLang = &syntax.Language{
+			Name:      "HTTP",
+			Brackets:  []syntax.BracketPair{{Open: "{", Close: "}"}, {Open: "[", Close: "]"}, {Open: "(", Close: ")"}},
+			AutoClose: []syntax.BracketPair{{Open: "{", Close: "}"}, {Open: "[", Close: "]"}, {Open: "(", Close: ")"}, {Open: `"`, Close: `"`}},
+			TabSize:   2,
+			Tokenizer: httpTok,
+		}
+
+		codeTok, _ := syntax.NewLexer(syntax.LexerRules{
+			LineComments:  []string{"//"},
+			BlockComments: [][2]string{{"/*", "*/"}},
+			Strings: []syntax.StringRule{
+				{Open: `"`, Close: `"`, Escape: '\\'},
+				{Open: `'`, Close: `'`, Escape: '\\'},
+				{Open: "`", Close: "`", Multiline: true},
+			},
+			Words: map[string]syntax.TokenKind{
+				"package":   syntax.TokenKeyword,
+				"import":    syntax.TokenKeyword,
+				"func":      syntax.TokenKeyword,
+				"return":    syntax.TokenKeyword,
+				"type":      syntax.TokenKeyword,
+				"struct":    syntax.TokenKeyword,
+				"interface": syntax.TokenKeyword,
+				"if":        syntax.TokenKeyword,
+				"else":      syntax.TokenKeyword,
+				"for":       syntax.TokenKeyword,
+				"range":     syntax.TokenKeyword,
+				"switch":    syntax.TokenKeyword,
+				"case":      syntax.TokenKeyword,
+				"default":   syntax.TokenKeyword,
+				"break":     syntax.TokenKeyword,
+				"continue":  syntax.TokenKeyword,
+				"var":       syntax.TokenKeyword,
+				"const":     syntax.TokenKeyword,
+				"defer":     syntax.TokenKeyword,
+				"go":        syntax.TokenKeyword,
+				"chan":      syntax.TokenKeyword,
+				"map":       syntax.TokenKeyword,
+				"select":    syntax.TokenKeyword,
+				"let":       syntax.TokenKeyword,
+				"function":  syntax.TokenKeyword,
+				"async":     syntax.TokenKeyword,
+				"await":     syntax.TokenKeyword,
+				"export":    syntax.TokenKeyword,
+				"from":      syntax.TokenKeyword,
+				"true":      syntax.TokenConstant,
+				"false":     syntax.TokenConstant,
+				"nil":       syntax.TokenConstant,
+				"null":      syntax.TokenConstant,
+				"undefined": syntax.TokenConstant,
+			},
+			CapitalTypes: true,
+			Calls:        true,
+			Operators:    "+-*/=<>!&|^%~",
+		})
+		codeSyntaxLang = &syntax.Language{
+			Name:         "Code",
+			LineComment:  "//",
+			BlockComment: [2]string{"/*", "*/"},
+			Brackets:     []syntax.BracketPair{{Open: "{", Close: "}"}, {Open: "[", Close: "]"}, {Open: "(", Close: ")"}},
+			AutoClose: []syntax.BracketPair{
+				{Open: "{", Close: "}"},
+				{Open: "[", Close: "]"},
+				{Open: "(", Close: ")"},
+				{Open: `"`, Close: `"`},
+				{Open: `'`, Close: `'`},
+				{Open: "`", Close: "`"},
+			},
+			TabSize:   2,
+			Tokenizer: codeTok,
+		}
+	})
+}
+
+func syntaxLanguageFor(lang CodeLang) *syntax.Language {
+	switch lang {
+	case LangJSON:
+		return syntax.LanguageNamed("json")
+	case LangHTTP:
+		initCustomLanguages()
+		return httpSyntaxLang
+	case LangCode:
+		initCustomLanguages()
+		return codeSyntaxLang
+	default:
+		return nil
+	}
+}
+
+func buildEditorTheme(tok theme.Tokens, readOnly, disabled bool) *editor.Theme {
+	ct := editor.DefaultTheme(tok.ToMyGoTheme())
+	bg := tok.BgSurface
+	if disabled {
+		bg = tok.BgMuted
+	} else if readOnly {
+		bg = cachedMixOklab(tok.BgMuted, tok.BgSurface, 0.35)
+	}
+	fg := tok.TextPrimary
+	if disabled {
+		fg = tok.TextDisabled
+	}
+	ct.Background = bg
+	ct.Text = fg
+	ct.Cursor = tok.Accent
+	ct.Selection = tok.Accent.Alpha(0.24)
+	ct.InactiveSelection = tok.Accent.Alpha(0.14)
+	ct.LineNumber = tok.TextDisabled
+	ct.ActiveLineNumber = tok.TextSecondary
+	ct.GutterBorder = tok.BorderSubtle
+	ct.IndentGuide = tok.BorderSubtle.Alpha(0.65)
+	ct.ActiveIndentGuide = tok.BorderStrong
+	return ct
+}
+
+// CodeEditorEl is a themed monospace code editor / viewer backed by MyGo's
+// virtualized ui/editor with syntax highlighting, find bar, code folding,
+// bracket pair colorization, JSON validation/formatting, and clipboard copy.
 type CodeEditorEl struct {
 	root       ui.Element
-	scroll     ui.Element
-	ed         *ui.TextAreaElement
+	edView     ui.Element
+	st         *editor.State
+	buf        *editor.Buffer
 	lang       CodeLang
 	value      *ui.Signal[string]
 	readOnlyFn *ui.Signal[func() bool]
@@ -61,6 +210,7 @@ type CodeEditorEl struct {
 	disabled   *ui.Memo[bool]
 	invalid    *ui.Memo[bool]
 	validJSON  *ui.Memo[bool]
+	onChange   []func()
 }
 
 // CodeEditor creates an editable code editor bound to value for the given language.
@@ -122,10 +272,70 @@ func newCodeEditor(value *ui.Signal[string], lang CodeLang, defaultReadOnly bool
 		return ce.readOnly.Get() || ce.disabled.Get()
 	})
 
-	var selfEditing bool
-	var skipAutoOnce bool
-	var handlingUserChange bool
-	prevRunes := []rune(value.Peek())
+	buf := editor.NewBuffer(value.Peek())
+	buf.SetLanguage(syntaxLanguageFor(lang))
+	initTok := tokSig.Peek()
+	initRO := defaultReadOnly
+	st := &editor.State{
+		Buffer:          buf,
+		Font:            editor.Font{Family: initTok.MonoFont(), Size: 12.5},
+		LineHeight:      1.55,
+		TabSize:         2,
+		Indent:          editor.IndentSpaces,
+		ReadOnly:        initRO,
+		GutterDigits:    2,
+		BracketColors:   true,
+		NoScrollPastEnd: true,
+		Theme:           buildEditorTheme(initTok, initRO, false),
+	}
+	ce.buf = buf
+	ce.st = st
+
+	var syncingFromValue bool
+	var syncingFromEditor bool
+
+	ui.Watch(value.Get, func(next, _ string) {
+		if syncingFromEditor || next == buf.String() {
+			return
+		}
+		syncingFromValue = true
+		if defaultReadOnly {
+			buf.Reset(next)
+		} else {
+			buf.Set(next)
+		}
+		syncingFromValue = false
+	})
+
+	if !defaultReadOnly {
+		ui.Watch(st.Version, func(_, _ uint64) {
+			if syncingFromValue {
+				return
+			}
+			next := buf.String()
+			if next == value.Peek() {
+				return
+			}
+			syncingFromEditor = true
+			value.Set(next)
+			syncingFromEditor = false
+			for _, fn := range ce.onChange {
+				fn()
+			}
+		})
+	}
+
+	ui.Effect(func() {
+		tok := tokSig.Get()
+		ro := ce.readOnly.Get()
+		dis := ce.disabled.Get()
+		ph := ce.placeFn.Get()()
+		st.ReadOnly = ro || dis
+		st.Placeholder = ph
+		st.Font = editor.Font{Family: tok.MonoFont(), Size: 12.5}
+		st.Theme = buildEditorTheme(tok, ro, dis)
+		st.Refresh()
+	})
 
 	ce.root = ui.Column()
 	ce.root.
@@ -231,19 +441,14 @@ func newCodeEditor(value *ui.Signal[string], lang CodeLang, defaultReadOnly bool
 
 							if lang == LangJSON && !defaultReadOnly {
 								codeHeaderBtn("Format", 52, formatDisabled, func() {
-									if ce.readOnly.Peek() || ce.disabled.Peek() || ce.ed == nil {
+									if ce.readOnly.Peek() || ce.disabled.Peek() {
 										return
 									}
-									raw := value.Peek()
-									var buf bytes.Buffer
-									if err := json.Indent(&buf, []byte(raw), "", "  "); err == nil {
-										formatted := buf.String()
-										totalRunes := len([]rune(raw))
-										selfEditing = true
-										ce.ed.ReplaceText(0, totalRunes, formatted)
-										ce.ed.SetTextSelection(0, 0)
-										prevRunes = []rune(value.Peek())
-										selfEditing = false
+									raw := buf.String()
+									var out bytes.Buffer
+									if err := json.Indent(&out, []byte(raw), "", "  "); err == nil {
+										buf.Set(out.String())
+										st.Select(0, 0)
 									}
 								})
 							}
@@ -270,294 +475,24 @@ func newCodeEditor(value *ui.Signal[string], lang CodeLang, defaultReadOnly bool
 					})
 			})
 
-			var ed *ui.TextAreaElement
-			ce.scroll, ce.ed = newScrollableTextArea(
-				value,
-				ce.disabled,
-				func(scroll ui.Element) {
-					scroll.Style(
-						s.Width(s.Fill),
-						s.Grow(1),
-						s.MinHeight(88),
-						s.Dynamic(func() s.Attr {
-							if ce.disabled.Get() {
-								return s.Cursor(s.CursorDefault)
-							}
-							return s.Cursor(s.CursorText)
-						}),
-					)
-				},
-				func(taEd *ui.TextAreaElement) {
-					ed = taEd
-					ed.Placeholder(func() string { return ce.placeFn.Get()() }).
-						ReadOnly(ce.readOnly).
-						TextRanges(func() []ui.TextRange {
-							return highlightCode(value.Get(), lang, tokSig.Get())
-						}).
-						FocusRing(false).
-						Disabled(ce.disabled).
-						Style(
-							s.Padding(10, 12),
-							s.FontSize(12.5),
-							s.LineHeight(1.55),
-							s.TabSize(2),
-							s.Dynamic(func() s.Attr {
-								tok := tokSig.Get()
-								fg := tok.TextPrimary
-								if ce.disabled.Get() {
-									fg = tok.TextDisabled
-								}
-								return s.Of(
-									s.Font(tok.MonoFont()),
-									s.TextColor(fg),
-									s.PlaceholderColor(tok.TextDisabled),
-									s.CaretColor(tok.Accent),
-									s.SelectionColor(tok.Accent.Alpha(0.24)),
-								)
-							}),
-						)
-
-					if !defaultReadOnly {
-						ed.OnTextKey(func(k ui.TextKey) bool {
-							if ce.readOnly.Peek() || ce.disabled.Peek() {
-								return false
-							}
-							if k.Mods&(ui.Ctrl|ui.Cmd) != 0 {
-								skipAutoOnce = true
-								return false
-							}
-							curRunes := []rune(k.Text())
-							selS, selE := ed.TextSelection()
-							if selS > len(curRunes) {
-								selS = len(curRunes)
-							}
-							if selE > len(curRunes) {
-								selE = len(curRunes)
-							}
-
-							switch {
-							case k.Key == ui.KeyEnter && k.Mods == 0:
-								selfEditing = true
-								ce.applySmartEnter(curRunes, selS, selE)
-								prevRunes = []rune(value.Peek())
-								selfEditing = false
-								return true
-							case k.Key == ui.KeyTab && k.Mods == 0:
-								selfEditing = true
-								ce.applyTabIndent(curRunes, selS, selE)
-								prevRunes = []rune(value.Peek())
-								selfEditing = false
-								return true
-							case k.Key == ui.KeyTab && k.Mods == ui.Shift:
-								selfEditing = true
-								ce.applyTabOutdent(curRunes, selS, selE)
-								prevRunes = []rune(value.Peek())
-								selfEditing = false
-								return true
-							case k.Key == ui.KeyBackspace && k.Mods == 0:
-								if selS == selE && selS > 0 && selS < len(curRunes) && isMatchedPair(curRunes[selS-1], curRunes[selS]) {
-									selfEditing = true
-									ed.ReplaceText(selS-1, selS+1, "")
-									ed.SetTextSelection(selS-1, selS-1)
-									prevRunes = []rune(value.Peek())
-									selfEditing = false
-									return true
-								}
-							}
-							return false
-						})
-
-						ed.OnChange(func() {
-							curRunes := []rune(value.Peek())
-							defer func() {
-								prevRunes = []rune(value.Peek())
-								handlingUserChange = false
-							}()
-							handlingUserChange = true
-							skip := skipAutoOnce
-							skipAutoOnce = false
-							if selfEditing || skip || ce.readOnly.Peek() || ce.disabled.Peek() || ed.Composing() {
-								return
-							}
-							selS, selE := ed.TextSelection()
-							if selS > len(curRunes) {
-								selS = len(curRunes)
-							}
-							if selE > len(curRunes) {
-								selE = len(curRunes)
-							}
-							selfEditing = true
-							ce.applyAutoPairOrSkip(prevRunes, curRunes, selS, selE)
-							selfEditing = false
-						})
-
-						ui.Watch(value.Get, func(next, _ string) {
-							if !selfEditing && !handlingUserChange {
-								prevRunes = []rune(next)
-							}
-						})
-					}
-				},
+			edWrap := ui.Box().Style(
+				s.Width(s.Fill),
+				s.Grow(1),
+				s.MinHeight(88),
 			)
+			edWrap.Children(func() {
+				ce.edView = editor.View(st).
+					FocusRing(false).
+					Disabled(ce.disabled).
+					Style(
+						s.Width(s.Fill),
+						s.Height(s.Fill),
+					)
+			})
+			containEditorScroll(edWrap, ce.edView, st)
 		})
 
 	return ce
-}
-
-func (ce *CodeEditorEl) applySmartEnter(curRunes []rune, selS, selE int) {
-	indent := lineIndentBefore(curRunes, selS)
-	var prevR, nextR rune
-	if selS > 0 && selS <= len(curRunes) {
-		prevR = curRunes[selS-1]
-	}
-	if selE >= 0 && selE < len(curRunes) {
-		nextR = curRunes[selE]
-	}
-
-	if isOpenBracket(prevR) && isMatchingBracket(prevR, nextR) {
-		insert := "\n" + indent + "  \n" + indent
-		ce.ed.ReplaceText(selS, selE, insert)
-		caret := selS + 1 + len([]rune(indent)) + 2
-		ce.ed.SetTextSelection(caret, caret)
-		return
-	}
-
-	extra := ""
-	if isOpenBracket(prevR) {
-		extra = "  "
-	}
-	insert := "\n" + indent + extra
-	ce.ed.ReplaceText(selS, selE, insert)
-	caret := selS + len([]rune(insert))
-	ce.ed.SetTextSelection(caret, caret)
-}
-
-func (ce *CodeEditorEl) applyTabIndent(curRunes []rune, selS, selE int) {
-	if selS == selE || !hasNewlineBetween(curRunes, selS, selE) {
-		ce.ed.ReplaceText(selS, selE, "  ")
-		caret := selS + 2
-		ce.ed.SetTextSelection(caret, caret)
-		return
-	}
-
-	blockStart := lineStartOf(curRunes, selS)
-	blockEnd := selE
-	if blockEnd > blockStart && blockEnd <= len(curRunes) && curRunes[blockEnd-1] == '\n' {
-		blockEnd--
-	}
-	block := string(curRunes[blockStart:blockEnd])
-	lines := strings.Split(block, "\n")
-	for i := range lines {
-		lines[i] = "  " + lines[i]
-	}
-	replaced := strings.Join(lines, "\n")
-	ce.ed.ReplaceText(blockStart, blockEnd, replaced)
-	newEnd := blockStart + len([]rune(replaced))
-	ce.ed.SetTextSelection(selS+2, newEnd)
-}
-
-func (ce *CodeEditorEl) applyTabOutdent(curRunes []rune, selS, selE int) {
-	blockStart := lineStartOf(curRunes, selS)
-	blockEnd := selE
-	if selS != selE && blockEnd > blockStart && blockEnd <= len(curRunes) && curRunes[blockEnd-1] == '\n' {
-		blockEnd--
-	}
-	lineEnd := lineEndOf(curRunes, blockEnd)
-	block := string(curRunes[blockStart:lineEnd])
-	lines := strings.Split(block, "\n")
-	var removedFirst int
-	var removedTotal int
-	for i := range lines {
-		removed := 0
-		if strings.HasPrefix(lines[i], "  ") {
-			lines[i] = lines[i][2:]
-			removed = 2
-		} else if strings.HasPrefix(lines[i], " ") || strings.HasPrefix(lines[i], "\t") {
-			lines[i] = lines[i][1:]
-			removed = 1
-		}
-		if i == 0 {
-			removedFirst = removed
-		}
-		removedTotal += removed
-	}
-	if removedTotal == 0 {
-		return
-	}
-	replaced := strings.Join(lines, "\n")
-	ce.ed.ReplaceText(blockStart, lineEnd, replaced)
-	newS := selS - removedFirst
-	if newS < blockStart {
-		newS = blockStart
-	}
-	newE := selE - removedTotal
-	if newE < newS {
-		newE = newS
-	}
-	ce.ed.SetTextSelection(newS, newE)
-}
-
-func (ce *CodeEditorEl) applyAutoPairOrSkip(prevRunes, curRunes []rune, selS, selE int) {
-	if selS != selE || selS <= 0 || selS > len(curRunes) {
-		return
-	}
-	insPos := selS - 1
-	if insPos > len(prevRunes) || string(curRunes[:insPos]) != string(prevRunes[:insPos]) {
-		return
-	}
-	suffixLen := len(curRunes) - selS
-	if suffixLen > len(prevRunes) || string(curRunes[selS:]) != string(prevRunes[len(prevRunes)-suffixLen:]) {
-		return
-	}
-
-	typed := curRunes[insPos]
-	var nextR rune
-	if selS < len(curRunes) {
-		nextR = curRunes[selS]
-	}
-
-	// Skip over matching closing delimiter.
-	if (typed == '}' || typed == ']' || typed == ')' || typed == '"' || typed == '\'') && nextR == typed {
-		if (typed == '"' || typed == '\'') && isEscapedRune(curRunes, insPos) {
-			return
-		}
-		ce.ed.ReplaceText(insPos, selS, "")
-		ce.ed.SetTextSelection(insPos+1, insPos+1)
-		return
-	}
-
-	var closer rune
-	switch typed {
-	case '{':
-		closer = '}'
-	case '[':
-		closer = ']'
-	case '(':
-		closer = ')'
-	case '"', '\'':
-		if ce.lang == LangCode && typed == '\'' || typed == '"' {
-			if isEscapedRune(curRunes, insPos) {
-				return
-			}
-			if nextR == typed || isWordOrQuote(nextR) {
-				return
-			}
-			if countUnescapedOnLineBefore(curRunes, insPos, typed)%2 != 0 {
-				return
-			}
-			closer = typed
-		}
-	}
-
-	if closer == 0 {
-		return
-	}
-	if (typed == '{' || typed == '[' || typed == '(') && isWordOrQuote(nextR) {
-		return
-	}
-
-	ce.ed.ReplaceText(selS, selS, string(closer))
-	ce.ed.SetTextSelection(selS, selS)
 }
 
 func codeHeaderBtn[V ui.StringValue, D ui.BoolValue](label V, width float32, disabled D, onClick func()) ui.Element {
@@ -685,18 +620,16 @@ func (ce *CodeEditorEl) Grow(f float32) *CodeEditorEl {
 	return ce
 }
 
-// TrackScroll binds a ScrollState to the editor's scrollable body.
-func (ce *CodeEditorEl) TrackScroll(sc *ui.ScrollState) *CodeEditorEl {
-	if sc != nil && ce.scroll.Valid() {
-		ce.scroll.TrackScroll(sc)
-	}
+// TrackScroll is retained for API compatibility; ui/editor manages its own
+// virtualized viewport scrolling internally.
+func (ce *CodeEditorEl) TrackScroll(_ *ui.ScrollState) *CodeEditorEl {
 	return ce
 }
 
 // OnChange registers a callback invoked when the user edits the text.
 func (ce *CodeEditorEl) OnChange(fn func()) *CodeEditorEl {
-	if ce.ed != nil {
-		ce.ed.OnChange(fn)
+	if fn != nil {
+		ce.onChange = append(ce.onChange, fn)
 	}
 	return ce
 }
@@ -709,392 +642,4 @@ func (ce *CodeEditorEl) ValidJSON() bool {
 // Element returns the root container ui.Element.
 func (ce *CodeEditorEl) Element() ui.Element {
 	return ce.root
-}
-
-// --- smart editing rune helpers ---
-
-func isMatchedPair(a, b rune) bool {
-	return (a == '{' && b == '}') ||
-		(a == '[' && b == ']') ||
-		(a == '(' && b == ')') ||
-		(a == '"' && b == '"') ||
-		(a == '\'' && b == '\'')
-}
-
-func isOpenBracket(r rune) bool {
-	return r == '{' || r == '[' || r == '('
-}
-
-func isMatchingBracket(open, closeR rune) bool {
-	return (open == '{' && closeR == '}') ||
-		(open == '[' && closeR == ']') ||
-		(open == '(' && closeR == ')')
-}
-
-func isWordOrQuote(r rune) bool {
-	return unicode.IsLetter(r) || unicode.IsDigit(r) || r == '_'
-}
-
-func isEscapedRune(runes []rune, pos int) bool {
-	bs := 0
-	for i := pos - 1; i >= 0 && runes[i] == '\\'; i-- {
-		bs++
-	}
-	return bs%2 == 1
-}
-
-func countUnescapedOnLineBefore(runes []rune, pos int, quote rune) int {
-	start := lineStartOf(runes, pos)
-	count := 0
-	for i := start; i < pos; i++ {
-		if runes[i] == quote && !isEscapedRune(runes, i) {
-			count++
-		}
-	}
-	return count
-}
-
-func lineStartOf(runes []rune, pos int) int {
-	if pos > len(runes) {
-		pos = len(runes)
-	}
-	for i := pos - 1; i >= 0; i-- {
-		if runes[i] == '\n' {
-			return i + 1
-		}
-	}
-	return 0
-}
-
-func lineEndOf(runes []rune, pos int) int {
-	if pos < 0 {
-		pos = 0
-	}
-	for i := pos; i < len(runes); i++ {
-		if runes[i] == '\n' {
-			return i
-		}
-	}
-	return len(runes)
-}
-
-func lineIndentBefore(runes []rune, pos int) string {
-	start := lineStartOf(runes, pos)
-	end := start
-	for end < pos && (runes[end] == ' ' || runes[end] == '\t') {
-		end++
-	}
-	return string(runes[start:end])
-}
-
-func hasNewlineBetween(runes []rune, start, end int) bool {
-	if end > len(runes) {
-		end = len(runes)
-	}
-	for i := start; i < end; i++ {
-		if runes[i] == '\n' {
-			return true
-		}
-	}
-	return false
-}
-
-// --- rune-indexed syntax highlighters ---
-
-type syntaxPalette struct {
-	key     s.Color
-	str     s.Color
-	num     s.Color
-	boolNil s.Color
-	comment s.Color
-	punct   s.Color
-	okCode  s.Color
-	warn    s.Color
-	errCode s.Color
-}
-
-func makeSyntaxPalette(tok theme.Tokens) syntaxPalette {
-	if tok.IsDark {
-		return syntaxPalette{
-			key:     tok.Accent,
-			str:     s.Hex("#86D696"),
-			num:     s.Hex("#F0B266"),
-			boolNil: s.Hex("#F28B82"),
-			comment: tok.TextDisabled,
-			punct:   tok.TextSecondary,
-			okCode:  tok.Success,
-			warn:    tok.Warning,
-			errCode: tok.Danger,
-		}
-	}
-	return syntaxPalette{
-		key:     tok.Accent,
-		str:     s.Hex("#1B7A43"),
-		num:     s.Hex("#B45309"),
-		boolNil: s.Hex("#C43E3E"),
-		comment: tok.TextDisabled,
-		punct:   tok.TextSecondary,
-		okCode:  tok.Success,
-		warn:    tok.Warning,
-		errCode: tok.Danger,
-	}
-}
-
-func highlightCode(text string, lang CodeLang, tok theme.Tokens) []ui.TextRange {
-	if text == "" || lang == LangPlain {
-		return nil
-	}
-	runes := []rune(text)
-	pal := makeSyntaxPalette(tok)
-	switch lang {
-	case LangJSON:
-		return highlightJSONRunes(runes, 0, pal)
-	case LangHTTP:
-		return highlightHTTPRunes(runes, pal)
-	case LangCode:
-		return highlightGenericCodeRunes(runes, pal)
-	default:
-		return nil
-	}
-}
-
-func highlightJSONRunes(r []rune, offset int, pal syntaxPalette) []ui.TextRange {
-	var out []ui.TextRange
-	n := len(r)
-	i := 0
-	for i < n {
-		ch := r[i]
-		switch {
-		case ch == '"':
-			start := i
-			i++
-			for i < n {
-				if r[i] == '\\' && i+1 < n {
-					i += 2
-					continue
-				}
-				if r[i] == '"' {
-					i++
-					break
-				}
-				if r[i] == '\n' {
-					break
-				}
-				i++
-			}
-			j := i
-			for j < n && (r[j] == ' ' || r[j] == '\t') {
-				j++
-			}
-			if j < n && r[j] == ':' {
-				out = append(out, ui.TextRange{Start: offset + start, End: offset + i, Color: pal.key, Weight: 500})
-			} else {
-				out = append(out, ui.TextRange{Start: offset + start, End: offset + i, Color: pal.str})
-			}
-		case ch == '-' && i+1 < n && unicode.IsDigit(r[i+1]) || unicode.IsDigit(ch):
-			start := i
-			if r[i] == '-' {
-				i++
-			}
-			for i < n && (unicode.IsDigit(r[i]) || r[i] == '.' || r[i] == 'e' || r[i] == 'E' || r[i] == '+' || r[i] == '-') {
-				if (r[i] == '+' || r[i] == '-') && i > start && r[i-1] != 'e' && r[i-1] != 'E' {
-					break
-				}
-				i++
-			}
-			out = append(out, ui.TextRange{Start: offset + start, End: offset + i, Color: pal.num})
-		case unicode.IsLetter(ch):
-			start := i
-			for i < n && unicode.IsLetter(r[i]) {
-				i++
-			}
-			word := string(r[start:i])
-			if word == "true" || word == "false" || word == "null" {
-				out = append(out, ui.TextRange{Start: offset + start, End: offset + i, Color: pal.boolNil, Weight: 500})
-			}
-		case ch == '{' || ch == '}' || ch == '[' || ch == ']' || ch == ':' || ch == ',':
-			out = append(out, ui.TextRange{Start: offset + i, End: offset + i + 1, Color: pal.punct})
-			i++
-		default:
-			i++
-		}
-	}
-	return out
-}
-
-func highlightHTTPRunes(r []rune, pal syntaxPalette) []ui.TextRange {
-	var out []ui.TextRange
-	n := len(r)
-	i := 0
-	lineIdx := 0
-	inBody := false
-
-	for i < n {
-		if inBody {
-			rest := r[i:]
-			trimmedStart := 0
-			for trimmedStart < len(rest) && unicode.IsSpace(rest[trimmedStart]) {
-				trimmedStart++
-			}
-			if trimmedStart < len(rest) && (rest[trimmedStart] == '{' || rest[trimmedStart] == '[') {
-				out = append(out, highlightJSONRunes(rest, i, pal)...)
-			}
-			break
-		}
-
-		lineStart := i
-		for i < n && r[i] != '\n' {
-			i++
-		}
-		lineEnd := i
-		if i < n && r[i] == '\n' {
-			i++
-		}
-
-		line := r[lineStart:lineEnd]
-		if len(line) == 0 {
-			if lineIdx > 0 {
-				inBody = true
-			}
-			lineIdx++
-			continue
-		}
-
-		if lineIdx == 0 {
-			pos := 0
-			for pos < len(line) {
-				for pos < len(line) && (line[pos] == ' ' || line[pos] == '\t') {
-					pos++
-				}
-				tStart := pos
-				for pos < len(line) && !unicode.IsSpace(line[pos]) {
-					pos++
-				}
-				if tStart >= pos {
-					continue
-				}
-				tokStr := string(line[tStart:pos])
-				switch {
-				case tStart == 0 && (tokStr == "GET" || tokStr == "POST" || tokStr == "PUT" || tokStr == "PATCH" || tokStr == "DELETE" || tokStr == "HEAD" || tokStr == "OPTIONS"):
-					out = append(out, ui.TextRange{Start: lineStart + tStart, End: lineStart + pos, Color: pal.key, Weight: 600})
-				case strings.HasPrefix(tokStr, "HTTP/"):
-					out = append(out, ui.TextRange{Start: lineStart + tStart, End: lineStart + pos, Color: pal.punct, Weight: 500})
-				case len(tokStr) == 3 && tokStr[0] >= '1' && tokStr[0] <= '5' && tokStr[1] >= '0' && tokStr[1] <= '9' && tokStr[2] >= '0' && tokStr[2] <= '9':
-					col := pal.okCode
-					switch tokStr[0] {
-					case '3':
-						col = pal.key
-					case '4':
-						col = pal.warn
-					case '5':
-						col = pal.errCode
-					}
-					out = append(out, ui.TextRange{Start: lineStart + tStart, End: lineStart + pos, Color: col, Weight: 600})
-				case strings.HasPrefix(tokStr, "/") || strings.Contains(tokStr, "://"):
-					out = append(out, ui.TextRange{Start: lineStart + tStart, End: lineStart + pos, Color: pal.str})
-				}
-			}
-		} else {
-			colon := -1
-			for k := 0; k < len(line); k++ {
-				if line[k] == ':' {
-					colon = k
-					break
-				}
-			}
-			if colon > 0 {
-				out = append(out, ui.TextRange{Start: lineStart, End: lineStart + colon, Color: pal.key, Weight: 500})
-				out = append(out, ui.TextRange{Start: lineStart + colon, End: lineStart + colon + 1, Color: pal.punct})
-				valStart := colon + 1
-				for valStart < len(line) && (line[valStart] == ' ' || line[valStart] == '\t') {
-					valStart++
-				}
-				if valStart < len(line) {
-					out = append(out, ui.TextRange{Start: lineStart + valStart, End: lineStart + len(line), Color: pal.str})
-				}
-			}
-		}
-		lineIdx++
-	}
-	return out
-}
-
-var codeKeywords = map[string]bool{
-	"package": true, "import": true, "func": true, "return": true, "type": true,
-	"struct": true, "interface": true, "if": true, "else": true, "for": true,
-	"range": true, "switch": true, "case": true, "default": true, "break": true,
-	"continue": true, "var": true, "const": true, "defer": true, "go": true,
-	"chan": true, "map": true, "select": true, "let": true, "function": true,
-	"async": true, "await": true, "export": true, "from": true,
-}
-
-func highlightGenericCodeRunes(r []rune, pal syntaxPalette) []ui.TextRange {
-	var out []ui.TextRange
-	n := len(r)
-	i := 0
-	for i < n {
-		ch := r[i]
-		switch {
-		case ch == '/' && i+1 < n && r[i+1] == '/':
-			start := i
-			for i < n && r[i] != '\n' {
-				i++
-			}
-			out = append(out, ui.TextRange{Start: start, End: i, Color: pal.comment})
-		case ch == '/' && i+1 < n && r[i+1] == '*':
-			start := i
-			i += 2
-			for i+1 < n && !(r[i] == '*' && r[i+1] == '/') {
-				i++
-			}
-			if i+1 < n {
-				i += 2
-			} else {
-				i = n
-			}
-			out = append(out, ui.TextRange{Start: start, End: i, Color: pal.comment})
-		case ch == '"' || ch == '\'' || ch == '`':
-			quote := ch
-			start := i
-			i++
-			for i < n {
-				if quote != '`' && r[i] == '\\' && i+1 < n {
-					i += 2
-					continue
-				}
-				if r[i] == quote {
-					i++
-					break
-				}
-				if quote != '`' && r[i] == '\n' {
-					break
-				}
-				i++
-			}
-			out = append(out, ui.TextRange{Start: start, End: i, Color: pal.str})
-		case unicode.IsDigit(ch):
-			start := i
-			for i < n && (unicode.IsDigit(r[i]) || unicode.IsLetter(r[i]) || r[i] == '.') {
-				i++
-			}
-			out = append(out, ui.TextRange{Start: start, End: i, Color: pal.num})
-		case unicode.IsLetter(ch) || ch == '_':
-			start := i
-			for i < n && (unicode.IsLetter(r[i]) || unicode.IsDigit(r[i]) || r[i] == '_') {
-				i++
-			}
-			word := string(r[start:i])
-			if word == "true" || word == "false" || word == "nil" || word == "null" || word == "undefined" {
-				out = append(out, ui.TextRange{Start: start, End: i, Color: pal.boolNil, Weight: 500})
-			} else if codeKeywords[word] {
-				out = append(out, ui.TextRange{Start: start, End: i, Color: pal.key, Weight: 500})
-			}
-		case strings.ContainsRune("{}()[].,:;+-*/=<>!&|", ch):
-			out = append(out, ui.TextRange{Start: i, End: i + 1, Color: pal.punct})
-			i++
-		default:
-			i++
-		}
-	}
-	return out
 }

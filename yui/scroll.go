@@ -5,11 +5,13 @@ import (
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/editor"
 )
 
 type scrollContainState struct {
 	target      ui.Element
 	scroll      *ui.ScrollState
+	edState     *editor.State
 	lockedDir   int // +1 scrolling down, -1 scrolling up, 0 unlocked
 	lastEvent   time.Time
 	estTarget   float32
@@ -65,7 +67,29 @@ func scrollBaseline(st *scrollContainState, ev ui.ScrollEvent, now time.Time) (b
 }
 
 func applyForwardedScroll(st *scrollContainState, ev ui.ScrollEvent, now time.Time) {
-	if st == nil || !st.target.Valid() || st.scroll.MaxY() <= 0.5 {
+	if st == nil {
+		return
+	}
+	if st.edState != nil {
+		curY := ui.Untrack(func() float32 { return float32(st.edState.ScrollY()) })
+		maxY := editorScrollMaxY(st.edState)
+		if maxY <= 0.5 {
+			return
+		}
+		nextY := clampScrollY(curY+ev.DY, maxY)
+		st.estTarget = nextY
+		st.lastSeenY = curY
+		st.hasPending = false
+		st.lastPrecise = ev.Precise
+		if nextY != curY {
+			st.edState.SetScrollY(float64(nextY))
+			if st.target.Valid() {
+				st.target.Relayout()
+			}
+		}
+		return
+	}
+	if !st.target.Valid() || st.scroll.MaxY() <= 0.5 {
 		return
 	}
 	baseY, curY, reversing := scrollBaseline(st, ev, now)
@@ -187,10 +211,130 @@ func containScrollGuard(guardEl, trackEl ui.Element) ui.Element {
 	return guardEl
 }
 
-// Temporary workaround for MyGo v1.0.0-beta.13: ui.TextAreaBase's textEdit handles
-// wheel events directly in Loop-1 via setScroll, bypassing wheelScroll and ScrollState.
-// Wrapping an auto-growing TextAreaBase inside yui.Scroll() restores 150ms wheel glide,
-// anti-overscroll, and anti-roll-in until upstream supports them natively.
+func editorScrollMaxY(edState *editor.State) float32 {
+	if edState == nil || edState.Buffer == nil {
+		return 0
+	}
+	total := edState.LineTop(edState.Buffer.LineCount())
+	vh := edState.ViewportHeight()
+	if vh <= 0 || total <= vh {
+		return 0
+	}
+	return float32(total - vh)
+}
+
+// containEditorScroll attaches scroll containment to a non-virtual wrapper element
+// around editor.View(edState), ensuring CodeEditor / CodeView participate in Yurui's
+// shared activeScrollSession (anti-roll-in, anti-overscroll, and anti-roll-out).
+func containEditorScroll(guardEl, edView ui.Element, edState *editor.State) ui.Element {
+	if !guardEl.Valid() || !edView.Valid() || edState == nil {
+		return guardEl
+	}
+	st := &scrollContainState{
+		target:  edView,
+		edState: edState,
+	}
+	ui.OnCleanup(func() {
+		if activeScrollSession.owner == st {
+			clearActiveScrollOwner()
+		}
+	})
+	guardEl.OnPressInside(func() {
+		if editorScrollMaxY(edState) > 0.5 {
+			activeScrollSession.owner = st
+			activeScrollSession.lastTime = scrollClock()
+		}
+	})
+	guardEl.OnScroll(func(ev ui.ScrollEvent) bool {
+		if ev.Mods&ui.Shift != 0 || (ev.DY == 0 && ev.DX != 0) {
+			dx := ev.DX
+			if ev.Mods&ui.Shift != 0 && dx == 0 {
+				dx = ev.DY
+			}
+			if dx == 0 || edState.SoftWrap {
+				return false
+			}
+			curX := ui.Untrack(func() float32 { return edState.ScrollX() })
+			maxX := ui.Untrack(func() float32 { return edState.MaxScrollX() })
+			nextX := clampScrollY(curX+dx, maxX)
+			if nextX != curX {
+				edState.SetScrollX(nextX)
+				if edView.Valid() {
+					edView.Relayout()
+				}
+				return true
+			}
+			return false
+		}
+		if ev.DY == 0 {
+			return false
+		}
+
+		now := scrollClock()
+		maxY := editorScrollMaxY(edState)
+		if maxY <= 0.5 {
+			st.lockedDir = 0
+			return false
+		}
+
+		// Anti-roll-in: if another scroll container owns the active gesture or
+		// momentum stream, keep scrolling that owner instead of hijacking it.
+		if owner := activeScrollSession.owner; owner != nil &&
+			owner != st &&
+			(ev.Momentum || (now.Sub(activeScrollSession.lastTime) >= 0 && now.Sub(activeScrollSession.lastTime) < scrollGestureWindow)) {
+			activeScrollSession.lastTime = now
+			applyForwardedScroll(owner, ev, now)
+			owner.lastEvent = now
+			return true
+		}
+
+		dir := 1
+		if ev.DY < 0 {
+			dir = -1
+		}
+		curY := ui.Untrack(func() float32 { return float32(edState.ScrollY()) })
+		canMove := (dir > 0 && curY < maxY-0.5) || (dir < 0 && curY > 0.5)
+		sameGesture := st.lockedDir == dir && (ev.Momentum || now.Sub(st.lastEvent) < scrollGestureWindow)
+
+		if !sameGesture {
+			if !canMove {
+				st.lockedDir = 0
+				st.hasPending = false
+				st.estTarget = curY
+				st.lastEvent = now
+				if activeScrollSession.owner == st {
+					clearActiveScrollOwner()
+				}
+				return false
+			}
+			st.lockedDir = dir
+			activeScrollSession.owner = st
+			activeScrollSession.lastTime = now
+			applyForwardedScroll(st, ev, now)
+			st.lastEvent = now
+			return true
+		}
+
+		activeScrollSession.owner = st
+		activeScrollSession.lastTime = now
+
+		// Anti-overscroll chaining: once a gesture locks onto this editor,
+		// reaching the top/bottom edge swallows leftover wheel/momentum deltas.
+		if !canMove {
+			st.lastEvent = now
+			return true
+		}
+
+		applyForwardedScroll(st, ev, now)
+		st.lastEvent = now
+		return true
+	})
+	return guardEl
+}
+
+// newScrollableTextArea wraps an auto-growing ui.TextAreaBase inside yui.Scroll()
+// for multi-line TextArea inputs, providing 150ms wheel glide, anti-overscroll,
+// anti-roll-in, and click-below-to-focus. (CodeEditor uses ui/editor directly.)
 const textAreaUnboundedLines = 100000
 
 func newScrollableTextArea(

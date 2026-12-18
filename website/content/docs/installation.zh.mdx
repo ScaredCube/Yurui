@@ -8,7 +8,7 @@ description: 环境要求、安装步骤、最小示例，以及可直接发给 
 在开始使用 Yurui 之前，请先确认本地已具备以下环境：
 
 - **Go**：`1.27.3` 及以上版本
-- **MyGo**：`github.com/egoist/mygo v1.0.0-beta.13`（Yurui 构建在 MyGo 框架之上，安装 Yurui 时会自动拉取依赖）
+- **MyGo**：`github.com/egoist/mygo v1.0.0-beta.14`（Yurui 构建在 MyGo 框架之上，安装 Yurui 时会自动拉取依赖）
 
 ## 安装
 
@@ -71,7 +71,7 @@ func main() {
 如果你习惯配合 AI 编程助手快速搭建桌面小工具（例如仓库内自带的 `cmd/postman` 接口调试工具），可以直接复制下方提示词发给 AI，并将最后一段替换成你的具体需求：
 
 ```text
-请使用 Go、Yurui（github.com/ScaredCube/Yurui）和 MyGo（github.com/egoist/mygo v1.0.0-beta.13）帮我开发一个原生桌面应用。
+请使用 Go、Yurui（github.com/ScaredCube/Yurui）和 MyGo（github.com/egoist/mygo v1.0.0-beta.14）帮我开发一个原生桌面应用。
 
 开发时请遵循以下约定：
 1. 动手前先查阅 Yurui 的文档（yurui.scc.moe/llms.txt 或仓库中的 yui/、theme/、motion/ 源码），确保组件构造函数与方法签名准确无误。
@@ -79,7 +79,7 @@ func main() {
 3. 优先使用 Yurui 内置组件（如 AppShell、Sidebar、Split、Tabs、Dialog、Drawer、Table、EditTable、CodeEditor、Toast 等）；如需使用 Toast，请在窗口根节点挂载一次 yui.ToastViewport()。
 4. 保留组件库的交互过渡动画：使用 yui.Tabs 时，请务必搭配 yui.TabPanels(active, ...) 渲染内容页，不要手写条件分支硬切，以免丢失翻页动画。
 5. 不要局限于 Yurui 内置的 34 个图标。如果界面需要其他图标，请从 Lucide 图标库获取对应的 SVG，通过 //go:embed 嵌入并用 ui.MustParseSVG 解析后直接传入组件。
-6. 完成后请确保项目能够正常编译，并通过 `go test ./...` 与 `go run github.com/egoist/mygo/cmd/mygo@v1.0.0-beta.13 vet ./...` 检查。
+6. 完成后请确保项目能够正常编译，并通过 `go test ./...` 与 `go run github.com/egoist/mygo/cmd/mygo@v1.0.0-beta.14 vet ./...` 检查。
 
 我想做的应用：
 [在这里描述你想做的桌面工具]
@@ -93,5 +93,5 @@ func main() {
 go run ./cmd/lab
 go run ./cmd/postman
 go test -v ./...
-go run github.com/egoist/mygo/cmd/mygo@v1.0.0-beta.13 vet ./yui
+go run github.com/egoist/mygo/cmd/mygo@v1.0.0-beta.14 vet ./yui
 ```

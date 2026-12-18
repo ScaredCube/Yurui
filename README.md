@@ -22,7 +22,7 @@ Yurui (*Yuru-ui*, inspired by *Yuru* from *Laid-Back Camp*) aims to make buildin
 ## Requirements
 
 - **Go**: `1.27.3+`
-- **MyGo**: `github.com/egoist/mygo v1.0.0-beta.13`
+- **MyGo**: `github.com/egoist/mygo v1.0.0-beta.14`
 
 ## Installation
 
@@ -84,7 +84,7 @@ func main() {
 go run ./cmd/lab
 go run ./cmd/postman
 go test -v ./...
-go run github.com/egoist/mygo/cmd/mygo@v1.0.0-beta.13 vet ./yui
+go run github.com/egoist/mygo/cmd/mygo@v1.0.0-beta.14 vet ./yui
 ```
 
 ## License

@@ -92,5 +92,6 @@ func main() {
 
 ### 方法
 
-- `.Limits(min, max) / .Reset(px) / .Collapsed(boolOrSignal)`
-- `.Second() / .Fill() / .FillWidth() / .OnChange(func())`
+- `.Limits(min, max) / .FullLimits(ui.SplitLimits) / .LimitsFunc(func(room float32) ui.SplitLimits)`
+- `.Reset(px) / .Gap(px) / .Collapsed(boolOrSignal)`
+- `.Second() / .Fill() / .FillWidth() / .Grow(f) / .OnChange(func())`

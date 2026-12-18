@@ -8,7 +8,7 @@ description: Prerequisites, installation, minimal example, and a ready-to-use pr
 Before installing Yurui, make sure your environment meets the following requirements:
 
 - **Go**: `1.27.3` or later
-- **MyGo**: `github.com/egoist/mygo v1.0.0-beta.13` (Yurui is built on top of MyGo; `go get` will pull it in automatically)
+- **MyGo**: `github.com/egoist/mygo v1.0.0-beta.14` (Yurui is built on top of MyGo; `go get` will pull it in automatically)
 
 ## Installation
 
@@ -71,7 +71,7 @@ func main() {
 If you are building a desktop tool with an AI coding agent, you can copy the prompt below and replace the final paragraph with what you want to build (for example, a lightweight HTTP client like the bundled `cmd/postman` app, a local note taker, or a JSON formatter):
 
 ```text
-Build a native desktop application in Go using Yurui (github.com/ScaredCube/Yurui) and MyGo (github.com/egoist/mygo v1.0.0-beta.13).
+Build a native desktop application in Go using Yurui (github.com/ScaredCube/Yurui) and MyGo (github.com/egoist/mygo v1.0.0-beta.14).
 
 Please follow these guidelines:
 1. Check Yurui's documentation (yurui.scc.moe/llms.txt or package source under yui/, theme/, motion/) before writing code so all constructors and method names match the actual API.
@@ -79,7 +79,7 @@ Please follow these guidelines:
 3. Prefer Yurui's built-in components (AppShell, Sidebar, Split, Tabs, Dialog, Drawer, Table, EditTable, CodeEditor, Toast, etc.) and mount yui.ToastViewport() once at the root if using toasts.
 4. Preserve built-in transitions: when using yui.Tabs, always pair it with yui.TabPanels(active, ...) instead of plain conditional switching so tab pages animate smoothly.
 5. Do not restrict yourself to Yurui's 34 built-in icons. If the app needs additional icons, fetch matching Lucide SVGs, embed them with //go:embed, parse with ui.MustParseSVG, and pass them to Yurui components.
-6. Verify the project builds cleanly and passes `go test ./...` and `go run github.com/egoist/mygo/cmd/mygo@v1.0.0-beta.13 vet ./...`.
+6. Verify the project builds cleanly and passes `go test ./...` and `go run github.com/egoist/mygo/cmd/mygo@v1.0.0-beta.14 vet ./...`.
 
 App to build:
 [Describe the desktop tool you want to build here]
@@ -93,5 +93,5 @@ The repository includes two complete sample applications—`cmd/lab` (the compon
 go run ./cmd/lab
 go run ./cmd/postman
 go test -v ./...
-go run github.com/egoist/mygo/cmd/mygo@v1.0.0-beta.13 vet ./yui
+go run github.com/egoist/mygo/cmd/mygo@v1.0.0-beta.14 vet ./yui
 ```

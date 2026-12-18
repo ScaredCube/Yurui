@@ -978,14 +978,14 @@ func TestTypedNilGetterSafety(t *testing.T) {
 	assertCleanReactiveGraph(t, tt)
 }
 
-func TestNestedScrollCodeEditorContainAndGlide(t *testing.T) {
-	var codeBody string
+func TestNestedScrollTextAreaContainAndGlide(t *testing.T) {
+	var body string
 	for i := 1; i <= 50; i++ {
-		codeBody += fmt.Sprintf("line %02d\n", i)
+		body += fmt.Sprintf("line %02d\n", i)
 	}
 
 	mountNested := func(outerScroll, innerScroll *ui.ScrollState) *ui.Tester {
-		codeSig := ui.NewSignal(codeBody)
+		txtSig := ui.NewSignal(body)
 		return ui.NewTester(func() {
 			theme.Apply(theme.Dark(theme.PresetLavender))
 			yui.Scroll().
@@ -994,8 +994,8 @@ func TestNestedScrollCodeEditorContainAndGlide(t *testing.T) {
 				Children(func() {
 					ui.Column().Style(s.Width(s.Fill), s.Padding(16), s.Gap(16)).Children(func() {
 						ui.Box().Style(s.Width(s.Fill), s.Height(180))
-						yui.CodeEditor(codeSig, yui.LangPlain).
-							Title("editor.txt").
+						yui.TextArea(txtSig).
+							Label("Nested Area").
 							TrackScroll(innerScroll).
 							Height(160).
 							FillWidth()
@@ -1012,11 +1012,11 @@ func TestNestedScrollCodeEditorContainAndGlide(t *testing.T) {
 		defer tt.Close()
 
 		tt.Frame()
-		hdrRect, ok := tt.Find("editor.txt")
+		taRect, ok := tt.Find("Nested Area")
 		if !ok {
-			t.Fatalf("expected editor.txt header")
+			t.Fatalf("expected Nested Area")
 		}
-		innerPt := ui.Point{X: hdrRect.X + 40, Y: hdrRect.Y + 64}
+		innerPt := ui.Point{X: taRect.X + 40, Y: taRect.Y + 40}
 
 		tt.MoveTo(innerPt)
 		tt.Frame()
@@ -1030,7 +1030,7 @@ func TestNestedScrollCodeEditorContainAndGlide(t *testing.T) {
 		settledY := innerScroll.Y()
 
 		if midY <= 1 || midY >= settledY-5 {
-			t.Fatalf("expected smooth 150ms wheel glide inside CodeEditor at 40ms: midY=%v settledY=%v", midY, settledY)
+			t.Fatalf("expected smooth 150ms wheel glide inside TextArea at 40ms: midY=%v settledY=%v", midY, settledY)
 		}
 
 		// Wait past gesture window then scroll past bottom in a single gesture (防滚穿).
@@ -1041,10 +1041,10 @@ func TestNestedScrollCodeEditorContainAndGlide(t *testing.T) {
 			tt.Frame()
 		}
 		if innerScroll.Y() <= settledY {
-			t.Fatalf("expected CodeEditor to continue scrolling downward: settledY=%v now=%v", settledY, innerScroll.Y())
+			t.Fatalf("expected TextArea to continue scrolling downward: settledY=%v now=%v", settledY, innerScroll.Y())
 		}
 		if outerScroll.Y() > 1 {
-			t.Fatalf("anti-overscroll (防滚穿) failed on CodeEditor: outerScroll.Y=%v", outerScroll.Y())
+			t.Fatalf("anti-overscroll (防滚穿) failed on TextArea: outerScroll.Y=%v", outerScroll.Y())
 		}
 		assertCleanReactiveGraph(t, tt)
 	})
@@ -1068,18 +1068,18 @@ func TestNestedScrollCodeEditorContainAndGlide(t *testing.T) {
 			t.Fatalf("expected outer scrolled and inner at top: outer=%v inner=%v", yBeforeRollIn, innerScroll.Y())
 		}
 
-		hdrRect, ok := tt.Find("editor.txt")
+		taRect, ok := tt.Find("Nested Area")
 		if !ok {
-			t.Fatalf("expected editor.txt header after outer scroll")
+			t.Fatalf("expected Nested Area after outer scroll")
 		}
-		innerPt := ui.Point{X: hdrRect.X + 40, Y: hdrRect.Y + 64}
+		innerPt := ui.Point{X: taRect.X + 40, Y: taRect.Y + 40}
 		tt.MoveTo(innerPt)
 		tt.Wheel(innerPt, 0, 120, false, 0)
 		tt.Advance(200 * time.Millisecond)
 		tt.Frame()
 
 		if innerScroll.Y() != 0 {
-			t.Fatalf("anti-roll-in (防滚入) failed on CodeEditor: innerScroll.Y=%v", innerScroll.Y())
+			t.Fatalf("anti-roll-in (防滚入) failed on TextArea: innerScroll.Y=%v", innerScroll.Y())
 		}
 		if outerScroll.Y() <= yBeforeRollIn+20 {
 			t.Fatalf("anti-roll-in (防滚入) failed: outer Y stayed %v -> %v", yBeforeRollIn, outerScroll.Y())
@@ -2432,4 +2432,254 @@ func TestLocalePresetsAndReactiveSwitch(t *testing.T) {
 	}
 
 	assertCleanReactiveGraph(t, tt)
+}
+
+func TestBeta14Upgrades(t *testing.T) {
+	t.Run("CodeEditor-ui-editor-and-syntax", func(t *testing.T) {
+		jsonSig := ui.NewSignal(`{"b":1,"a":2}`)
+		httpSig := ui.NewSignal("GET /api/ping HTTP/1.1\nHost: example.com\n\n{\"ok\":true}")
+		codeSig := ui.NewSignal("package main\nfunc main() { return }\n")
+		var changed int
+		var ed *yui.CodeEditorEl
+
+		tt := ui.NewTester(func() {
+			theme.Apply(theme.Dark(theme.PresetLavender))
+			ui.Column().Style(s.Width(s.Fill), s.Padding(12), s.Gap(8)).Children(func() {
+				ed = yui.CodeEditor(jsonSig, yui.LangJSON).
+					Title("payload.json").
+					Height(140).
+					OnChange(func() { changed++ })
+				yui.CodeView(httpSig, yui.LangHTTP).Title("req.http").Height(120)
+				yui.CodeView(codeSig, yui.LangCode).Title("main.go").Height(120)
+			})
+		}, 600, 480)
+		defer tt.Close()
+
+		tt.Frame()
+		if !ed.ValidJSON() {
+			t.Fatalf("expected valid JSON")
+		}
+		if err := tt.Click("Format"); err != nil {
+			t.Fatalf("click Format: %v", err)
+		}
+		tt.Frame()
+		if jsonSig.Peek() == `{"b":1,"a":2}` {
+			t.Fatalf("expected Format to indent JSON")
+		}
+		if changed == 0 {
+			t.Fatalf("expected OnChange to fire after Format")
+		}
+		assertCleanReactiveGraph(t, tt)
+	})
+
+	t.Run("Split-LimitsFunc-and-HitSlop", func(t *testing.T) {
+		size := ui.NewSignal[float32](350)
+		var firstSize ui.Reader[ui.Size]
+		tt := ui.NewTester(func() {
+			theme.Apply(theme.Dark(theme.PresetLavender))
+			yui.Split(size, func() {
+				b := ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill))
+				firstSize = b.Size()
+			}, func() {
+				ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill))
+			}).LimitsFunc(func(room float32) ui.SplitLimits {
+				return ui.SplitLimits{FirstMin: 80, FirstMax: room * 0.5}
+			}).Fill()
+		}, 400, 200)
+		defer tt.Close()
+
+		tt.Frame()
+		tt.Advance(500 * time.Millisecond)
+		tt.Frame()
+		w := firstSize.Peek().Width
+		if w < 190 || w > 201 {
+			t.Fatalf("expected LimitsFunc FirstMax=room*0.5 to clamp width near 200, got %v", w)
+		}
+
+		// Drag from 4px to the right of the divider center (within HitSlop(0, 3) of 6px grip = +-6px).
+		divX := w + 0.5
+		start := ui.Point{X: divX + 4, Y: 100}
+		end := ui.Point{X: divX - 40, Y: 100}
+		tt.MoveTo(start)
+		tt.Press(start, 0)
+		tt.MoveTo(end)
+		tt.Release(end)
+		tt.Frame()
+		if firstSize.Peek().Width >= w-10 {
+			t.Fatalf("expected HitSlop drag to resize split from %v, got %v", w, firstSize.Peek().Width)
+		}
+		assertCleanReactiveGraph(t, tt)
+	})
+
+	t.Run("TooltipWarm-enabled-in-theme", func(t *testing.T) {
+		tok := theme.Dark(theme.PresetLavender)
+		mt := tok.ToMyGoTheme()
+		if mt.TooltipWarm <= 0 {
+			t.Fatalf("expected positive TooltipWarm in ToMyGoTheme, got %v", mt.TooltipWarm)
+		}
+	})
+}
+
+func TestNestedScrollCodeEditorContain(t *testing.T) {
+	var codeBody string
+	for i := 1; i <= 50; i++ {
+		codeBody += fmt.Sprintf("line %02d\n", i)
+	}
+
+	mountNested := func(outerScroll *ui.ScrollState, readOnly bool, body string) (*ui.Tester, *yui.CodeEditorEl) {
+		codeSig := ui.NewSignal(body)
+		var ce *yui.CodeEditorEl
+		tt := ui.NewTester(func() {
+			theme.Apply(theme.Dark(theme.PresetLavender))
+			yui.Scroll().
+				TrackScroll(outerScroll).
+				Style(s.Width(s.Fill), s.Height(s.Fill)).
+				Children(func() {
+					ui.Column().Style(s.Width(s.Fill), s.Padding(16), s.Gap(16)).Children(func() {
+						ui.Box().Style(s.Width(s.Fill), s.Height(180))
+						if readOnly {
+							ce = yui.CodeView(codeSig, yui.LangPlain).
+								Title("viewer.txt").
+								Height(160).
+								FillWidth()
+						} else {
+							ce = yui.CodeEditor(codeSig, yui.LangPlain).
+								Title("editor.txt").
+								Height(160).
+								FillWidth()
+						}
+						ui.Box().Style(s.Width(s.Fill), s.Height(800))
+					})
+				})
+		}, 500, 420)
+		return tt, ce
+	}
+
+	t.Run("anti-overscroll", func(t *testing.T) {
+		outerScroll := ui.NewScrollState()
+		tt, ce := mountNested(outerScroll, false, codeBody)
+		defer tt.Close()
+
+		tt.Frame()
+		hdrRect, ok := tt.Find("editor.txt")
+		if !ok {
+			t.Fatalf("expected editor.txt header")
+		}
+		innerPt := ui.Point{X: hdrRect.X + 40, Y: hdrRect.Y + 64}
+
+		tt.MoveTo(innerPt)
+		tt.Frame()
+		for range 25 {
+			tt.Wheel(innerPt, 0, 120, false, 0)
+			tt.Advance(60 * time.Millisecond)
+			tt.Frame()
+		}
+		if yui.CodeEditorScrollY(ce) <= 100 {
+			t.Fatalf("expected CodeEditor to scroll downward, got ScrollY=%v", yui.CodeEditorScrollY(ce))
+		}
+		if outerScroll.Y() > 1 {
+			t.Fatalf("anti-overscroll (防滚穿) failed on CodeEditor: outerScroll.Y=%v", outerScroll.Y())
+		}
+		assertCleanReactiveGraph(t, tt)
+	})
+
+	t.Run("anti-roll-in-codeview", func(t *testing.T) {
+		outerScroll := ui.NewScrollState()
+		tt, ce := mountNested(outerScroll, true, codeBody)
+		defer tt.Close()
+
+		tt.Frame()
+		outerPt := ui.Point{X: 250, Y: 60}
+		tt.MoveTo(outerPt)
+		tt.Frame()
+		tt.Wheel(outerPt, 0, 120, false, 0)
+		tt.Advance(200 * time.Millisecond)
+		tt.Frame()
+
+		yBeforeRollIn := outerScroll.Y()
+		if yBeforeRollIn <= 1 || yui.CodeEditorScrollY(ce) != 0 {
+			t.Fatalf("expected outer scrolled and CodeView at top: outer=%v inner=%v", yBeforeRollIn, yui.CodeEditorScrollY(ce))
+		}
+
+		hdrRect, ok := tt.Find("viewer.txt")
+		if !ok {
+			t.Fatalf("expected viewer.txt header after outer scroll")
+		}
+		innerPt := ui.Point{X: hdrRect.X + 40, Y: hdrRect.Y + 64}
+		tt.MoveTo(innerPt)
+		tt.Wheel(innerPt, 0, 120, false, 0)
+		tt.Advance(200 * time.Millisecond)
+		tt.Frame()
+
+		if yui.CodeEditorScrollY(ce) != 0 {
+			t.Fatalf("anti-roll-in (防滚入) failed on CodeView: inner ScrollY=%v", yui.CodeEditorScrollY(ce))
+		}
+		if outerScroll.Y() <= yBeforeRollIn+20 {
+			t.Fatalf("anti-roll-in (防滚入) failed: outer Y stayed %v -> %v", yBeforeRollIn, outerScroll.Y())
+		}
+		assertCleanReactiveGraph(t, tt)
+	})
+
+	t.Run("anti-roll-out", func(t *testing.T) {
+		outerScroll := ui.NewScrollState()
+		tt, ce := mountNested(outerScroll, false, codeBody)
+		defer tt.Close()
+
+		tt.Frame()
+		hdrRect, ok := tt.Find("editor.txt")
+		if !ok {
+			t.Fatalf("expected editor.txt header")
+		}
+		innerPt := ui.Point{X: hdrRect.X + 40, Y: hdrRect.Y + 64}
+		outerPt := ui.Point{X: 250, Y: 60}
+
+		tt.MoveTo(innerPt)
+		tt.Frame()
+		tt.Wheel(innerPt, 0, 120, false, 0)
+		tt.Advance(40 * time.Millisecond)
+		tt.Frame()
+		y1 := yui.CodeEditorScrollY(ce)
+		if y1 <= 1 {
+			t.Fatalf("expected CodeEditor initial scroll > 1, got %v", y1)
+		}
+
+		// Drift pointer out onto outerScroll within gesture window and keep wheeling.
+		tt.MoveTo(outerPt)
+		tt.Wheel(outerPt, 0, 120, false, 0)
+		tt.Advance(200 * time.Millisecond)
+		tt.Frame()
+
+		if yui.CodeEditorScrollY(ce) <= y1+20 {
+			t.Fatalf("anti-roll-out (防滚出) failed: CodeEditor ScrollY stayed %v -> %v", y1, yui.CodeEditorScrollY(ce))
+		}
+		if outerScroll.Y() > 1 {
+			t.Fatalf("anti-roll-out (防滚出) failed: outerScroll.Y=%v", outerScroll.Y())
+		}
+		assertCleanReactiveGraph(t, tt)
+	})
+
+	t.Run("short-codeview-passthrough", func(t *testing.T) {
+		outerScroll := ui.NewScrollState()
+		tt, ce := mountNested(outerScroll, true, "short line 1\nshort line 2\n")
+		defer tt.Close()
+
+		tt.Frame()
+		hdrRect, ok := tt.Find("viewer.txt")
+		if !ok {
+			t.Fatalf("expected viewer.txt header")
+		}
+		innerPt := ui.Point{X: hdrRect.X + 40, Y: hdrRect.Y + 64}
+		tt.MoveTo(innerPt)
+		tt.Wheel(innerPt, 0, 120, false, 0)
+		tt.Advance(200 * time.Millisecond)
+		tt.Frame()
+
+		if yui.CodeEditorScrollY(ce) != 0 {
+			t.Fatalf("expected short CodeView not to scroll, got %v", yui.CodeEditorScrollY(ce))
+		}
+		if outerScroll.Y() <= 20 {
+			t.Fatalf("expected wheel on short CodeView to pass through to outerScroll, got %v", outerScroll.Y())
+		}
+		assertCleanReactiveGraph(t, tt)
+	})
 }
