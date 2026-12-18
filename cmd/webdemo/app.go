@@ -133,15 +133,15 @@ type demoApp struct {
 	editEventTime    *ui.Signal[time.Time]
 
 	// Full Lab navigation & theme controls
-	labPageID     *ui.Signal[string]
-	labNavSearch  *ui.Signal[string]
-	labSideMode   *ui.Signal[yui.SidebarMode]
-	labSideWidth  *ui.Signal[float32]
-	labThemePop   *ui.Signal[bool]
-	labModeTab    *ui.Signal[int]
-	labPresetIdx  *ui.Signal[int]
-	labContrast   *ui.Signal[int]
-	labStrongBdr  *ui.Signal[bool]
+	labPageID    *ui.Signal[string]
+	labNavSearch *ui.Signal[string]
+	labSideMode  *ui.Signal[yui.SidebarMode]
+	labSideWidth *ui.Signal[float32]
+	labThemePop  *ui.Signal[bool]
+	labModeTab   *ui.Signal[int]
+	labPresetIdx *ui.Signal[int]
+	labContrast  *ui.Signal[int]
+	labStrongBdr *ui.Signal[bool]
 }
 
 func newDemoParam(id int, enabled bool, key, val, desc string) demoParam {
@@ -255,17 +255,17 @@ func newDemoApp(story string, dark bool, preset theme.Preset, contrast theme.Con
 		heroSwitch: ui.NewSignal(true),
 		heroTab:    ui.NewSignal(0),
 		heroSlider: ui.NewSignal(68.0),
-		heroPass:   ui.NewSignal("warm-and-quiet"),
+		heroPass:   ui.NewSignal("yurui-token-123"),
 
 		textVal:      ui.NewSignal(""),
-		passVal:      ui.NewSignal("yurui-secret-99"),
+		passVal:      ui.NewSignal("yurui-secret-xxx"),
 		errVal:       ui.NewSignal("invalid-token"),
 		amountVal:    ui.NewSignal("0.00"),
-		verifiedVal:  ui.NewSignal("yurui.dev"),
+		verifiedVal:  ui.NewSignal("yurui.scc.moe"),
 		inlineQuery:  ui.NewSignal(""),
 		inlineScope:  ui.NewSignal(0),
 		methodIdx:    ui.NewSignal(0),
-		urlInput:     ui.NewSignal("https://api.mygo.dev/v1/workspaces"),
+		urlInput:     ui.NewSignal("https://yurui.scc.moe/llms.txt"),
 		notesVal:     ui.NewSignal("Smooth spring physics with 100% opaque surfaces."),
 		notesErrVal:  ui.NewSignal("Too short"),
 		totp4Val:     ui.NewSignal(""),
