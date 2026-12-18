@@ -1,0 +1,93 @@
+---
+title: "Showcase: YuruiBili"
+description: How a real cross-platform desktop app combines Yurui's shell, sidebar, transitions, theme switcher, and custom icons.
+---
+
+If you want to experience how a finished Yurui desktop application looks and feels without setting up a Go project first, download a prebuilt binary of **[YuruiBili](https://github.com/ScaredCube/YuruiBili)** from its [Releases](https://github.com/ScaredCube/YuruiBili/releases) page (Windows, macOS, and Linux).
+
+Beyond being a standalone Bilibili video downloader, YuruiBili is also a practical reference for structuring a multi-page Yurui desktop app. Below are the key UI patterns it uses.
+
+## 1. Custom Frameless Window & AppShell
+
+YuruiBili hides the native OS title bar (`mygo.TitleBarHidden`) and composes the entire desktop frame using `yui.AppShell`, `yui.TitleBar`, `yui.Sidebar`, and a root `yui.ToastViewport()`. It also sets the widget locale once at startup via `yui.SetLocale(yui.LocaleZH())`:
+
+```go
+func (a *BiliApp) View() {
+	tokensMemo := ui.NewMemo(func() theme.Tokens { return a.currentTokens() })
+	initTok := tokensMemo.Peek()
+	theme.Apply(initTok)
+	yui.SetLocale(yui.LocaleZH())
+	a.syncWindowTheme(initTok)
+
+	ui.Watch(tokensMemo.Get, func(tok, _ theme.Tokens) {
+		theme.Apply(tok)
+		a.syncWindowTheme(tok)
+	})
+
+	yui.AppShell(func(sh *yui.AppShellScope) {
+		sh.Top(func() { a.renderTitleBar() })
+		sh.Sidebar(func() { a.renderSidebar() })
+		sh.Main(func() { a.renderMainContent() })
+	})
+
+	a.renderLoginDialog()
+	a.renderFFmpegGuideDialog()
+	yui.ToastViewport()
+}
+```
+
+## 2. Two-State Sidebar, Dynamic Badges & Context Menus
+
+In the title bar, YuruiBili configures `yui.SidebarToggle` to cycle only between **Expanded** and **Compact** (skipping the fully collapsed state so navigation icons stay reachable):
+
+```go
+yui.SidebarToggle(a.sidebarMode, yui.SidebarExpanded, yui.SidebarCompact).Size(yui.SizeSM)
+```
+
+Inside `yui.Sidebar`, navigation items bind reactive badges for active download counts and attach right-click `yui.ContextMenu` actions to collection items, while supporting drag resizing with `.Resizable(...)` and `.SnapCompactThreshold(120)`.
+
+## 3. Smooth Top-Level Page Transitions with `TabPanels`
+
+Rather than switching top-level views with a plain `switch` or `ui.Show`, YuruiBili maps the active sidebar selection to an index memo and renders the main content area inside `yui.TabPanels(...).Fill()`. That gives sidebar navigation the same directional slide transition as tab bars—without layout height jumps:
+
+```go
+navIdx := ui.NewMemo(a.navPageIndex)
+
+yui.TabPanels(navIdx, func(idx int) {
+	switch idx {
+	case 1:
+		a.renderDownloadsPage()
+	case 2:
+		a.renderSettingsPage()
+	default:
+		a.renderParsePage()
+	}
+}).Fill()
+```
+
+## 4. Frosted Appearance Popover
+
+To let users switch palettes, light/dark modes, and contrast levels from anywhere in the app, YuruiBili anchors a subtly frosted `yui.Popover` to a title-bar button and combines `yui.Tabs` and `yui.Dropdown` inside it:
+
+```go
+yui.Popover(themeBtn.Element(), a.themePopOpen, func(p *yui.PopoverScope) {
+	p.Width(260).Frosted()
+	yui.Tabs(a.modeTab, "Dark", "Light").Size(yui.SizeSM).OnChange(a.saveSettings)
+	yui.Dropdown(a.paletteIndex, a.paletteOptions()).Size(yui.SizeSM).Width(144).OnChange(a.saveSettings)
+	yui.Tabs(a.contrastTab, "Std", "Med", "High").Size(yui.SizeSM).OnChange(a.saveSettings)
+}, ui.Placement{Side: ui.SideBottom, Align: s.End})
+```
+
+Changes immediately update the reactive `tokensMemo`, re-applying the theme across the window and saving the preference to disk.
+
+## 5. Extending Built-in Icons & Compact Controls
+
+YuruiBili uses Yurui's built-in icons (`IconSearch`, `IconDownload`, `IconSettings`, etc.) alongside 11 additional Lucide SVGs embedded in `app/icons/` (`qr-code`, `palette`, `clipboard-paste`, `folder-open`, `refresh-cw`, and more) parsed via `ui.MustParseSVG`.
+
+For dense list rows such as episode selection, it also keeps checkboxes visually clean by passing an empty visible label and setting the accessible label separately:
+
+```go
+yui.Checkbox(ep.selected, "").Label(ep.item.Title).Size(yui.SizeSM)
+```
+
+Browse the full source code on GitHub: [github.com/ScaredCube/YuruiBili](https://github.com/ScaredCube/YuruiBili).

@@ -1,0 +1,93 @@
+---
+title: 开发示例：YuruiBili
+description: 以跨平台桌面工具 YuruiBili 为例，拆解完整 Yurui 应用的外壳布局、侧边栏、页面过渡、外观切换与自定义图标写法。
+---
+
+如果你想先直观感受用 Yurui 做出来的原生桌面应用效果，而不必立刻配置 Go 环境，可以直接前往 **[YuruiBili](https://github.com/ScaredCube/YuruiBili)** 的 [Releases](https://github.com/ScaredCube/YuruiBili/releases) 下载对应平台（Windows / macOS / Linux）的成品包上手体验。
+
+除了本身是一个开箱即用的跨平台 B 站视频下载工具，YuruiBili 的界面层也是一份很贴近真实场景的 Yurui 工程参考。以下是几个核心的界面搭建细节。
+
+## 1. 无边框窗口与 AppShell 骨架
+
+YuruiBili 在创建窗口时隐藏了系统原生标题栏（`mygo.TitleBarHidden`），使用 `yui.AppShell` 组合顶部的 `yui.TitleBar`、左侧 `yui.Sidebar` 与主内容区，并在根节点挂载 `yui.ToastViewport()`。同时在视图初始化阶段通过 `yui.SetLocale(yui.LocaleZH())` 启用内置组件的中文文案：
+
+```go
+func (a *BiliApp) View() {
+	tokensMemo := ui.NewMemo(func() theme.Tokens { return a.currentTokens() })
+	initTok := tokensMemo.Peek()
+	theme.Apply(initTok)
+	yui.SetLocale(yui.LocaleZH())
+	a.syncWindowTheme(initTok)
+
+	ui.Watch(tokensMemo.Get, func(tok, _ theme.Tokens) {
+		theme.Apply(tok)
+		a.syncWindowTheme(tok)
+	})
+
+	yui.AppShell(func(sh *yui.AppShellScope) {
+		sh.Top(func() { a.renderTitleBar() })
+		sh.Sidebar(func() { a.renderSidebar() })
+		sh.Main(func() { a.renderMainContent() })
+	})
+
+	a.renderLoginDialog()
+	a.renderFFmpegGuideDialog()
+	yui.ToastViewport()
+}
+```
+
+## 2. 两态侧边栏切换、动态徽章与右键菜单
+
+为了让导航图标始终可见，YuruiBili 在标题栏中将 `yui.SidebarToggle` 限定为仅在**展开**与**紧凑图标栏**之间切换（跳过完全收起态）：
+
+```go
+yui.SidebarToggle(a.sidebarMode, yui.SidebarExpanded, yui.SidebarCompact).Size(yui.SizeSM)
+```
+
+侧边栏本身通过 `.Resizable(...)` 与 `.SnapCompactThreshold(120)` 支持拖拽调宽与自动吸附，同时给下载导航项绑定了实时任务数徽章，并为「稍后再看」与个人收藏夹挂载了右键 `yui.ContextMenu`。
+
+## 3. 用 `TabPanels` 实现主页面平滑切换
+
+点击左侧导航切换主视图时，YuruiBili 没有用普通的 `if` 或 `ui.Show` 直接硬切，而是将当前导航状态映射为索引 Memo，交给 `yui.TabPanels(...).Fill()` 渲染主内容区。这样主页面切换也能获得自然的方向感知过渡动画，且高度不会跳动：
+
+```go
+navIdx := ui.NewMemo(a.navPageIndex)
+
+yui.TabPanels(navIdx, func(idx int) {
+	switch idx {
+	case 1:
+		a.renderDownloadsPage()
+	case 2:
+		a.renderSettingsPage()
+	default:
+		a.renderParsePage()
+	}
+}).Fill()
+```
+
+## 4. 顶栏轻磨砂外观面板
+
+为了随时切换配色、明暗模式与对比度，YuruiBili 在标题栏右上角挂载了一个开启 `.Frosted()` 的 `yui.Popover`，内部组合 `yui.Tabs` 与 `yui.Dropdown`：
+
+```go
+yui.Popover(themeBtn.Element(), a.themePopOpen, func(p *yui.PopoverScope) {
+	p.Width(260).Frosted()
+	yui.Tabs(a.modeTab, "深色", "浅色").Size(yui.SizeSM).OnChange(a.saveSettings)
+	yui.Dropdown(a.paletteIndex, a.paletteOptions()).Size(yui.SizeSM).Width(144).OnChange(a.saveSettings)
+	yui.Tabs(a.contrastTab, "标准", "中", "高").Size(yui.SizeSM).OnChange(a.saveSettings)
+}, ui.Placement{Side: ui.SideBottom, Align: s.End})
+```
+
+选项变动后会自动触发 `tokensMemo` 更新，通过 `ui.Watch` 调用 `theme.Apply(tok)` 实时刷新全窗口外观，并同步写入本地配置文件。
+
+## 5. 按需扩展外部图标与紧凑列表细节
+
+除了直接复用 Yurui 内置的 `IconSearch`、`IconDownload`、`IconSettings` 等图标外，YuruiBili 在 `app/icons/` 中按需额外嵌入了 11 个 Lucide SVG 图标（如 `qr-code`、`palette`、`clipboard-paste`、`folder-open`、`refresh-cw` 等），通过 `ui.MustParseSVG` 解析后直接传给 Yurui 组件，保持了与内置图标一致的视觉风格。
+
+在多 P 选集这类高密度列表中，复选框则通过传入空可见文本并单独设置 `.Label(...)` 兼顾了简洁布局与无障碍标签：
+
+```go
+yui.Checkbox(ep.selected, "").Label(ep.item.Title).Size(yui.SizeSM)
+```
+
+完整源码可前往 GitHub 查阅：[github.com/ScaredCube/YuruiBili](https://github.com/ScaredCube/YuruiBili)。
