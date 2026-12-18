@@ -2337,3 +2337,99 @@ func TestThemeCustomFontsAndDisplayFont(t *testing.T) {
 	tt.Frame()
 	assertCleanReactiveGraph(t, tt)
 }
+
+func TestLocalePresetsAndReactiveSwitch(t *testing.T) {
+	en := yui.LocaleEN()
+	zh := yui.LocaleZH()
+	sample := time.Date(2026, 12, 18, 0, 0, 0, 0, time.Local)
+	if got := en.FormatMonthYear(2026, time.December); got != "December 2026" {
+		t.Fatalf("EN FormatMonthYear = %q", got)
+	}
+	if got := zh.FormatMonthYear(2026, time.December); got != "2026年12月" {
+		t.Fatalf("ZH FormatMonthYear = %q", got)
+	}
+	if got := zh.FormatWeekRange(sample, sample.AddDate(0, 0, 2)); got != "2026年12月18日 – 20日" {
+		t.Fatalf("ZH FormatWeekRange = %q", got)
+	}
+
+	picked := ui.NewSignal(time.Time{})
+	schedDate := ui.NewSignal(sample)
+	ddIdx := ui.NewSignal(-1)
+	dlgOpen := ui.NewSignal(false)
+	type rowItem struct {
+		id  string
+		key *ui.Signal[string]
+	}
+	rows := []rowItem{{id: "r1", key: ui.NewSignal("A")}}
+
+	tt := ui.NewTester(func() {
+		theme.Apply(theme.Dark(theme.PresetLavender))
+		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(12), s.Gap(8)).Children(func() {
+			ui.Row().Style(s.Gap(8)).Children(func() {
+				yui.Button("SwitchZH").OnClick(func() { yui.SetLocale(yui.LocaleZH()) })
+				yui.Button("SwitchPartial").OnClick(func() { yui.SetLocale(yui.Locale{Today: "今日"}) })
+			})
+			yui.Calendar(picked)
+			yui.DatePicker(picked)
+			yui.Dropdown(ddIdx, []string{"One", "Two"})
+			yui.EditTable(
+				rows,
+				func(r rowItem) string { return r.id },
+				[]yui.EditColumn{{Title: "Key", Grow: 1, MinWidth: 100}},
+				func(r rowItem) yui.EditRowMeta {
+					return yui.EditRowMeta{Key: r.id, OnDelete: func() {}}
+				},
+				func(r rowItem, _ int) { yui.InlineInput(r.key) },
+			)
+			yui.Schedule(schedDate, []yui.ScheduleEvent{})
+		})
+		yui.Dialog(dlgOpen, func(d *yui.DialogScope) {
+			d.Header("Test Dialog", "")
+		})
+	}, 900, 900)
+	defer tt.Close()
+
+	tt.Frame()
+	if _, ok := tt.Find("Today"); !ok {
+		t.Fatalf("expected English 'Today' before SetLocale(LocaleZH())")
+	}
+	if _, ok := tt.Find("Select date..."); !ok {
+		t.Fatalf("expected English 'Select date...' before SetLocale(LocaleZH())")
+	}
+	if _, ok := tt.Find("Week"); !ok {
+		t.Fatalf("expected English 'Week' before SetLocale(LocaleZH())")
+	}
+	if _, ok := tt.Find("Select..."); !ok {
+		t.Fatalf("expected English 'Select...' before SetLocale(LocaleZH())")
+	}
+
+	tt.Click("SwitchZH")
+	tt.Frame()
+
+	if _, ok := tt.Find("今天"); !ok {
+		t.Fatalf("expected Chinese '今天' after SetLocale(LocaleZH())")
+	}
+	if _, ok := tt.Find("选择日期..."); !ok {
+		t.Fatalf("expected Chinese '选择日期...' after SetLocale(LocaleZH())")
+	}
+	if _, ok := tt.Find("周"); !ok {
+		t.Fatalf("expected Chinese '周' after SetLocale(LocaleZH())")
+	}
+	if _, ok := tt.Find("日程"); !ok {
+		t.Fatalf("expected Chinese '日程' after SetLocale(LocaleZH())")
+	}
+	if _, ok := tt.Find("请选择..."); !ok {
+		t.Fatalf("expected Chinese '请选择...' after SetLocale(LocaleZH())")
+	}
+
+	tt.Click("SwitchPartial")
+	tt.Frame()
+	if _, ok := tt.Find("今日"); !ok {
+		t.Fatalf("expected custom '今日' after partial SetLocale")
+	}
+	if _, ok := tt.Find("Select date..."); !ok {
+		t.Fatalf("expected fallback 'Select date...' after partial SetLocale")
+	}
+
+	assertCleanReactiveGraph(t, tt)
+}

@@ -266,10 +266,11 @@ func newSplit(size *ui.Signal[float32], first, second func(), vertical, percent 
 			}
 		})
 
+		locSig := LocaleSignal()
 		div := ui.Box().
 			Focusable().
 			Role(ui.RoleSplitter).
-			Label("Divider").
+			Label(func() string { return locSig.Get().Divider }).
 			Disabled(collapsed).
 			Style(
 				s.Position(s.Relative),

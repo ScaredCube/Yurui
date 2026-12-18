@@ -29,13 +29,14 @@ type DropdownEl struct {
 // Dropdown creates a select dropdown bound to selected over options.
 func Dropdown(selected *ui.Signal[int], options []string) *DropdownEl {
 	open := ui.NewSignal(false)
+	locSig := LocaleSignal()
 	d := &DropdownEl{
 		open:          open,
 		size:          ui.NewSignal(SizeMD).OwnedWrite(),
 		width:         ui.NewSignal(float32(0)).OwnedWrite(),
 		fillWidth:     ui.NewSignal(false).OwnedWrite(),
 		disabledFn:    ui.NewSignalFunc(func() bool { return false }, nil).OwnedWrite(),
-		placeholderFn: ui.NewSignalFunc(func() string { return "Select..." }, nil).OwnedWrite(),
+		placeholderFn: ui.NewSignalFunc(func() string { return locSig.Get().SelectPlaceholder }, nil).OwnedWrite(),
 		mono:          ui.NewSignal(false).OwnedWrite(),
 		textColor:     ui.NewSignal(s.Color{}).OwnedWrite(),
 		hasTextColor:  ui.NewSignal(false).OwnedWrite(),

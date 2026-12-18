@@ -160,7 +160,7 @@ func buildCalendar(
 		}
 	}
 
-	weekdayNames := [7]string{"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"}
+	locSig := LocaleSignal()
 
 	cal.root = ui.Column().
 		Style(
@@ -192,7 +192,7 @@ func buildCalendar(
 			ui.Row().Style(s.Width(s.Fill), s.Justify(s.SpaceBetween), s.Align(s.Center)).Children(func() {
 				ui.Text(func() string {
 					y, m := ymYearMonth(cal.viewYM.Get())
-					return time.Date(y, m, 1, 0, 0, 0, 0, time.Local).Format("January 2006")
+					return locSig.Get().FormatMonthYear(y, m)
 				}).Style(
 					s.SingleLine(true),
 					s.FontWeight(s.Semibold),
@@ -203,13 +203,13 @@ func buildCalendar(
 				)
 
 				ui.Row().Style(s.Gap(2), s.Align(s.Center)).Children(func() {
-					IconButton("Previous month", IconChevronLeft()).Size(SizeSM).OnClick(func() {
+					IconButton(func() string { return locSig.Get().PrevMonth }, IconChevronLeft()).Size(SizeSM).OnClick(func() {
 						cal.navDir.Set(-1)
 						cal.viewYM.Set(cal.viewYM.Peek() - 1)
 					})
 
 					ui.ButtonBase().
-						Label("Today").
+						Label(func() string { return locSig.Get().Today }).
 						Style(
 							s.Height(24),
 							s.PaddingX(8),
@@ -244,7 +244,7 @@ func buildCalendar(
 							}
 						}).
 						Children(func() {
-							ui.Text("Today").Style(
+							ui.Text(func() string { return locSig.Get().Today }).Style(
 								s.SingleLine(true),
 								s.FontSize(11),
 								s.FontWeight(s.Medium),
@@ -252,7 +252,7 @@ func buildCalendar(
 							)
 						})
 
-					IconButton("Next month", IconChevronRight()).Size(SizeSM).OnClick(func() {
+					IconButton(func() string { return locSig.Get().NextMonth }, IconChevronRight()).Size(SizeSM).OnClick(func() {
 						cal.navDir.Set(1)
 						cal.viewYM.Set(cal.viewYM.Peek() + 1)
 					})
@@ -266,7 +266,7 @@ func buildCalendar(
 					ui.Row().Style(s.Grow(1), s.Height(22), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
 						ui.Text(func() string {
 							wd := (int(cal.firstDay.Get()) + colIdx) % 7
-							return weekdayNames[wd]
+							return locSig.Get().WeekdaysShort[wd]
 						}).Style(
 							s.SingleLine(true),
 							s.FontSize(11),

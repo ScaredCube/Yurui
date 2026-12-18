@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Component Localization (`Locale`) & Package GoDoc
+- **Reactive `Locale` Support (`yui/locale.go`, `yui/tabs.go`, `yui/yui_test.go`)**: Added `yui.Locale` with `LocaleEN()` (default) and `LocaleZH()` (Simplified Chinese) presets plus window-context reactive helpers (`SetLocale`, `LocaleSignal`, `CurrentLocale`, `PeekLocale`, `ResetLocale`, with automatic fallback to `LocaleEN()` for partial overrides). Wired `LocaleSignal()` into `Calendar`, `DatePicker`, `TimePicker`, `Schedule` (including reactive `TabItem.LabelFunc` for `Week`/`Agenda`), `Dialog`, `Drawer`, `EditTable`, `Dropdown`, `TitleBar`, `Toast`, and `Split`, and added `TestLocalePresetsAndReactiveSwitch`.
+- **Package `doc.go` Overviews (`yui/doc.go`, `theme/doc.go`, `motion/doc.go`)**: Added package overview documentation in `yui/doc.go`, `theme/doc.go`, and `motion/doc.go` so `pkg.go.dev` links from the website land on complete package overviews.
+
 ### Custom Fonts & Demo Display Typography
 - **Font Tokens (`theme/tokens.go`)**: Added `theme.FontScale` (`Body`, `Display`, `Mono`), `Tokens.Font`, `Tokens.WithFonts(...)`, `Tokens.DisplayFont()`, and `Tokens.MonoFont()`, and bridged `Font.Body` into `ui.Theme.Font`.
 - **Component Font Wiring (`yui/`)**: Wired `DisplayFont()` into `CardHeader`, `PageHeader`, `Dialog.Header`, `Drawer.Header`, `TitleBar`, and `EmptyState`, and wired `MonoFont()` into `Badge`, `Input`, `TextArea`, `InlineInput`, `Dropdown`, `Kbd`, `TOTPInput`, and `CodeEditor`/`CodeView`.

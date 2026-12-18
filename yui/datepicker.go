@@ -32,10 +32,11 @@ type DatePickerEl struct {
 
 // DatePicker creates a Warm & Quiet date picker bound to date.
 func DatePicker(date *ui.Signal[time.Time]) *DatePickerEl {
+	locSig := LocaleSignal()
 	dp := &DatePickerEl{
 		open:       ui.NewSignal(false),
 		format:     ui.NewSignal("2006-01-02").OwnedWrite(),
-		placeFn:    ui.NewSignalFunc(func() string { return "Select date..." }, nil).OwnedWrite(),
+		placeFn:    ui.NewSignalFunc(func() string { return locSig.Get().SelectDate }, nil).OwnedWrite(),
 		clearable:  ui.NewSignal(false).OwnedWrite(),
 		firstDay:   ui.NewSignal(time.Sunday).OwnedWrite(),
 		minDate:    ui.NewSignal(time.Time{}).OwnedWrite(),
@@ -173,7 +174,7 @@ func DatePicker(date *ui.Signal[time.Time]) *DatePickerEl {
 						}, func() {
 							ui.ButtonBase().
 								Group().
-								Label("Clear date").
+								Label(func() string { return locSig.Get().ClearDate }).
 								Style(
 									s.Width(18),
 									s.Height(18),
@@ -378,6 +379,7 @@ func TimePicker(value *ui.Signal[time.Time]) *TimePickerEl {
 	}
 	tp.disabled = ui.NewMemo(func() bool { return tp.disabledFn.Get()() })
 	tpTokSig := theme.Signal()
+	tpLocSig := LocaleSignal()
 
 	ui.Watch(tp.disabled.Get, func(dis, _ bool) {
 		if dis && tp.open.Peek() {
@@ -552,7 +554,7 @@ func TimePicker(value *ui.Signal[time.Time]) *TimePickerEl {
 				ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Height(176)).Children(func() {
 					// Hours column (00..23)
 					ui.Column().Style(s.Grow(1), s.Height(s.Fill), s.Gap(4)).Children(func() {
-						ui.Text("Hour").Style(
+						ui.Text(func() string { return tpLocSig.Get().Hour }).Style(
 							s.FontSize(11),
 							s.FontWeight(s.Semibold),
 							s.PaddingX(6),
@@ -579,7 +581,7 @@ func TimePicker(value *ui.Signal[time.Time]) *TimePickerEl {
 
 					// Minutes column (stepped by tp.stepMinutes)
 					ui.Column().Style(s.Grow(1), s.Height(s.Fill), s.Gap(4)).Children(func() {
-						ui.Text("Min").Style(
+						ui.Text(func() string { return tpLocSig.Get().Minute }).Style(
 							s.FontSize(11),
 							s.FontWeight(s.Semibold),
 							s.PaddingX(6),

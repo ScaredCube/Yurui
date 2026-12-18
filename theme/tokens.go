@@ -1,5 +1,3 @@
-// Package theme defines the Warm & Quiet opaque design tokens and bridges
-// them to github.com/egoist/mygo/ui.Theme.
 package theme
 
 import (

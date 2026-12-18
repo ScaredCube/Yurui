@@ -46,6 +46,7 @@ type ScheduleEl struct {
 	onChange     func()
 	onEventClick func(ScheduleEvent)
 	tokSig       ui.Reader[theme.Tokens]
+	locSig       ui.Reader[Locale]
 }
 
 // Schedule creates an interactive schedule widget bound to selectedDate
@@ -69,6 +70,7 @@ func Schedule[V ui.ListValue[ScheduleEvent]](selectedDate *ui.Signal[time.Time],
 		selectedID: ui.NewSignal("").OwnedWrite(),
 		bordered:   ui.NewSignal(true).OwnedWrite(),
 		tokSig:     theme.Signal(),
+		locSig:     LocaleSignal(),
 	}
 
 	currentDate := ui.NewMemo(func() time.Time {
@@ -178,7 +180,7 @@ func Schedule[V ui.ListValue[ScheduleEvent]](selectedDate *ui.Signal[time.Time],
 				).
 				Children(func() {
 					ui.Row().Style(s.Align(s.Center), s.Gap(6)).Children(func() {
-						IconButton("Previous", IconChevronLeft()).Size(SizeSM).OnClick(func() {
+						IconButton(func() string { return sc.locSig.Get().Previous }, IconChevronLeft()).Size(SizeSM).OnClick(func() {
 							stepDays := 7
 							if ScheduleView(sc.viewIdx.Peek()) == ScheduleAgenda {
 								stepDays = 1
@@ -187,7 +189,7 @@ func Schedule[V ui.ListValue[ScheduleEvent]](selectedDate *ui.Signal[time.Time],
 						})
 
 						ui.ButtonBase().
-							Label("Today").
+							Label(func() string { return sc.locSig.Get().Today }).
 							Style(
 								s.Height(26),
 								s.PaddingX(10),
@@ -211,7 +213,7 @@ func Schedule[V ui.ListValue[ScheduleEvent]](selectedDate *ui.Signal[time.Time],
 								pickDate(nowFn())
 							}).
 							Children(func() {
-								ui.Text("Today").Style(
+								ui.Text(func() string { return sc.locSig.Get().Today }).Style(
 									s.SingleLine(true),
 									s.FontSize(12),
 									s.FontWeight(s.Medium),
@@ -219,7 +221,7 @@ func Schedule[V ui.ListValue[ScheduleEvent]](selectedDate *ui.Signal[time.Time],
 								)
 							})
 
-						IconButton("Next", IconChevronRight()).Size(SizeSM).OnClick(func() {
+						IconButton(func() string { return sc.locSig.Get().Next }, IconChevronRight()).Size(SizeSM).OnClick(func() {
 							stepDays := 7
 							if ScheduleView(sc.viewIdx.Peek()) == ScheduleAgenda {
 								stepDays = 1
@@ -228,16 +230,14 @@ func Schedule[V ui.ListValue[ScheduleEvent]](selectedDate *ui.Signal[time.Time],
 						})
 
 						ui.Text(func() string {
+							loc := sc.locSig.Get()
 							cur := currentDate.Get()
 							if ScheduleView(sc.viewIdx.Get()) == ScheduleAgenda {
-								return cur.Format("Mon, Jan 2, 2006")
+								return loc.WeekdaysShort[int(cur.Weekday())] + ", " + loc.FormatDate(cur)
 							}
 							ws := weekStartMemo.Get()
 							we := ws.AddDate(0, 0, 6)
-							if ws.Month() == we.Month() {
-								return fmt.Sprintf("%s %d – %d, %d", ws.Format("Jan"), ws.Day(), we.Day(), we.Year())
-							}
-							return fmt.Sprintf("%s – %s, %d", ws.Format("Jan 2"), we.Format("Jan 2"), we.Year())
+							return loc.FormatWeekRange(ws, we)
 						}).Style(
 							s.SingleLine(true),
 							s.MarginLeft(4),
@@ -249,7 +249,10 @@ func Schedule[V ui.ListValue[ScheduleEvent]](selectedDate *ui.Signal[time.Time],
 						)
 					})
 
-					Tabs(sc.viewIdx, "Week", "Agenda").Size(SizeSM)
+					TabsWithIcons(sc.viewIdx,
+						TabItem{LabelFunc: func() string { return sc.locSig.Get().ScheduleWeek }},
+						TabItem{LabelFunc: func() string { return sc.locSig.Get().ScheduleAgenda }},
+					).Size(SizeSM)
 				})
 
 			ui.Column().
@@ -334,7 +337,10 @@ func (sc *ScheduleEl) renderWeekGrid(
 				}
 
 				ui.ButtonBase().
-					Label(day.Format("Mon Jan 2")).
+					Label(func() string {
+						loc := sc.locSig.Get()
+						return loc.WeekdaysShort[int(day.Weekday())] + " " + loc.FormatMonthDay(day)
+					}).
 					Style(
 						s.Grow(1),
 						s.Height(40),
@@ -358,7 +364,9 @@ func (sc *ScheduleEl) renderWeekGrid(
 					).
 					OnClick(func() { pickDate(day) }).
 					Children(func() {
-						ui.Text(day.Format("Mon")).Style(
+						ui.Text(func() string {
+							return sc.locSig.Get().WeekdaysShort[int(day.Weekday())]
+						}).Style(
 							s.SingleLine(true),
 							s.FontSize(11),
 							s.FontWeight(s.Medium),
@@ -675,7 +683,10 @@ func (sc *ScheduleEl) renderAgenda(cur time.Time, readEvents func() []ScheduleEv
 
 	Scroll().Style(s.Width(s.Fill), s.Grow(1)).Children(func() {
 		ui.Show(func() bool { return len(dayEventsMemo.Get()) == 0 }, func() {
-			EmptyState("No Events Scheduled", fmt.Sprintf("Nothing planned for %s.", cur.Format("Jan 2, 2006"))).
+			EmptyState(
+				func() string { return sc.locSig.Get().NoEventsTitle },
+				func() string { return sc.locSig.Get().FormatNoEventsDesc(cur) },
+			).
 				Compact().
 				Fill()
 		}, func() {

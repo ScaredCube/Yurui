@@ -10,8 +10,9 @@ import (
 
 // TabItem defines a segmented tab entry with a label and optional leading SVG icon.
 type TabItem struct {
-	Label string
-	Icon  *ui.SVG
+	Label     string
+	LabelFunc func() string
+	Icon      *ui.SVG
 }
 
 // TabsEl is a segmented control with a spring-animated sliding active pill.
@@ -88,9 +89,16 @@ func TabsWithIcons(active *ui.Signal[int], items ...TabItem) *TabsEl {
 	track.Children(func() {
 		for i, item := range items {
 			idx := i
+			it := item
+			lbl := func() string {
+				if it.LabelFunc != nil {
+					return it.LabelFunc()
+				}
+				return it.Label
+			}
 			seg := parts.Segment().
 				Group().
-				Label(item.Label).
+				Label(lbl).
 				FocusRing(true).
 				FocusRingOffset(0)
 			segments[idx] = seg
@@ -131,7 +139,7 @@ func TabsWithIcons(active *ui.Signal[int], items ...TabItem) *TabsEl {
 						}),
 					)
 				}
-				ui.Text(item.Label).Style(
+				ui.Text(lbl).Style(
 					s.SingleLine(true),
 					s.Dynamic(func() s.Attr {
 						tok := tokSig.Get()

@@ -138,6 +138,7 @@ func EditTable[T any, K comparable, V ui.ListValue[T]](
 
 	et := &EditTableEl{}
 	tokSig := theme.Signal()
+	locSig := LocaleSignal()
 
 	et.root = ui.Column().Style(s.Width(s.Fill), s.Shrink(1), s.MinHeight(0), s.Gap(6)).Children(func() {
 		var availW *ui.Memo[float32]
@@ -157,7 +158,7 @@ func EditTable[T any, K comparable, V ui.ListValue[T]](
 			Children(func() {
 				ui.Show(hasCheck, func() {
 					ui.Row().Style(s.Width(24), s.NoShrink(true), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
-						cb := CheckboxState(allState, "").Size(SizeSM).Label("Select all rows")
+						cb := CheckboxState(allState, "").Size(SizeSM).Label(func() string { return locSig.Get().SelectAllRows })
 						cb.OnChange(func() {
 							if rowMeta == nil {
 								return
@@ -301,7 +302,7 @@ func EditTable[T any, K comparable, V ui.ListValue[T]](
 						ui.Show(hasDelete, func() {
 							ui.Row().Style(s.Width(26), s.NoShrink(true), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
 								if meta.OnDelete != nil {
-									IconButton("Delete row", IconClose()).Size(SizeSM).OnClick(meta.OnDelete)
+									IconButton(func() string { return locSig.Get().DeleteRow }, IconClose()).Size(SizeSM).OnClick(meta.OnDelete)
 								}
 							})
 						})

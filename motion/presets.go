@@ -1,5 +1,3 @@
-// Package motion defines unified spring physics and transition presets
-// for the Warm & Quiet native UI component library.
 package motion
 
 import (

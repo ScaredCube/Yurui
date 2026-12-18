@@ -201,7 +201,8 @@ func (d *DrawerScope) Header(title, description string) {
 			}
 		})
 
-		IconButton("Close drawer", IconClose()).Size(SizeSM).OnClick(d.Close)
+		locSig := LocaleSignal()
+		IconButton(func() string { return locSig.Get().CloseDrawer }, IconClose()).Size(SizeSM).OnClick(d.Close)
 	})
 }
 

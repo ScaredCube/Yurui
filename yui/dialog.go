@@ -108,7 +108,8 @@ func (d *DialogScope) Header(title, description string) {
 			}
 		})
 
-		IconButton("Close dialog", IconClose()).Size(SizeSM).OnClick(d.Close)
+		locSig := LocaleSignal()
+		IconButton(func() string { return locSig.Get().CloseDialog }, IconClose()).Size(SizeSM).OnClick(d.Close)
 	})
 }
 

@@ -1,5 +1,3 @@
-// Package yui implements the Warm & Quiet opaque native UI components on top
-// of github.com/egoist/mygo/ui headless primitives.
 package yui
 
 import (

@@ -191,8 +191,9 @@ func ToastViewport() {
 		}
 
 		// Do NOT overwrite OnFocus on CloseButton; ToastParts uses OnFocus to pause dismiss timers.
+		locSig := LocaleSignal()
 		t.CloseButton().
-			Label("Close").
+			Label(func() string { return locSig.Get().Close }).
 			Style(
 				s.Width(24),
 				s.Height(24),

@@ -240,9 +240,10 @@ func TitleBar[T, S ui.StringValue](title T, subtitle S, win WindowController) *T
 					return tok.TextSecondary
 				}
 
+				locSig := LocaleSignal()
 				ui.Row().Style(s.NoShrink(true), s.Align(s.Center)).Children(func() {
 					minBtn := ui.ButtonBase().
-						Label("Minimize").
+						Label(func() string { return locSig.Get().Minimize }).
 						Style(
 							s.Width(46),
 							motion.ColorTransition(),
@@ -266,9 +267,9 @@ func TitleBar[T, S ui.StringValue](title T, subtitle S, win WindowController) *T
 						MaximizeButton().
 						Label(func() string {
 							if isMaximized.Get() {
-								return "Restore"
+								return locSig.Get().Restore
 							}
-							return "Maximize"
+							return locSig.Get().Maximize
 						}).
 						Style(
 							s.Width(46),
@@ -289,7 +290,7 @@ func TitleBar[T, S ui.StringValue](title T, subtitle S, win WindowController) *T
 						})
 
 					closeBtn := ui.ButtonBase().
-						Label("Close").
+						Label(func() string { return locSig.Get().Close }).
 						Style(
 							s.Width(46),
 							motion.ColorTransition(),
