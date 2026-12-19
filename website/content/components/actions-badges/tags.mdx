@@ -1,0 +1,35 @@
+---
+title: "Tags & TagInput"
+description: "Dismissible and selectable Tag chips, overflow-folding TagGroup display windows, and autocomplete TagInput fields."
+chapter: "actions-badges"
+story: "tags"
+pkg: "yui"
+sourceFile: "yui/tag.go"
+pkgSymbol: "TagInputEl"
+canvasHeight: 360
+keywords: ["tag","taggroup","taginput","chip","tokens","标签","标签输入框"]
+---
+
+## Usage
+
+```go
+displayTags := ui.NewSignalFunc([]string{"Go", "MyGo", "Yurui", "GPU", "Spring"}, nil)
+inputTags := ui.NewSignalFunc([]string{"design-system", "v0.5"}, nil)
+
+yui.Tag("Design").Icon(yui.IconTag()).Tone(yui.ToneAccent)
+
+yui.TagGroup(displayTags).
+	Bordered(true).
+	MaxVisible(3).
+	OnRemove(func(tag string) {
+		cur := displayTags.Peek()
+		if i := slices.Index(cur, tag); i >= 0 {
+			displayTags.Set(append(slices.Clone(cur[:i]), cur[i+1:]...))
+		}
+	})
+
+yui.TagInput(inputTags).
+	Suggestions([]string{"design-system", "v0.5", "desktop", "gpu", "wasm"}).
+	Tone(yui.ToneAccent).
+	Width(440)
+```

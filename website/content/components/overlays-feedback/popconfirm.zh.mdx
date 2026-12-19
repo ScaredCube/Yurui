@@ -1,0 +1,31 @@
+---
+title: "Popconfirm & ConfirmDialog"
+description: "用于危险操作二次确认的锚点轻量浮层 Popconfirm 与居中模态框 ConfirmDialog。"
+chapter: "overlays-feedback"
+story: "popconfirm"
+pkg: "yui"
+sourceFile: "yui/popconfirm.go"
+pkgSymbol: "PopconfirmEl"
+canvasHeight: 300
+keywords: ["popconfirm","confirmdialog","confirm","danger","危险操作","二次确认"]
+---
+
+## 用法
+
+```go
+popOpen := ui.NewSignal(false)
+dlgOpen := ui.NewSignal(false)
+
+del := yui.DangerButton("删除项目").Icon(yui.IconTrash()).OnClick(func() {
+	popOpen.Set(true)
+})
+yui.Popconfirm(del.Element(), popOpen, "确定删除该项吗？").
+	Description("此操作不可撤销。").
+	ConfirmText("删除").
+	OnConfirm(func() { yui.ShowToast("已删除", "条目已移除。", yui.ToneDanger) })
+
+yui.Button("打开 ConfirmDialog").OnClick(func() { dlgOpen.Set(true) })
+yui.ConfirmDialog(dlgOpen, "重置工作区", "所有临时布局将被清空。", func() {
+	yui.ShowToast("已重置", "工作区已恢复默认。", yui.ToneWarning)
+}).ConfirmText("重置")
+```

@@ -56,6 +56,59 @@ func (a *labApp) renderInputsPage() {
 		})
 	})
 
+	a.labSection("Search Input & Number Input", func() {
+		ui.Column().Style(s.Width(s.Fill), s.Gap(16)).Children(func() {
+			ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Align(s.End), s.Gap(16)).Children(func() {
+				yui.Field("Search (Esc to clear)", "", false, func() {
+					yui.SearchInput(a.searchDemo).
+						Loading(a.searchBusy).
+						Shortcut("Ctrl+K").
+						Label("Demo search").
+						Width(280)
+				})
+				ui.Row().Style(s.Height(32), s.Align(s.Center)).Children(func() {
+					yui.Switch(a.searchBusy, "Loading").Size(yui.SizeSM)
+				})
+			})
+
+			ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Gap(16)).Children(func() {
+				yui.Field("Port", "", false, func() {
+					yui.NumberInput(a.numPort, 1, 65535, 1).Label("Port").Width(150)
+				})
+				yui.Field("Retries (Stepper)", "", false, func() {
+					yui.NumberInput(a.numRetries, 0, 10, 1).Stepper().Label("Retries").Width(150)
+				})
+				yui.Field("Scale", "", false, func() {
+					yui.NumberInput(a.numScale, 0.5, 4.0, 0.5).Suffix("x").Label("Scale").Width(150)
+				})
+			})
+		})
+	})
+
+	a.labSection("Rating & TagInput", func() {
+		ui.Column().Style(s.Width(s.Fill), s.Gap(16)).Children(func() {
+			ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Align(s.Center), s.Gap(32)).Children(func() {
+				yui.Field("Integer Rating", "", false, func() {
+					yui.Rating(a.ratingInt, 5).ShowValue(true).Label("Integer Rating")
+				})
+				yui.Field("Half-Star Rating", "", false, func() {
+					yui.HalfRating(a.ratingHalf, 5).ShowValue(true).Size(yui.SizeLG).Label("Half-Star Rating")
+				})
+				yui.Field("Read-only", "", false, func() {
+					yui.Rating(a.ratingInt, 5).ReadOnly(true).Size(yui.SizeSM).Label("Read-only Rating")
+				})
+			})
+
+			yui.Field("Tags (Enter / comma / Backspace)", "", false, func() {
+				yui.TagInput(a.inputTags).
+					Suggestions([]string{"design-system", "v0.5", "desktop", "gpu", "wasm", "accessibility", "motion", "theme"}).
+					Tone(yui.ToneAccent).
+					Label("Project Tags").
+					Width(460)
+			})
+		})
+	})
+
 	a.labSection("Verification Code (TOTP)", func() {
 		ui.Column().Style(s.Width(s.Fill), s.Gap(16)).Children(func() {
 			ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Align(s.Center), s.Gap(28)).Children(func() {
@@ -257,16 +310,22 @@ func (a *labApp) renderSelectionPage() {
 		})
 	})
 
-	a.labSection("Dropdown", func() {
+	a.labSection("Dropdown & Combobox", func() {
 		ui.Row().Style(s.Align(s.Center), s.Wrap(true), s.Gap(12)).Children(func() {
 			yui.Dropdown(a.runtimeIdx, []string{"Direct3D 11", "Metal", "OpenGL"}).
 				Icon(yui.IconPanelTop()).
 				Width(180)
 			yui.Dropdown(a.densityIdx, []string{"Compact (28px)", "Default (32px)", "Roomy (38px)"}).
 				Width(190)
-			yui.Dropdown(a.densityIdx, []string{"Locked"}).
-				Disabled(true).
-				Width(130)
+			yui.Combobox(a.comboVal, []string{"Lavender", "Sakura", "Monochrome Ink", "Solar", "Ocean", "Forest"}).
+				Placeholder("Search preset...").
+				Label("Theme Combobox").
+				Width(200)
+			yui.Combobox(a.comboCustom, []string{"Direct3D 11", "Metal", "Vulkan", "OpenGL"}).
+				AllowCustom(true).
+				Placeholder("Backend...").
+				Label("Backend Combobox").
+				Width(190)
 		})
 	})
 }

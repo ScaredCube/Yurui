@@ -34,6 +34,8 @@ var (
 	iconChevronLeft  = lazyIcon("chevron-left")
 	iconChevronRight = lazyIcon("chevron-right")
 	iconChevronDown  = lazyIcon("chevron-down")
+	iconChevronUp    = lazyIcon("chevron-up")
+	iconMinus        = lazyIcon("minus")
 	iconCalendar     = lazyIcon("calendar")
 	iconClock        = lazyIcon("clock")
 	iconSearch       = lazyIcon("search")
@@ -54,6 +56,9 @@ var (
 	iconTerminal       = lazyIcon("terminal")
 	iconSettings       = lazyIcon("settings")
 	iconFolder         = lazyIcon("folder")
+	iconFolderOpen     = lazyIcon("folder-open")
+	iconFile           = lazyIcon("file")
+	iconTag            = lazyIcon("tag")
 	iconEye            = lazyIcon("eye")
 	iconEyeOff         = lazyIcon("eye-off")
 )
@@ -96,6 +101,12 @@ func IconChevronRight() *ui.SVG { return iconChevronRight() }
 
 // IconChevronDown returns the Lucide "chevron-down" vector icon.
 func IconChevronDown() *ui.SVG { return iconChevronDown() }
+
+// IconChevronUp returns the Lucide "chevron-up" vector icon.
+func IconChevronUp() *ui.SVG { return iconChevronUp() }
+
+// IconMinus returns the Lucide "minus" vector icon.
+func IconMinus() *ui.SVG { return iconMinus() }
 
 // IconCalendar returns the Lucide "calendar" vector icon.
 func IconCalendar() *ui.SVG { return iconCalendar() }
@@ -156,6 +167,15 @@ func IconSettings() *ui.SVG { return iconSettings() }
 
 // IconFolder returns the Lucide "folder" vector icon.
 func IconFolder() *ui.SVG { return iconFolder() }
+
+// IconFolderOpen returns the Lucide "folder-open" vector icon.
+func IconFolderOpen() *ui.SVG { return iconFolderOpen() }
+
+// IconFile returns the Lucide "file" vector icon.
+func IconFile() *ui.SVG { return iconFile() }
+
+// IconTag returns the Lucide "tag" vector icon.
+func IconTag() *ui.SVG { return iconTag() }
 
 // IconEye returns the Lucide "eye" vector icon.
 func IconEye() *ui.SVG { return iconEye() }

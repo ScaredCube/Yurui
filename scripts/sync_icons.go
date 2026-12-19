@@ -55,6 +55,11 @@ var upstreamIcons = []string{
 	"terminal",
 	"settings",
 	"folder",
+	"folder-open",
+	"file",
+	"tag",
+	"minus",
+	"chevron-up",
 	"eye",
 	"eye-off",
 }

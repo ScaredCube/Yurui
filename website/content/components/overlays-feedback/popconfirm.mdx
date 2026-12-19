@@ -1,0 +1,31 @@
+---
+title: "Popconfirm & ConfirmDialog"
+description: "Anchored lightweight Popconfirm and centered modal ConfirmDialog for destructive secondary confirmations."
+chapter: "overlays-feedback"
+story: "popconfirm"
+pkg: "yui"
+sourceFile: "yui/popconfirm.go"
+pkgSymbol: "PopconfirmEl"
+canvasHeight: 300
+keywords: ["popconfirm","confirmdialog","confirm","danger","二次确认","快捷确认弹窗"]
+---
+
+## Usage
+
+```go
+popOpen := ui.NewSignal(false)
+dlgOpen := ui.NewSignal(false)
+
+del := yui.DangerButton("Delete Item").Icon(yui.IconTrash()).OnClick(func() {
+	popOpen.Set(true)
+})
+yui.Popconfirm(del.Element(), popOpen, "Delete this item?").
+	Description("This action cannot be undone.").
+	ConfirmText("Delete").
+	OnConfirm(func() { yui.ShowToast("Deleted", "Item removed.", yui.ToneDanger) })
+
+yui.Button("Open ConfirmDialog").OnClick(func() { dlgOpen.Set(true) })
+yui.ConfirmDialog(dlgOpen, "Reset Workspace", "All temporary layouts will be cleared.", func() {
+	yui.ShowToast("Reset", "Workspace reset.", yui.ToneWarning)
+}).ConfirmText("Reset")
+```

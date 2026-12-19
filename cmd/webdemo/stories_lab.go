@@ -22,18 +22,19 @@ type labNavPageDef struct {
 
 var labNavPages = []labNavPageDef{
 	{id: "overview", index: 0, group: "Overview", title: "Overview", keywords: "home theme palette tokens colors", icon: yui.IconLayoutGrid},
-	{id: "buttons", index: 1, group: "Actions & Inputs", title: "Buttons & Badges", keywords: "button primary ghost danger iconbadge kbd shortcut", icon: yui.IconPlay},
-	{id: "inputs", index: 2, group: "Actions & Inputs", title: "Text Inputs", keywords: "input field password prefix suffix textarea totp otp", icon: yui.IconEdit},
-	{id: "selection", index: 3, group: "Actions & Inputs", title: "Selection", keywords: "switch toggle checkbox radio dropdown select", icon: yui.IconCheck},
+	{id: "buttons", index: 1, group: "Actions & Inputs", title: "Buttons & Badges", keywords: "button primary ghost danger iconbadge kbd shortcut toggle tag", icon: yui.IconPlay},
+	{id: "inputs", index: 2, group: "Actions & Inputs", title: "Text Inputs", keywords: "input field search clearable password prefix suffix textarea totp otp number stepper rating taginput", icon: yui.IconEdit},
+	{id: "selection", index: 3, group: "Actions & Inputs", title: "Selection", keywords: "switch toggle checkbox radio dropdown combobox select", icon: yui.IconCheck},
 	{id: "sliders", index: 4, group: "Actions & Inputs", title: "Sliders", keywords: "slider range step continuous", icon: yui.IconSliders},
 	{id: "tabs", index: 5, group: "Navigation & Layout", title: "Tabs & Disclosure", keywords: "tabs segmented collapsible accordion", icon: yui.IconLayers},
 	{id: "sidebar", index: 6, group: "Navigation & Layout", title: "Sidebar & Shell", keywords: "sidebar appshell toolbar pageheader inspector", icon: yui.IconPanelLeft},
 	{id: "panels", index: 7, group: "Navigation & Layout", title: "Split & Containers", keywords: "split collapsed card divider contextmenu", icon: yui.IconFolder},
-	{id: "overlays", index: 8, group: "Overlays & Feedback", title: "Dialogs & Drawers", keywords: "dialog modal drawer sheet popover tooltip", icon: yui.IconPanelRight},
+	{id: "overlays", index: 8, group: "Overlays & Feedback", title: "Dialogs & Drawers", keywords: "dialog modal confirm popconfirm drawer sheet popover tooltip", icon: yui.IconPanelRight},
 	{id: "feedback", index: 9, group: "Overlays & Feedback", title: "Feedback", keywords: "alert toast progress spinner emptystate", icon: yui.IconInfo},
 	{id: "tables", index: 10, group: "Data & Editors", title: "Tables", keywords: "table edittable grid virtual rows", icon: yui.IconPanelTop},
 	{id: "editor", index: 11, group: "Data & Editors", title: "Code Editor", keywords: "codeeditor codeview json http go syntax", icon: yui.IconTerminal},
 	{id: "schedule", index: 12, group: "Data & Editors", title: "Date & Schedule", keywords: "datepicker timepicker calendar schedule events", icon: yui.IconCalendar},
+	{id: "tree", index: 13, group: "Data & Editors", title: "Tree & Path", keywords: "tree treeview breadcrumb directory folder path", icon: yui.IconFolderOpen},
 }
 
 var labNavGroups = []string{
@@ -80,7 +81,7 @@ func (a *demoApp) renderFullLab() {
 				sb.Header(func() {
 					ui.Show(func() bool { return a.labSideMode.Get() == yui.SidebarExpanded }, func() {
 						ui.Box().Style(s.Width(s.Fill), s.Padding(10, 10, 4, 10)).Children(func() {
-							yui.Input(a.labNavSearch).Icon(yui.IconSearch()).Size(yui.SizeSM).Placeholder("Search...").FillWidth()
+							yui.SearchInput(a.labNavSearch).Size(yui.SizeSM).Placeholder("Search...").FillWidth()
 						})
 					})
 				})
@@ -244,15 +245,20 @@ func (a *demoApp) renderLabContentPage(idx int) {
 	case 1:
 		a.storyButton()
 		a.storyIconButton()
+		a.storyToggle()
 		a.storyBadge()
+		a.storyTags()
 		a.storyKbd()
 	case 2:
 		a.storyInput()
+		a.storySearchNumber()
+		a.storyRating()
 		a.storyPasswordTOTP()
 		a.storyTextArea()
 	case 3:
 		a.storySwitchCheckbox()
 		a.storyRadioDropdown()
+		a.storyCombobox()
 	case 4:
 		a.storySlider()
 	case 5:
@@ -269,6 +275,7 @@ func (a *demoApp) renderLabContentPage(idx int) {
 		a.storyDialog()
 		a.storyDrawer()
 		a.storyPopoverTooltip()
+		a.storyPopconfirm()
 	case 9:
 		a.storyAlertToast()
 		a.storyProgressSpinnerEmpty()
@@ -280,6 +287,8 @@ func (a *demoApp) renderLabContentPage(idx int) {
 	case 12:
 		a.storyCalendarPickers()
 		a.storySchedule()
+	case 13:
+		a.storyTreeBreadcrumb()
 	}
 	_ = fmt.Sprintf("")
 }

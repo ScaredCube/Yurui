@@ -36,7 +36,7 @@ func Popover(anchor ui.Element, open *ui.Signal[bool], fn func(p *PopoverScope),
 			s.Padding(14),
 			s.Gap(10),
 			s.BorderWidth(1),
-			motion.OverlayTransition(),
+			motion.OverlayTransitionSide(place[0].Side),
 			s.Dynamic(func() s.Attr {
 				tok := tokSig.Get()
 				if frosted.Get() {

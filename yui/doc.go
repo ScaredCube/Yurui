@@ -7,19 +7,20 @@
 //
 // # Component Families
 //
-//   - Actions & Inputs: [Button], [PrimaryButton], [SecondaryButton],
-//     [DangerButton], [GhostButton], [IconButton], [Input], [PasswordInput],
-//     [TextArea], [InlineInput], [TOTPInput], [TOTP4], [TOTP6].
+//   - Actions & Inputs: [Button], [PrimaryButton], [GhostButton], [DangerButton],
+//     [IconButton], [ToggleButton], [ToggleGroup], [Input], [PasswordInput],
+//     [SearchInput], [NumberInput], [TextArea], [TOTPInput], [TOTP4], [TOTP6],
+//     [Tag], [TagGroup], [TagInput].
 //   - Selection & Forms: [Checkbox], [CheckboxState], [Switch], [RadioGroup],
-//     [Dropdown], [Slider].
-//   - Data & Code: [Table], [EditTable], [CodeView], [CodeEditor],
+//     [Dropdown], [Combobox], [Slider], [Rating], [HalfRating].
+//   - Data & Code: [Table], [EditTable], [TreeView], [CodeView], [CodeEditor],
 //     [Calendar], [DatePicker], [TimePicker], [Schedule].
 //   - Layout & Navigation: [AppShell], [Sidebar], [Toolbar], [PageHeader],
-//     [Split], [SplitVertical], [Scroll], [Tabs], [TabPanel], [Collapsible],
-//     [Divider], [VDivider], [Spacer], [TitleBar].
+//     [Split], [SplitVertical], [Scroll], [Tabs], [TabPanel], [Breadcrumb],
+//     [Collapsible], [Accordion], [Divider], [VDivider], [Spacer], [TitleBar].
 //   - Feedback & Overlays: [Card], [Badge], [Alert], [Toast], [Spinner],
-//     [EmptyState], [Kbd], [Dialog], [Drawer], [Popover], [ContextMenu],
-//     [Tooltip].
+//     [Progress], [EmptyState], [Kbd], [Dialog], [ConfirmDialog], [Drawer],
+//     [Popover], [Popconfirm], [ContextMenu], [Tooltip].
 //
 // # Localization
 //

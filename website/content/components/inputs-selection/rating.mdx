@@ -1,0 +1,22 @@
+---
+title: "Rating"
+description: "Interactive integer and half-star rating controls with hover preview, click-to-clear, keyboard slider navigation, and spring pop feedback."
+chapter: "inputs-selection"
+story: "rating"
+pkg: "yui"
+sourceFile: "yui/rating.go"
+pkgSymbol: "RatingEl"
+canvasHeight: 240
+keywords: ["rating","star","halfrating","score","星星评级","评分"]
+---
+
+## Usage
+
+```go
+score := ui.NewSignal(4)
+half := ui.NewSignal(3.5)
+
+yui.Rating(score, 5).ShowValue(true)
+yui.HalfRating(half, 5).ShowValue(true).Size(yui.SizeLG)
+yui.Rating(score, 5).ReadOnly(true).Size(yui.SizeSM)
+```

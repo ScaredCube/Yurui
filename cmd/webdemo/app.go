@@ -192,16 +192,21 @@ func allStoryIDs() []string {
 		// Chapter 1: Actions & Badges
 		"button",
 		"icon-button",
+		"toggle",
 		"badge",
+		"tags",
 		"kbd",
 
 		// Chapter 2: Inputs & Selection
 		"input",
+		"search-number",
 		"password-totp",
 		"textarea",
 		"switch-checkbox",
 		"radio-dropdown",
+		"combobox",
 		"slider",
+		"rating",
 
 		// Chapter 3: Navigation & Layout
 		"tabs",
@@ -215,6 +220,7 @@ func allStoryIDs() []string {
 		"dialog",
 		"drawer",
 		"popover-tooltip",
+		"popconfirm",
 		"context-menu",
 		"alert-toast",
 		"progress-spinner-empty",
@@ -222,6 +228,7 @@ func allStoryIDs() []string {
 		// Chapter 5: Data, Code & Time
 		"table",
 		"edit-table",
+		"tree-breadcrumb",
 		"code-editor",
 		"calendar-pickers",
 		"schedule",
@@ -489,14 +496,20 @@ func (a *demoApp) renderStory(id string) {
 		a.renderStoryScroll(a.storyButton)
 	case "icon-button":
 		a.renderStoryScroll(a.storyIconButton)
+	case "toggle":
+		a.renderStoryScroll(a.storyToggle)
 	case "badge":
 		a.renderStoryScroll(a.storyBadge)
+	case "tags":
+		a.renderStoryScroll(a.storyTags)
 	case "kbd":
 		a.renderStoryScroll(a.storyKbd)
 
 	// Chapter 2: Inputs & Selection
 	case "input":
 		a.renderStoryScroll(a.storyInput)
+	case "search-number":
+		a.renderStoryScroll(a.storySearchNumber)
 	case "password-totp":
 		a.renderStoryScroll(a.storyPasswordTOTP)
 	case "textarea":
@@ -505,8 +518,12 @@ func (a *demoApp) renderStory(id string) {
 		a.renderStoryScroll(a.storySwitchCheckbox)
 	case "radio-dropdown":
 		a.renderStoryScroll(a.storyRadioDropdown)
+	case "combobox":
+		a.renderStoryScroll(a.storyCombobox)
 	case "slider":
 		a.renderStoryScroll(a.storySlider)
+	case "rating":
+		a.renderStoryScroll(a.storyRating)
 
 	// Chapter 3: Navigation & Layout
 	case "tabs":
@@ -529,6 +546,8 @@ func (a *demoApp) renderStory(id string) {
 		a.renderStoryScroll(a.storyDrawer)
 	case "popover-tooltip":
 		a.renderStoryScroll(a.storyPopoverTooltip)
+	case "popconfirm":
+		a.renderStoryScroll(a.storyPopconfirm)
 	case "context-menu":
 		a.renderStoryScroll(a.storyContextMenu)
 	case "alert-toast":
@@ -541,6 +560,8 @@ func (a *demoApp) renderStory(id string) {
 		a.renderStoryScroll(a.storyTable)
 	case "edit-table":
 		a.renderStoryScroll(a.storyEditTable)
+	case "tree-breadcrumb":
+		a.renderStoryScroll(a.storyTreeBreadcrumb)
 	case "code-editor":
 		a.renderStoryScroll(a.storyCodeEditor)
 	case "calendar-pickers":

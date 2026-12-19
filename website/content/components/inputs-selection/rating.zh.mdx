@@ -1,0 +1,22 @@
+---
+title: "Rating"
+description: "支持整数与半星精度的交互式评分控件，具备悬停预览、再点清零、键盘调节与弹簧反馈。"
+chapter: "inputs-selection"
+story: "rating"
+pkg: "yui"
+sourceFile: "yui/rating.go"
+pkgSymbol: "RatingEl"
+canvasHeight: 240
+keywords: ["rating","star","halfrating","星星评级","半星","评分"]
+---
+
+## 用法
+
+```go
+score := ui.NewSignal(4)
+half := ui.NewSignal(3.5)
+
+yui.Rating(score, 5).ShowValue(true)
+yui.HalfRating(half, 5).ShowValue(true).Size(yui.SizeLG)
+yui.Rating(score, 5).ReadOnly(true).Size(yui.SizeSM)
+```

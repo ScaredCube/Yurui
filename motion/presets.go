@@ -113,9 +113,18 @@ func ColorTransition() s.Attr {
 	})
 }
 
-// OverlayTransition returns a crisp 140ms 4px slide + fade entrance/exit
-// transition for anchored dropdowns and popovers.
+// OverlayTransition returns a crisp 140ms scale + fade entrance/exit
+// transition for anchored dropdowns, menus, and popovers.
+// Uses symmetric scale rather than directional Y offset so reused overlay
+// layers never animate backwards when auto-flipped by MyGo v1.0.0-beta.14.
 func OverlayTransition() s.Attr {
+	return OverlayTransitionSide(ui.SideBottom)
+}
+
+// OverlayTransitionSide returns a crisp 140ms scale + fade entrance/exit
+// transition for anchored overlays. It avoids directional translation that can
+// invert on repeated opens due to stale Flip state in MyGo v1.0.0-beta.14.
+func OverlayTransitionSide(_ ui.Side) s.Attr {
 	return s.Of(
 		ui.Animate(&ui.Transition{
 			Animation: ui.Animation{
@@ -126,10 +135,9 @@ func OverlayTransition() s.Attr {
 			ExitEase:     ui.EaseIn,
 			Opacity:      true,
 			Pose:         true,
-			Flip:         true,
 		}),
-		s.Enter(s.Y(-4), s.Opacity(0)),
-		s.Exit(s.Y(-4), s.Opacity(0)),
+		s.Enter(s.Scale(0.96), s.Opacity(0)),
+		s.Exit(s.Scale(0.97), s.Opacity(0)),
 	)
 }
 
@@ -228,8 +236,14 @@ func DialogBackdropTransition() s.Attr {
 	)
 }
 
-// TooltipTransition returns a fast micro-slide fade for hover tooltips.
+// TooltipTransition returns a fast micro-scale fade for hover tooltips.
 func TooltipTransition() s.Attr {
+	return TooltipTransitionSide(ui.SideTop)
+}
+
+// TooltipTransitionSide returns a fast micro-scale fade for hover tooltips,
+// avoiding directional Flip inversion on reused tooltip layers.
+func TooltipTransitionSide(_ ui.Side) s.Attr {
 	return s.Of(
 		ui.Animate(&ui.Transition{
 			Animation: ui.Animation{
@@ -240,10 +254,9 @@ func TooltipTransition() s.Attr {
 			ExitEase:     ui.EaseIn,
 			Opacity:      true,
 			Pose:         true,
-			Flip:         true,
 		}),
-		s.Enter(s.Y(3), s.Opacity(0)),
-		s.Exit(s.Y(2), s.Opacity(0)),
+		s.Enter(s.Scale(0.95), s.Opacity(0)),
+		s.Exit(s.Scale(0.96), s.Opacity(0)),
 	)
 }
 

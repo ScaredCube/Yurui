@@ -49,13 +49,24 @@ type Locale struct {
 	DeleteRow         string
 	SelectPlaceholder string
 	Divider           string
+	SearchPlaceholder string
+	ClearSearch       string
+	RemoveTag         string
+	AddTagPlaceholder string
+	NoMatchingTags    string
+	NoMatches         string
+	RatingLabel       string
+	Increase          string
+	Decrease          string
+	Breadcrumb        string
 
-	// Date formatting callbacks (optional; default to English or Chinese formats)
+	// Date & collection formatting callbacks (optional; default to English or Chinese formats)
 	FormatMonthYear    func(year int, month time.Month) string
 	FormatDate         func(t time.Time) string
 	FormatMonthDay     func(t time.Time) string
 	FormatWeekRange    func(start, end time.Time) string
 	FormatNoEventsDesc func(t time.Time) string
+	FormatMoreTags     func(count int) string
 }
 
 var (
@@ -100,6 +111,16 @@ func LocaleEN() Locale {
 		DeleteRow:         "Delete row",
 		SelectPlaceholder: "Select...",
 		Divider:           "Divider",
+		SearchPlaceholder: "Search...",
+		ClearSearch:       "Clear search",
+		RemoveTag:         "Remove tag",
+		AddTagPlaceholder: "Add tag...",
+		NoMatchingTags:    "No matching tags",
+		NoMatches:         "No matches",
+		RatingLabel:       "Rating",
+		Increase:          "Increase",
+		Decrease:          "Decrease",
+		Breadcrumb:        "Breadcrumb",
 
 		FormatMonthYear: func(year int, month time.Month) string {
 			return fmt.Sprintf("%s %d", enMonthsLong[int(month)-1], year)
@@ -122,6 +143,9 @@ func LocaleEN() Locale {
 		},
 		FormatNoEventsDesc: func(t time.Time) string {
 			return fmt.Sprintf("Nothing planned for %s %d, %d.", enMonthsShort[int(t.Month())-1], t.Day(), t.Year())
+		},
+		FormatMoreTags: func(count int) string {
+			return fmt.Sprintf("+%d more", count)
 		},
 	}
 }
@@ -158,6 +182,16 @@ func LocaleZH() Locale {
 		DeleteRow:         "删除行",
 		SelectPlaceholder: "请选择...",
 		Divider:           "分隔条",
+		SearchPlaceholder: "搜索...",
+		ClearSearch:       "清空搜索",
+		RemoveTag:         "移除标签",
+		AddTagPlaceholder: "添加标签...",
+		NoMatchingTags:    "无匹配标签",
+		NoMatches:         "无匹配项",
+		RatingLabel:       "评分",
+		Increase:          "增加",
+		Decrease:          "减少",
+		Breadcrumb:        "面包屑导航",
 
 		FormatMonthYear: func(year int, month time.Month) string {
 			return fmt.Sprintf("%d年%d月", year, int(month))
@@ -179,6 +213,9 @@ func LocaleZH() Locale {
 		},
 		FormatNoEventsDesc: func(t time.Time) string {
 			return fmt.Sprintf("%d年%d月%d日暂无安排。", t.Year(), int(t.Month()), t.Day())
+		},
+		FormatMoreTags: func(count int) string {
+			return fmt.Sprintf("+%d 更多", count)
 		},
 	}
 }
@@ -275,6 +312,36 @@ func (l Locale) withDefaults() Locale {
 	if l.Divider == "" {
 		l.Divider = def.Divider
 	}
+	if l.SearchPlaceholder == "" {
+		l.SearchPlaceholder = def.SearchPlaceholder
+	}
+	if l.ClearSearch == "" {
+		l.ClearSearch = def.ClearSearch
+	}
+	if l.RemoveTag == "" {
+		l.RemoveTag = def.RemoveTag
+	}
+	if l.AddTagPlaceholder == "" {
+		l.AddTagPlaceholder = def.AddTagPlaceholder
+	}
+	if l.NoMatchingTags == "" {
+		l.NoMatchingTags = def.NoMatchingTags
+	}
+	if l.NoMatches == "" {
+		l.NoMatches = def.NoMatches
+	}
+	if l.RatingLabel == "" {
+		l.RatingLabel = def.RatingLabel
+	}
+	if l.Increase == "" {
+		l.Increase = def.Increase
+	}
+	if l.Decrease == "" {
+		l.Decrease = def.Decrease
+	}
+	if l.Breadcrumb == "" {
+		l.Breadcrumb = def.Breadcrumb
+	}
 	if l.FormatMonthYear == nil {
 		l.FormatMonthYear = func(year int, month time.Month) string {
 			return fmt.Sprintf("%s %d", l.MonthsLong[int(month)-1], year)
@@ -302,6 +369,9 @@ func (l Locale) withDefaults() Locale {
 		l.FormatNoEventsDesc = func(t time.Time) string {
 			return fmt.Sprintf("Nothing planned for %s.", l.FormatDate(t))
 		}
+	}
+	if l.FormatMoreTags == nil {
+		l.FormatMoreTags = def.FormatMoreTags
 	}
 	return l
 }

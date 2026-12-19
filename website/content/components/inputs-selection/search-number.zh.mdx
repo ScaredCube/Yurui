@@ -1,0 +1,25 @@
+---
+title: "Search & Number Input"
+description: "带一键清空与 Escape 清空语义的 SearchInput，以及支持上下箭头或左右加减按钮的 NumberInput。"
+chapter: "inputs-selection"
+story: "search-number"
+pkg: "yui"
+sourceFile: "yui/numberinput.go"
+pkgSymbol: "NumberInputEl"
+canvasHeight: 300
+keywords: ["search","searchinput","clearable","number","numberinput","stepper","搜索输入框","数字步进"]
+---
+
+## 用法
+
+```go
+query := ui.NewSignal("")
+busy := ui.NewSignal(false)
+port := ui.NewSignal(8080.0)
+retries := ui.NewSignal(3.0)
+
+yui.SearchInput(query).Loading(busy).Shortcut("Ctrl+K").Width(280)
+
+yui.NumberInput(port, 1, 65535, 1).Label("端口").Width(150)
+yui.NumberInput(retries, 0, 10, 1).Stepper().Label("重试次数").Width(150)
+```

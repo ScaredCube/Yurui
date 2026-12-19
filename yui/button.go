@@ -32,6 +32,7 @@ type ButtonEl struct {
 	size        *ui.Signal[ControlSize]
 	disabledFn  *ui.Signal[func() bool]
 	loadingFn   *ui.Signal[func() bool]
+	activeFn    *ui.Signal[func() bool]
 	leadIconFn  *ui.Signal[func() *ui.SVG]
 	trailIconFn *ui.Signal[func() *ui.SVG]
 	inactive    *ui.Memo[bool]
@@ -77,6 +78,10 @@ type buttonPalette struct {
 }
 
 func resolveButtonPalette(tok theme.Tokens, variant ButtonVariant, disabled bool) buttonPalette {
+	return resolveButtonPaletteActive(tok, variant, false, disabled)
+}
+
+func resolveButtonPaletteActive(tok theme.Tokens, variant ButtonVariant, active, disabled bool) buttonPalette {
 	var pal buttonPalette
 	switch variant {
 	case VariantPrimary:
@@ -89,6 +94,17 @@ func resolveButtonPalette(tok theme.Tokens, variant ButtonVariant, disabled bool
 		pal.fg = tok.TextSecondary
 		pal.hoverBg, pal.hoverFg = tok.BgHover, tok.TextPrimary
 		pal.pressBg, pal.pressFg = tok.BgPressed, tok.TextPrimary
+		if active && !disabled {
+			pal.bg = cachedMixOklab(tok.Accent, tok.BgSurface, 0.88)
+			if tok.IsDark {
+				pal.bg = cachedMixOklab(tok.Accent, tok.BgSurface, 0.82)
+			}
+			pal.fg = tok.Accent
+			pal.hoverBg = cachedMixOklab(tok.Accent, tok.BgHover, 0.84)
+			pal.hoverFg = tok.Accent
+			pal.pressBg = cachedMixOklab(tok.Accent, tok.BgPressed, 0.80)
+			pal.pressFg = tok.Accent
+		}
 	case VariantDanger:
 		pal.bg = tok.Danger
 		pal.fg = tok.DangerText
@@ -110,6 +126,21 @@ func resolveButtonPalette(tok theme.Tokens, variant ButtonVariant, disabled bool
 		pal.border = tok.BorderSubtle
 		pal.hoverBg, pal.hoverBorder, pal.hoverFg = tok.BgHover, tok.BorderStrong, tok.TextPrimary
 		pal.pressBg, pal.pressBorder, pal.pressFg = tok.BgPressed, tok.BorderStrong, tok.TextPrimary
+		if active && !disabled {
+			mixRatio := float32(0.88)
+			if tok.IsDark {
+				mixRatio = 0.82
+			}
+			pal.bg = cachedMixOklab(tok.Accent, tok.BgSurface, mixRatio)
+			pal.border = tok.Accent.Alpha(0.45)
+			pal.fg = tok.Accent
+			pal.hoverBg = cachedMixOklab(tok.Accent, tok.BgHover, mixRatio-0.03)
+			pal.hoverBorder = tok.Accent.Alpha(0.62)
+			pal.hoverFg = tok.Accent
+			pal.pressBg = cachedMixOklab(tok.Accent, tok.BgPressed, mixRatio-0.06)
+			pal.pressBorder = tok.Accent.Alpha(0.72)
+			pal.pressFg = tok.Accent
+		}
 	}
 
 	if disabled {
@@ -134,6 +165,7 @@ func newButton[V ui.StringValue](label V, variant ButtonVariant) *ButtonEl {
 		size:        ui.NewSignal(SizeMD).OwnedWrite(),
 		disabledFn:  ui.NewSignalFunc(func() bool { return false }, nil).OwnedWrite(),
 		loadingFn:   ui.NewSignalFunc(func() bool { return false }, nil).OwnedWrite(),
+		activeFn:    ui.NewSignalFunc(func() bool { return false }, nil).OwnedWrite(),
 		leadIconFn:  ui.NewSignalFunc(func() *ui.SVG { return nil }, nil).OwnedWrite(),
 		trailIconFn: ui.NewSignalFunc(func() *ui.SVG { return nil }, nil).OwnedWrite(),
 	}
@@ -145,7 +177,7 @@ func newButton[V ui.StringValue](label V, variant ButtonVariant) *ButtonEl {
 	})
 	tokSig := theme.Signal()
 	palette := ui.NewMemo(func() buttonPalette {
-		return resolveButtonPalette(tokSig.Get(), b.variant.Get(), b.disabledFn.Get()())
+		return resolveButtonPaletteActive(tokSig.Get(), b.variant.Get(), b.activeFn.Get()(), b.disabledFn.Get()())
 	})
 
 	b.el = ui.ButtonBase().
@@ -351,6 +383,13 @@ func (b *ButtonEl) Disabled(d any) *ButtonEl {
 // Accepts bool, func() bool, or ui.Reader[bool].
 func (b *ButtonEl) Loading(l any) *ButtonEl {
 	b.loadingFn.Set(anyBoolGetter(l))
+	return b
+}
+
+// Active marks the button as toggled on (accent tint and border highlight for
+// VariantSecondary and VariantGhost). Accepts bool, func() bool, or ui.Reader[bool].
+func (b *ButtonEl) Active(a any) *ButtonEl {
+	b.activeFn.Set(anyBoolGetter(a))
 	return b
 }
 

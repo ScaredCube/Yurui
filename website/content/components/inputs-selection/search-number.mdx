@@ -1,0 +1,25 @@
+---
+title: "Search & Number Input"
+description: "SearchInput with one-click clear and Escape behavior, plus NumberInput with stacked arrows or stepper buttons."
+chapter: "inputs-selection"
+story: "search-number"
+pkg: "yui"
+sourceFile: "yui/numberinput.go"
+pkgSymbol: "NumberInputEl"
+canvasHeight: 300
+keywords: ["search","searchinput","clearable","number","numberinput","stepper","搜索框","数字输入"]
+---
+
+## Usage
+
+```go
+query := ui.NewSignal("")
+busy := ui.NewSignal(false)
+port := ui.NewSignal(8080.0)
+retries := ui.NewSignal(3.0)
+
+yui.SearchInput(query).Loading(busy).Shortcut("Ctrl+K").Width(280)
+
+yui.NumberInput(port, 1, 65535, 1).Label("Port").Width(150)
+yui.NumberInput(retries, 0, 10, 1).Stepper().Label("Retries").Width(150)
+```

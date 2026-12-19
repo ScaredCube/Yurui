@@ -32,6 +32,62 @@ type BadgeEl struct {
 	iconFn      *ui.Signal[func() *ui.SVG]
 }
 
+type tagBadgePalette struct {
+	bg, border, fg s.Color
+	bw             float32
+}
+
+func resolveTagBadgePalette(tok theme.Tokens, t Tone, v BadgeVariant, custom s.Color, hasCustom bool) tagBadgePalette {
+	accent, _, _, fg := toneColors(tok, t)
+	if hasCustom {
+		accent = custom
+		fg = custom
+	}
+
+	var bg, border, textCol s.Color
+	var bw float32
+	switch v {
+	case BadgeSolid:
+		bg = accent
+		switch {
+		case !hasCustom && t == ToneNeutral:
+			bg = tok.TextPrimary
+			textCol = tok.BgCanvas
+		case !hasCustom && t == ToneAccent:
+			textCol = tok.AccentText
+		case !hasCustom && t == ToneDanger:
+			textCol = tok.DangerText
+		case !hasCustom && t == ToneWarning:
+			textCol = s.Hex("#1C1917")
+		default:
+			textCol = s.Hex("#FFFFFF")
+		}
+	case BadgeOutline:
+		bg = s.Transparent
+		bw = 1
+		if !hasCustom && t == ToneNeutral {
+			border = tok.BorderSubtle
+			textCol = tok.TextSecondary
+		} else {
+			border = accent.Alpha(0.32)
+			textCol = fg
+		}
+	default: // BadgeSoft
+		if !hasCustom && t == ToneNeutral {
+			bg = tok.BgMuted
+			textCol = tok.TextSecondary
+		} else {
+			mixRatio := float32(0.88)
+			if tok.IsDark {
+				mixRatio = 0.82
+			}
+			bg = cachedMixOklab(accent, tok.BgSurface, mixRatio)
+			textCol = fg
+		}
+	}
+	return tagBadgePalette{bg: bg, border: border, fg: textCol, bw: bw}
+}
+
 // Badge creates a compact rounded-rectangle status or metric tag.
 func Badge[V ui.StringValue](text V) *BadgeEl {
 	b := &BadgeEl{
@@ -46,66 +102,8 @@ func Badge[V ui.StringValue](text V) *BadgeEl {
 	}
 	tokSig := theme.Signal()
 
-	type badgePalette struct {
-		bg, border, fg s.Color
-		bw             float32
-	}
-
-	palette := ui.NewMemo(func() badgePalette {
-		tok := tokSig.Get()
-		t := b.tone.Get()
-		v := b.variant.Get()
-		hasCustom := b.hasCustomFg.Get()
-		custom := b.customFg.Get()
-
-		accent, _, _, fg := toneColors(tok, t)
-		if hasCustom {
-			accent = custom
-			fg = custom
-		}
-
-		var bg, border, textCol s.Color
-		var bw float32
-		switch v {
-		case BadgeSolid:
-			bg = accent
-			switch {
-			case !hasCustom && t == ToneNeutral:
-				bg = tok.TextPrimary
-				textCol = tok.BgCanvas
-			case !hasCustom && t == ToneAccent:
-				textCol = tok.AccentText
-			case !hasCustom && t == ToneDanger:
-				textCol = tok.DangerText
-			case !hasCustom && t == ToneWarning:
-				textCol = s.Hex("#1C1917")
-			default:
-				textCol = s.Hex("#FFFFFF")
-			}
-		case BadgeOutline:
-			bg = s.Transparent
-			bw = 1
-			if !hasCustom && t == ToneNeutral {
-				border = tok.BorderSubtle
-				textCol = tok.TextSecondary
-			} else {
-				border = accent.Alpha(0.32)
-				textCol = fg
-			}
-		default: // BadgeSoft
-			if !hasCustom && t == ToneNeutral {
-				bg = tok.BgMuted
-				textCol = tok.TextSecondary
-			} else {
-				mixRatio := float32(0.88)
-				if tok.IsDark {
-					mixRatio = 0.82
-				}
-				bg = cachedMixOklab(accent, tok.BgSurface, mixRatio)
-				textCol = fg
-			}
-		}
-		return badgePalette{bg: bg, border: border, fg: textCol, bw: bw}
+	palette := ui.NewMemo(func() tagBadgePalette {
+		return resolveTagBadgePalette(tokSig.Get(), b.tone.Get(), b.variant.Get(), b.customFg.Get(), b.hasCustomFg.Get())
 	})
 
 	badgeMetrics := func(sz ControlSize) (h, px, fs, iconDim, iconGap float32) {

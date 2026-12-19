@@ -1,0 +1,32 @@
+---
+title: "Toggle Button & Group"
+description: "Checkable toggle buttons with RoleToggleButton semantics, joined ToggleGroup strips, and Button.Active state."
+chapter: "actions-badges"
+story: "toggle"
+pkg: "yui"
+sourceFile: "yui/toggle.go"
+pkgSymbol: "ToggleButtonEl"
+canvasHeight: 280
+keywords: ["toggle","togglebutton","togglegroup","active","toolbar","切换按钮"]
+---
+
+## Usage
+
+```go
+active := ui.NewSignal(true)
+bold := ui.NewSignal(true)
+italic := ui.NewSignal(false)
+underline := ui.NewSignal(false)
+
+yui.Button("Pin View").Active(active).OnClick(func() {
+	active.Set(!active.Peek())
+})
+
+yui.ToggleButton(bold, "Bold")
+
+yui.ToggleGroup(func() {
+	yui.ToggleButton(bold, "B").Label("Bold")
+	yui.ToggleButton(italic, "I").Label("Italic")
+	yui.ToggleButton(underline, "U").Label("Underline")
+}).Label("Formatting")
+```

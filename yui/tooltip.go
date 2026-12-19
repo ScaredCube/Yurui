@@ -35,10 +35,14 @@ func Tooltip[V ui.StringValue](anchor ui.Element, text V, place ...ui.Placement)
 		if !hasPlace {
 			marginAttr = s.MarginBottom(6)
 		}
+		tipSide := ui.SideTop
+		if hasPlace && place[0].Side != 0 {
+			tipSide = place[0].Side
+		}
 		tip.Style(
 			s.Padding(5, 9),
 			marginAttr,
-			motion.TooltipTransition(),
+			motion.TooltipTransitionSide(tipSide),
 			s.Dynamic(func() s.Attr {
 				tok := tokSig.Get()
 				border := tok.BorderStrong

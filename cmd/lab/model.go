@@ -41,6 +41,11 @@ type labApp struct {
 
 	// Buttons & Tabs
 	pressCount   *ui.Signal[int]
+	btnActive    *ui.Signal[bool]
+	togBold      *ui.Signal[bool]
+	togItalic    *ui.Signal[bool]
+	togUnderline *ui.Signal[bool]
+	togAlign     *ui.Signal[bool]
 	galleryTab   *ui.Signal[int]
 	fullWidthTab *ui.Signal[int]
 	iconTab      *ui.Signal[int]
@@ -61,6 +66,17 @@ type labApp struct {
 	totp6Val     *ui.Signal[string]
 	totp6Masked  *ui.Signal[bool]
 	totp6Invalid *ui.Signal[bool]
+	searchDemo   *ui.Signal[string]
+	searchBusy   *ui.Signal[bool]
+	numPort      *ui.Signal[float64]
+	numRetries   *ui.Signal[float64]
+	numScale     *ui.Signal[float64]
+	ratingInt    *ui.Signal[int]
+	ratingHalf   *ui.Signal[float64]
+	displayTags  *ui.Signal[[]string]
+	inputTags    *ui.Signal[[]string]
+	comboVal     *ui.Signal[string]
+	comboCustom  *ui.Signal[string]
 
 	swSmall      *ui.Signal[bool]
 	swMedium     *ui.Signal[bool]
@@ -86,6 +102,9 @@ type labApp struct {
 	popoverOpen   *ui.Signal[bool]
 	popAutoSync   *ui.Signal[bool]
 	popOpacity    *ui.Signal[float64]
+	popConfirm1   *ui.Signal[bool]
+	popConfirm2   *ui.Signal[bool]
+	confirmDlgOp  *ui.Signal[bool]
 	diagOpen      *ui.Signal[bool]
 	accSec1       *ui.Signal[bool]
 	accSec2       *ui.Signal[bool]
@@ -120,6 +139,9 @@ type labApp struct {
 	nextParamID     int
 	codeJSON        *ui.Signal[string]
 	codePreviewLang *ui.Signal[int]
+	treeExpanded    *ui.Set[string]
+	treeSelected    *ui.Signal[string]
+	treeShowLines   *ui.Signal[bool]
 
 	// Schedule & Date/Time
 	schedDate        *ui.Signal[time.Time]
@@ -196,6 +218,11 @@ func newLabApp() *labApp {
 		themePopOpen: ui.NewSignal(false),
 
 		pressCount:   ui.NewSignal(0),
+		btnActive:    ui.NewSignal(true),
+		togBold:      ui.NewSignal(true),
+		togItalic:    ui.NewSignal(false),
+		togUnderline: ui.NewSignal(false),
+		togAlign:     ui.NewSignal(false),
 		galleryTab:   ui.NewSignal(0),
 		fullWidthTab: ui.NewSignal(0),
 		iconTab:      ui.NewSignal(0),
@@ -215,6 +242,17 @@ func newLabApp() *labApp {
 		totp6Val:     ui.NewSignal(""),
 		totp6Masked:  ui.NewSignal(false),
 		totp6Invalid: ui.NewSignal(false),
+		searchDemo:   ui.NewSignal(""),
+		searchBusy:   ui.NewSignal(false),
+		numPort:      ui.NewSignal(8080.0),
+		numRetries:   ui.NewSignal(3.0),
+		numScale:     ui.NewSignal(1.5),
+		ratingInt:    ui.NewSignal(4),
+		ratingHalf:   ui.NewSignal(3.5),
+		displayTags:  ui.NewSignalFunc([]string{"Go", "MyGo", "Yurui", "GPU", "Spring", "Opaque", "Desktop"}, nil),
+		inputTags:    ui.NewSignalFunc([]string{"design-system", "v0.5"}, nil),
+		comboVal:     ui.NewSignal("Lavender"),
+		comboCustom:  ui.NewSignal("Direct3D 11"),
 
 		swSmall:      ui.NewSignal(false),
 		swMedium:     ui.NewSignal(true),
@@ -238,6 +276,9 @@ func newLabApp() *labApp {
 		popoverOpen:   ui.NewSignal(false),
 		popAutoSync:   ui.NewSignal(true),
 		popOpacity:    ui.NewSignal(80.0),
+		popConfirm1:   ui.NewSignal(false),
+		popConfirm2:   ui.NewSignal(false),
+		confirmDlgOp:  ui.NewSignal(false),
 		diagOpen:      ui.NewSignal(false),
 		accSec1:       ui.NewSignal(true),
 		accSec2:       ui.NewSignal(false),
@@ -288,6 +329,9 @@ func newLabApp() *labApp {
   "retryDelayMs": null
 }`),
 		codePreviewLang: ui.NewSignal(0),
+		treeExpanded:    ui.NewSet("yurui", "yui", "cmd"),
+		treeSelected:    ui.NewSignal("tree.go"),
+		treeShowLines:   ui.NewSignal(true),
 
 		schedDate:        ui.NewSignal(today),
 		schedTime:        ui.NewSignal(today.Add(14*time.Hour + 30*time.Minute)),

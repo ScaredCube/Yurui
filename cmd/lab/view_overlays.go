@@ -70,6 +70,38 @@ func (a *labApp) renderOverlaysPage() {
 		})
 	})
 
+	a.labSection("Popconfirm & ConfirmDialog", func() {
+		ui.Row().Style(s.Align(s.Center), s.Wrap(true), s.Gap(10)).Children(func() {
+			delBtn := yui.DangerButton("Delete Item").Icon(yui.IconTrash()).OnClick(func() {
+				a.popConfirm1.Set(true)
+			})
+			yui.Popconfirm(delBtn.Element(), a.popConfirm1, "Delete this item?").
+				Description("This action cannot be undone.").
+				ConfirmText("Delete").
+				OnConfirm(func() {
+					yui.ShowToast("Deleted", "Item removed safely.", yui.ToneDanger)
+				})
+
+			pubBtn := yui.Button("Publish Release").OnClick(func() {
+				a.popConfirm2.Set(true)
+			})
+			yui.Popconfirm(pubBtn.Element(), a.popConfirm2, "Publish v0.5.0?").
+				Tone(yui.ToneAccent).
+				Icon(yui.IconInfo()).
+				ConfirmText("Publish").
+				OnConfirm(func() {
+					yui.ShowToast("Published", "Release published.", yui.ToneSuccess)
+				})
+
+			yui.Button("Open ConfirmDialog").OnClick(func() {
+				a.confirmDlgOp.Set(true)
+			})
+			yui.ConfirmDialog(a.confirmDlgOp, "Reset Workspace", "All local caches and temporary layouts will be cleared.", func() {
+				yui.ShowToast("Reset", "Workspace reset complete.", yui.ToneWarning)
+			}).ConfirmText("Reset Workspace")
+		})
+	})
+
 	a.labSection("Tooltips", func() {
 		ui.Row().Style(s.Align(s.Center), s.Wrap(true), s.Gap(10)).Children(func() {
 			tip1 := yui.Button("Top Tooltip")

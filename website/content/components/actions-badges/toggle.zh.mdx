@@ -1,0 +1,32 @@
+---
+title: "Toggle Button & Group"
+description: "具备无障碍切换语义的 ToggleButton、无缝拼接的 ToggleGroup 工具栏以及 Button.Active 选中高亮状态。"
+chapter: "actions-badges"
+story: "toggle"
+pkg: "yui"
+sourceFile: "yui/toggle.go"
+pkgSymbol: "ToggleButtonEl"
+canvasHeight: 280
+keywords: ["toggle","togglebutton","togglegroup","active","切换按钮","选中态"]
+---
+
+## 用法
+
+```go
+active := ui.NewSignal(true)
+bold := ui.NewSignal(true)
+italic := ui.NewSignal(false)
+underline := ui.NewSignal(false)
+
+yui.Button("固定视图").Active(active).OnClick(func() {
+	active.Set(!active.Peek())
+})
+
+yui.ToggleButton(bold, "加粗")
+
+yui.ToggleGroup(func() {
+	yui.ToggleButton(bold, "B").Label("加粗")
+	yui.ToggleButton(italic, "I").Label("斜体")
+	yui.ToggleButton(underline, "U").Label("下划线")
+}).Label("文本格式")
+```

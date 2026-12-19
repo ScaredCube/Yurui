@@ -25,21 +25,22 @@ type labPageDef struct {
 var labPages = []labPageDef{
 	{id: "overview", index: 0, group: "Overview", title: "Overview", keywords: "home theme palette tokens colors", icon: yui.IconLayoutGrid},
 
-	{id: "buttons", index: 1, group: "Actions & Inputs", title: "Buttons & Badges", keywords: "button primary ghost danger iconbadge kbd shortcut", icon: yui.IconPlay},
-	{id: "inputs", index: 2, group: "Actions & Inputs", title: "Text Inputs", keywords: "input field password prefix suffix textarea bar totp otp pin verification code", icon: yui.IconEdit},
-	{id: "selection", index: 3, group: "Actions & Inputs", title: "Selection", keywords: "switch toggle checkbox radio dropdown select", icon: yui.IconCheck},
+	{id: "buttons", index: 1, group: "Actions & Inputs", title: "Buttons & Badges", keywords: "button primary ghost danger iconbadge kbd shortcut toggle active tag", icon: yui.IconPlay},
+	{id: "inputs", index: 2, group: "Actions & Inputs", title: "Text Inputs", keywords: "input field search clearable password prefix suffix textarea bar totp otp pin verification code number stepper rating star taginput", icon: yui.IconEdit},
+	{id: "selection", index: 3, group: "Actions & Inputs", title: "Selection", keywords: "switch toggle checkbox radio dropdown combobox select search", icon: yui.IconCheck},
 	{id: "sliders", index: 4, group: "Actions & Inputs", title: "Sliders", keywords: "slider range step continuous", icon: yui.IconSliders},
 
 	{id: "tabs", index: 5, group: "Navigation & Layout", title: "Tabs & Disclosure", keywords: "tabs segmented collapsible accordion", icon: yui.IconLayers},
 	{id: "sidebar", index: 6, group: "Navigation & Layout", title: "Sidebar & Shell", keywords: "sidebar appshell toolbar pageheader inspector", icon: yui.IconPanelLeft},
 	{id: "panels", index: 7, group: "Navigation & Layout", title: "Split & Containers", keywords: "split collapsed card divider vdivider contextmenu", icon: yui.IconFolder},
 
-	{id: "overlays", index: 8, group: "Overlays & Feedback", title: "Dialogs & Drawers", keywords: "dialog modal drawer sheet popover tooltip", icon: yui.IconPanelRight},
+	{id: "overlays", index: 8, group: "Overlays & Feedback", title: "Dialogs & Drawers", keywords: "dialog modal confirm confirmdialog popconfirm drawer sheet popover tooltip danger", icon: yui.IconPanelRight},
 	{id: "feedback", index: 9, group: "Overlays & Feedback", title: "Feedback", keywords: "alert toast progress spinner emptystate", icon: yui.IconInfo},
 
 	{id: "tables", index: 10, group: "Data & Editors", title: "Tables", keywords: "table edittable grid virtual rows", icon: yui.IconPanelTop},
 	{id: "editor", index: 11, group: "Data & Editors", title: "Code Editor", keywords: "codeeditor codeview json http go syntax", icon: yui.IconTerminal},
 	{id: "schedule", index: 12, group: "Data & Editors", title: "Date & Schedule", keywords: "datepicker timepicker calendar schedule events", icon: yui.IconCalendar},
+	{id: "tree", index: 13, group: "Data & Editors", title: "Tree & Path", keywords: "tree treeview directory folder breadcrumb path navigation", icon: yui.IconFolderOpen},
 }
 
 var labGroups = []string{
@@ -96,8 +97,7 @@ func (a *labApp) view() {
 				sb.Header(func() {
 					ui.Show(func() bool { return a.sidebarMode.Get() == yui.SidebarExpanded }, func() {
 						ui.Box().Style(s.Width(s.Fill), s.Padding(10, 10, 4, 10)).Children(func() {
-							yui.Input(a.navSearch).
-								Icon(yui.IconSearch()).
+							yui.SearchInput(a.navSearch).
 								Size(yui.SizeSM).
 								Placeholder("Search...").
 								Label("Search components").
@@ -233,6 +233,8 @@ func (a *labApp) renderLabPage(idx int) {
 					a.renderEditorPage()
 				case 12:
 					a.renderSchedulePage()
+				case 13:
+					a.renderTreePage()
 				}
 			})
 		})

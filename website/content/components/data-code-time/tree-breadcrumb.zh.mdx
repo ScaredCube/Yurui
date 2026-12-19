@@ -1,0 +1,44 @@
+---
+title: "TreeView & Breadcrumb"
+description: "基于 ui.TreeBase 的虚拟化多级树形目录 TreeView（支持缩进参考线与单/多选），搭配 Breadcrumb 路径导航。"
+chapter: "data-code-time"
+story: "tree-breadcrumb"
+pkg: "yui"
+sourceFile: "yui/tree.go"
+pkgSymbol: "TreeViewEl"
+canvasHeight: 420
+keywords: ["tree","treeview","breadcrumb","树形目录","多级目录","面包屑"]
+---
+
+## 用法
+
+```go
+expanded := ui.NewSet("yurui", "yui")
+selected := ui.NewSignal("tree.go")
+
+yui.Breadcrumb(pathMemo, func(idx int) {
+	// 跳转到上级目录
+}).HomeIcon(yui.IconFolder()).MaxItems(4)
+
+yui.TreeView(
+	roots,
+	func(n Node) string { return n.ID },
+	func(n Node) []Node { return n.Children },
+	func(n Node, r yui.TreeRow) {
+		yui.TreeItemRow(func() *ui.SVG {
+			if n.IsDir {
+				if r.Expanded() {
+					return yui.IconFolderOpen()
+				}
+				return yui.IconFolder()
+			}
+			return yui.IconFile()
+		}, n.Name)
+	},
+).
+	Expanded(expanded).
+	Select(selected).
+	ShowLines(true).
+	Height(260).
+	FillWidth()
+```

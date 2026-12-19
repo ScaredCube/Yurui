@@ -1,0 +1,26 @@
+---
+title: "Combobox"
+description: "Searchable dropdown built on ui.ComboboxBase with prefix-first filtering, clear button, and optional custom values."
+chapter: "inputs-selection"
+story: "combobox"
+pkg: "yui"
+sourceFile: "yui/combobox.go"
+pkgSymbol: "ComboboxEl"
+canvasHeight: 280
+keywords: ["combobox","autocomplete","searchable","select","dropdown","组合输入框","可搜索下拉"]
+---
+
+## Usage
+
+```go
+preset := ui.NewSignal("Lavender")
+backend := ui.NewSignal("WebGL 2")
+
+yui.Combobox(preset, []string{"Lavender", "Sakura", "Monochrome Ink", "Solar", "Ocean"}).
+	Placeholder("Search preset...").
+	Width(220)
+
+yui.Combobox(backend, []string{"WebGL 2", "Direct3D 11", "Metal", "Vulkan"}).
+	AllowCustom(true).
+	Width(220)
+```

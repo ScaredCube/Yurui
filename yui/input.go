@@ -2,6 +2,7 @@ package yui
 
 import (
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	s "github.com/egoist/mygo/style"
@@ -57,6 +58,10 @@ type InputEl struct {
 	password      *ui.Signal[bool]
 	revealToggle  *ui.Signal[bool]
 	revealed      *ui.Signal[bool]
+	clearable     *ui.Signal[bool]
+	loadingFn     *ui.Signal[func() bool]
+	shortcutFn    *ui.Signal[func() string]
+	onClearFn     func()
 	mono          *ui.Signal[bool]
 	placeholderFn *ui.Signal[func() string]
 	labelFn       *ui.Signal[func() string]
@@ -69,6 +74,9 @@ type InputEl struct {
 	readOnly      *ui.Memo[bool]
 	masked        *ui.Memo[bool]
 	showEyeBtn    *ui.Memo[bool]
+	showClearBtn  *ui.Memo[bool]
+	showShortcut  *ui.Memo[bool]
+	isLoading     *ui.Memo[bool]
 }
 
 // Input creates a single-line text input bound to value.
@@ -81,6 +89,9 @@ func Input(value *ui.Signal[string]) *InputEl {
 		password:      ui.NewSignal(false).OwnedWrite(),
 		revealToggle:  ui.NewSignal(true).OwnedWrite(),
 		revealed:      ui.NewSignal(false).OwnedWrite(),
+		clearable:     ui.NewSignal(false).OwnedWrite(),
+		loadingFn:     ui.NewSignalFunc(func() bool { return false }, nil).OwnedWrite(),
+		shortcutFn:    ui.NewSignalFunc(func() string { return "" }, nil).OwnedWrite(),
 		mono:          ui.NewSignal(false).OwnedWrite(),
 		placeholderFn: ui.NewSignalFunc(func() string { return "" }, nil).OwnedWrite(),
 		labelFn:       ui.NewSignalFunc(func() string { return "" }, nil).OwnedWrite(),
@@ -94,6 +105,14 @@ func Input(value *ui.Signal[string]) *InputEl {
 	in.readOnly = ui.NewMemo(func() bool { return in.readOnlyFn.Get()() })
 	in.masked = ui.NewMemo(func() bool { return in.password.Get() && !in.revealed.Get() })
 	in.showEyeBtn = ui.NewMemo(func() bool { return in.password.Get() && in.revealToggle.Get() })
+	in.isLoading = ui.NewMemo(func() bool { return in.loadingFn.Get()() })
+	in.showClearBtn = ui.NewMemo(func() bool {
+		return in.clearable.Get() && !in.disabled.Get() && !in.readOnly.Get() && value != nil && value.Get() != ""
+	})
+	in.showShortcut = ui.NewMemo(func() bool {
+		return in.shortcutFn.Get()() != "" && !in.showClearBtn.Get() && !in.showEyeBtn.Get() && (value == nil || value.Get() == "")
+	})
+	locSig := LocaleSignal()
 
 	revealAnim := ui.AnimateTo(func() float32 {
 		if in.revealed.Get() {
@@ -145,7 +164,7 @@ func Input(value *ui.Signal[string]) *InputEl {
 				}
 
 				padAttr := s.PaddingX(px)
-				if in.showEyeBtn.Get() {
+				if in.showEyeBtn.Get() || in.showClearBtn.Get() || in.showShortcut.Get() {
 					padAttr = s.Padding(0, max(px-4, 4), 0, px)
 				}
 
@@ -172,7 +191,35 @@ func Input(value *ui.Signal[string]) *InputEl {
 			}
 		}).
 		Children(func() {
-			ui.Show(func() bool { return in.leadIconFn.Get()() != nil }, func() {
+			ui.Show(in.isLoading, func() {
+				var spinStart time.Time
+				var lastFg s.Color
+				spin := ui.Box().
+					Style(
+						s.NoShrink(true),
+						s.Dynamic(func() s.Attr {
+							_, iconDim, gap := inputAffixMetrics(in.size.Get())
+							return s.Of(s.Width(iconDim), s.Height(iconDim), s.MarginRight(gap))
+						}),
+					).
+					Draw(func(p *ui.Painter, r ui.Rect) {
+						now := p.Now()
+						if spinStart.IsZero() {
+							spinStart = now
+						}
+						t := float32(now.Sub(spinStart).Seconds() / 1.4)
+						t -= float32(int(t))
+						startDeg, spanDeg := motion.SpinnerArc(t)
+						paintSpinnerArc(p, r, startDeg, spanDeg, 1.7, lastFg)
+						p.AnimationFrame()
+					})
+				ui.Effect(func() {
+					lastFg = affixFg.Get()
+					spin.Repaint()
+				})
+			})
+
+			ui.Show(func() bool { return !in.isLoading.Get() && in.leadIconFn.Get()() != nil }, func() {
 				ui.Icon(func() *ui.SVG { return in.leadIconFn.Get()() }).Style(
 					s.NoShrink(true),
 					s.Dynamic(func() s.Attr {
@@ -214,6 +261,16 @@ func Input(value *ui.Signal[string]) *InputEl {
 						Placeholder(func() string { return in.placeholderFn.Get()() }).
 						Password(in.masked).
 						ReadOnly(in.readOnly)
+					in.ti.OnTextKey(func(ev ui.TextKey) bool {
+						if ev.Key == ui.KeyEscape && in.clearable.Peek() && !in.disabled.Peek() && !in.readOnly.Peek() && value != nil && value.Peek() != "" {
+							value.Set("")
+							if in.onClearFn != nil {
+								in.onClearFn()
+							}
+							return true
+						}
+						return false
+					})
 					in.ti.
 						FocusRing(false).
 						Disabled(in.disabled).
@@ -475,6 +532,66 @@ func Input(value *ui.Signal[string]) *InputEl {
 				})
 			})
 
+			ui.Show(in.showClearBtn, func() {
+				clearBtn := ui.ButtonBase()
+				clearBtn.
+					TabStop(false).
+					Label(func() string { return locSig.Get().ClearSearch }).
+					OnClick(func() {
+						if value == nil || in.disabled.Peek() || in.readOnly.Peek() {
+							return
+						}
+						value.Set("")
+						if in.onClearFn != nil {
+							in.onClearFn()
+						}
+						if in.ti != nil {
+							in.ti.Focus()
+						}
+					}).
+					Style(
+						s.NoShrink(true),
+						s.Justify(s.Center),
+						s.Align(s.Center),
+						s.Origin(0.5, 0.5),
+						motion.ColorTransition(),
+						ui.Animate(&ui.Transition{Animation: motion.Press, Pose: true}),
+						s.Dynamic(func() s.Attr {
+							tok := tokSig.Get()
+							sz := in.size.Get()
+							_, _, gap := inputAffixMetrics(sz)
+							btnDim, _, rad := passwordEyeButtonMetrics(sz)
+							return s.Of(
+								s.Width(btnDim),
+								s.Height(btnDim),
+								s.Radius(rad),
+								s.MarginLeft(max(gap-2, 2)),
+								s.Background(s.Transparent),
+								s.Cursor(s.CursorPointer),
+								s.Hover(s.Background(tok.BgHover)),
+								s.Pressed(s.Scale(0.88)),
+							)
+						}),
+					).
+					Children(func() {
+						ui.Icon(IconClose()).Style(
+							s.NoShrink(true),
+							s.Dynamic(func() s.Attr {
+								_, iconDim, _ := passwordEyeButtonMetrics(in.size.Get())
+								d := max(iconDim-2, 11)
+								return s.Of(s.Width(d), s.Height(d), s.TextColor(tokSig.Get().TextSecondary))
+							}),
+						)
+					})
+				Tooltip(clearBtn, func() string { return locSig.Get().ClearSearch })
+			})
+
+			ui.Show(in.showShortcut, func() {
+				ui.Box().Style(s.NoShrink(true), s.MarginLeft(6)).Children(func() {
+					Kbd(func() string { return in.shortcutFn.Get()() })
+				})
+			})
+
 			ui.Show(func() bool { return in.trailIconFn.Get()() != nil }, func() {
 				ui.Icon(func() *ui.SVG { return in.trailIconFn.Get()() }).Style(
 					s.NoShrink(true),
@@ -565,6 +682,54 @@ func (in *InputEl) Label(l any) *InputEl {
 // dot-to-plaintext reveal toggle bound to value.
 func PasswordInput(value *ui.Signal[string]) *InputEl {
 	return Input(value).Password()
+}
+
+// SearchInput creates a single-line search field with a leading search icon,
+// one-click clear button, Escape-to-clear behavior (bubbling Escape when empty),
+// search accessibility role, and localized default placeholder.
+func SearchInput(query *ui.Signal[string]) *InputEl {
+	locSig := LocaleSignal()
+	return Input(query).
+		Icon(IconSearch()).
+		Clearable(true).
+		SearchRole().
+		Placeholder(func() string { return locSig.Get().SearchPlaceholder })
+}
+
+// Clearable enables a trailing clear (×) button and Escape-to-clear behavior
+// whenever the input contains non-empty text.
+func (in *InputEl) Clearable(on bool) *InputEl {
+	in.clearable.Set(on)
+	return in
+}
+
+// SearchRole marks the underlying text input with search semantics for assistive technology.
+func (in *InputEl) SearchRole() *InputEl {
+	if in.ti != nil {
+		in.ti.Search()
+	}
+	return in
+}
+
+// Loading replaces the leading icon with an inline breathing spinner while async
+// search or validation is running. Accepts bool, func() bool, or ui.Reader[bool].
+func (in *InputEl) Loading(l any) *InputEl {
+	in.loadingFn.Set(anyBoolGetter(l))
+	return in
+}
+
+// Shortcut displays a compact Kbd hint on the right side while the input is empty
+// (automatically hidden once the user types or the clear button is shown).
+func (in *InputEl) Shortcut(text any) *InputEl {
+	in.shortcutFn.Set(anyStringGetter(text))
+	return in
+}
+
+// OnClear registers a callback invoked when the input is cleared via the clear
+// button or the Escape key.
+func (in *InputEl) OnClear(fn func()) *InputEl {
+	in.onClearFn = fn
+	return in
 }
 
 // Password masks entered characters and enables the animated reveal toggle.

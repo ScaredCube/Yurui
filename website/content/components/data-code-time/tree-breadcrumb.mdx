@@ -1,0 +1,44 @@
+---
+title: "TreeView & Breadcrumb"
+description: "Virtualized multi-level TreeView built on ui.TreeBase with indent guide lines, paired with clickable Breadcrumb path navigation."
+chapter: "data-code-time"
+story: "tree-breadcrumb"
+pkg: "yui"
+sourceFile: "yui/tree.go"
+pkgSymbol: "TreeViewEl"
+canvasHeight: 420
+keywords: ["tree","treeview","breadcrumb","directory","folder","树形目录","面包屑"]
+---
+
+## Usage
+
+```go
+expanded := ui.NewSet("yurui", "yui")
+selected := ui.NewSignal("tree.go")
+
+yui.Breadcrumb(pathMemo, func(idx int) {
+	// Jump to ancestor directory
+}).HomeIcon(yui.IconFolder()).MaxItems(4)
+
+yui.TreeView(
+	roots,
+	func(n Node) string { return n.ID },
+	func(n Node) []Node { return n.Children },
+	func(n Node, r yui.TreeRow) {
+		yui.TreeItemRow(func() *ui.SVG {
+			if n.IsDir {
+				if r.Expanded() {
+					return yui.IconFolderOpen()
+				}
+				return yui.IconFolder()
+			}
+			return yui.IconFile()
+		}, n.Name)
+	},
+).
+	Expanded(expanded).
+	Select(selected).
+	ShowLines(true).
+	Height(260).
+	FillWidth()
+```

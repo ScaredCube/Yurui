@@ -1,0 +1,26 @@
+---
+title: "Combobox"
+description: "基于 ui.ComboboxBase 的可搜索下拉选择框，支持前缀优先筛选、一键清空与可选自定义输入。"
+chapter: "inputs-selection"
+story: "combobox"
+pkg: "yui"
+sourceFile: "yui/combobox.go"
+pkgSymbol: "ComboboxEl"
+canvasHeight: 280
+keywords: ["combobox","autocomplete","searchable","可搜索下拉","组合输入框"]
+---
+
+## 用法
+
+```go
+preset := ui.NewSignal("Lavender")
+backend := ui.NewSignal("WebGL 2")
+
+yui.Combobox(preset, []string{"Lavender", "Sakura", "Monochrome Ink", "Solar", "Ocean"}).
+	Placeholder("搜索预设...").
+	Width(220)
+
+yui.Combobox(backend, []string{"WebGL 2", "Direct3D 11", "Metal", "Vulkan"}).
+	AllowCustom(true).
+	Width(220)
+```
