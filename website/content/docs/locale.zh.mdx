@@ -1,0 +1,108 @@
+---
+title: 多语言与本地化（Locale）
+description: 按窗口上下文响应式的内置文案与日期格式切换，支持中英文预设与局部覆盖。
+---
+
+Yurui 内置了按窗口上下文隔离、响应式的本地化机制（`yui.Locale`）。所有组件内置文案——日历星期/今天、占位符、确认/取消按钮、空态提示以及无障碍标签——默认使用英文（`yui.LocaleEN()`），调用 `yui.SetLocale(...)` 即可在运行时实时切换，无需重建视图树。
+
+## 内置预设与运行时切换
+
+开箱内置两套预设：
+
+- `yui.LocaleEN()` — 英文（默认）
+- `yui.LocaleZH()` — 简体中文
+
+在窗口构建函数中初始化，或在按钮/选项卡事件里直接调用 `yui.SetLocale` 即可实时生效：
+
+```go
+package main
+
+import (
+	"github.com/ScaredCube/Yurui/theme"
+	"github.com/ScaredCube/Yurui/yui"
+	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+)
+
+func main() {
+	lang := ui.NewSignal(0) // 0 = EN, 1 = ZH
+
+	app := mygo.NewApp(mygo.AppOptions{
+		Window: mygo.WindowOptions{Title: "Yurui 多语言示例", Width: 720, Height: 480},
+		View: func() {
+			theme.Apply(theme.Dark(theme.PresetLavender))
+			yui.SetLocale(yui.LocaleZH())
+
+			ui.Watch(lang.Get, func(idx, _ int) {
+				if idx == 1 {
+					yui.SetLocale(yui.LocaleZH())
+				} else {
+					yui.SetLocale(yui.LocaleEN())
+				}
+			})
+
+			ui.Column().Style(s.Padding(24), s.Gap(16)).Children(func() {
+				yui.Tabs(lang, "English", "中文").Size(yui.SizeSM)
+				yui.SearchInput(ui.NewSignal("")).Width(260)
+				yui.Calendar(ui.NewSignal(today))
+			})
+		},
+	})
+	app.Run()
+}
+```
+
+## 局部覆盖与自定义语言
+
+传入 `yui.SetLocale` 的 `yui.Locale` 中，任何零值字段（`""` 或 `nil`）都会自动回退到 `yui.LocaleEN()`。因此既可以基于预设微调，也可以只填写需要修改的字段：
+
+```go
+custom := yui.LocaleZH()
+custom.SearchPlaceholder = "搜索命令或文档..."
+custom.Confirm = "继续执行"
+custom.Cancel = "暂不"
+custom.FormatMoreTags = func(count int) string {
+	return fmt.Sprintf("其余 %d 项", count)
+}
+yui.SetLocale(custom)
+```
+
+## 响应式辅助函数
+
+| 函数 | 说明 |
+| --- | --- |
+| `yui.SetLocale(loc Locale)` | 将 `loc`（缺失字段自动补齐 `LocaleEN()`）绑定到当前窗口上下文并触发订阅更新。 |
+| `yui.LocaleSignal() ui.Reader[Locale]` | 返回当前窗口上下文对应的响应式 `Locale` 读取器。 |
+| `yui.CurrentLocale() Locale` | 在动态闭包 / Memo / Effect 中响应式读取当前窗口的 `Locale`。 |
+| `yui.PeekLocale() Locale` | 非订阅式读取当前 `Locale`（适合事件回调中使用）。 |
+| `yui.ResetLocale()` | 移除当前窗口上下文缓存的 `Locale` 条目。 |
+
+> 提示：编写自定义组件时，建议与 `theme.Signal()` 保持一致——在构造时捕获一次 `locSig := yui.LocaleSignal()`，并在响应式文本或 `s.Dynamic(...)` 中读取 `locSig.Get()`。
+
+## `Locale` 字段一览
+
+### 日历、日期时间与日程
+- `Today`、`WeekdaysShort`（`[7]string`，周日至周六）、`MonthsShort`（`[12]string`）、`MonthsLong`（`[12]string`）
+- `PrevMonth`、`NextMonth`、`SelectDate`、`ClearDate`、`Hour`、`Minute`
+- `Previous`、`Next`、`ScheduleWeek`、`ScheduleAgenda`、`NoEventsTitle`
+
+### 通用操作、输入控件与无障碍标签
+- `OK`、`Cancel`、`Confirm`、`Close`、`CloseDialog`、`CloseDrawer`
+- `Minimize`、`Maximize`、`Restore`
+- `SelectAllRows`、`DeleteRow`、`SelectPlaceholder`、`Divider`
+- `SearchPlaceholder`、`ClearSearch`
+- `RemoveTag`、`AddTagPlaceholder`、`NoMatchingTags`
+- `NoMatches`、`RatingLabel`、`Increase`、`Decrease`、`Breadcrumb`
+
+### 格式化回调
+- `FormatMonthYear func(year int, month time.Month) string`
+- `FormatDate func(t time.Time) string`
+- `FormatMonthDay func(t time.Time) string`
+- `FormatWeekRange func(start, end time.Time) string`
+- `FormatNoEventsDesc func(t time.Time) string`
+- `FormatMoreTags func(count int) string`
+
+## 已接入本地化的组件
+
+以下组件的内置文案均会随 `SetLocale` 实时更新：`Calendar`、`DatePicker`、`TimePicker`、`Schedule`、`Dialog`、`ConfirmDialog`、`Drawer`、`Popconfirm`、`EditTable`、`Dropdown`、`Combobox`、`SearchInput` / `Input.Clearable`、`Tag` / `TagGroup` / `TagInput`、`Rating` / `HalfRating`、`NumberInput`、`Breadcrumb`、`TitleBar`、`Toast` 与 `Split`。

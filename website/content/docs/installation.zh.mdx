@@ -78,7 +78,7 @@ func main() {
 2. 在窗口根节点调用 theme.Apply(...) 应用主题，并在界面中通过 theme.Current() 响应式读取主题色，不要硬编码颜色值。
 3. 优先使用 Yurui 内置组件（如 AppShell、Sidebar、Split、Tabs、Dialog、Drawer、Table、EditTable、CodeEditor、Toast 等）；如需使用 Toast，请在窗口根节点挂载一次 yui.ToastViewport()。
 4. 保留组件库的交互过渡动画：使用 yui.Tabs 时，请务必搭配 yui.TabPanels(active, ...) 渲染内容页，不要手写条件分支硬切，以免丢失翻页动画。
-5. 不要局限于 Yurui 内置的 34 个图标。如果界面需要其他图标，请从 Lucide 图标库获取对应的 SVG，通过 //go:embed 嵌入并用 ui.MustParseSVG 解析后直接传入组件。
+5. 不要局限于 Yurui 内置的 39 个图标。如果界面需要其他图标，请从 Lucide 图标库获取对应的 SVG，通过 //go:embed 嵌入并用 ui.MustParseSVG 解析后直接传入组件。
 6. 完成后请确保项目能够正常编译，并通过 `go test ./...` 与 `go run github.com/egoist/mygo/cmd/mygo@v1.0.0-beta.14 vet ./...` 检查。
 
 我想做的应用：

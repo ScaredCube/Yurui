@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Locale Docs (`website/content/docs/locale*.mdx`)**: Added standalone bilingual `Locale` localization guide covering `LocaleEN()` / `LocaleZH()` presets, runtime switching, partial overrides, reactive helpers, and full field reference.
+
 ## v0.4.4 (2026-12-20)
 
 ### New Components & Control Enhancements

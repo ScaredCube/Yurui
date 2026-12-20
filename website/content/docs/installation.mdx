@@ -78,7 +78,7 @@ Please follow these guidelines:
 2. Apply a Yurui theme at the window root via theme.Apply(...) and read colors reactively via theme.Current() instead of hardcoding hex colors.
 3. Prefer Yurui's built-in components (AppShell, Sidebar, Split, Tabs, Dialog, Drawer, Table, EditTable, CodeEditor, Toast, etc.) and mount yui.ToastViewport() once at the root if using toasts.
 4. Preserve built-in transitions: when using yui.Tabs, always pair it with yui.TabPanels(active, ...) instead of plain conditional switching so tab pages animate smoothly.
-5. Do not restrict yourself to Yurui's 34 built-in icons. If the app needs additional icons, fetch matching Lucide SVGs, embed them with //go:embed, parse with ui.MustParseSVG, and pass them to Yurui components.
+5. Do not restrict yourself to Yurui's 39 built-in icons. If the app needs additional icons, fetch matching Lucide SVGs, embed them with //go:embed, parse with ui.MustParseSVG, and pass them to Yurui components.
 6. Verify the project builds cleanly and passes `go test ./...` and `go run github.com/egoist/mygo/cmd/mygo@v1.0.0-beta.14 vet ./...`.
 
 App to build:

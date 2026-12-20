@@ -1,0 +1,110 @@
+---
+title: Localization (Locale)
+description: Runtime per-window localization for built-in Yurui component copy and date/time formats.
+---
+
+Yurui ships with reactive, per-window localization (`yui.Locale`). All built-in strings—calendar weekdays, placeholders, confirmation buttons, empty labels, and accessibility names—default to English (`yui.LocaleEN()`) and update live whenever you call `yui.SetLocale(...)`.
+
+## Built-in Presets & Runtime Switching
+
+Two presets are included out of the box:
+
+- `yui.LocaleEN()` — English (default)
+- `yui.LocaleZH()` — Simplified Chinese
+
+Call `yui.SetLocale` inside your window builder (or from any button/event handler) to switch languages at runtime without rebuilding the view tree:
+
+```go
+package main
+
+import (
+	"github.com/ScaredCube/Yurui/theme"
+	"github.com/ScaredCube/Yurui/yui"
+	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+)
+
+func main() {
+	lang := ui.NewSignal(0) // 0 = EN, 1 = ZH
+
+	app := mygo.NewApp(mygo.AppOptions{
+		Window: mygo.WindowOptions{Title: "Yurui Locale Demo", Width: 720, Height: 480},
+		View: func() {
+			theme.Apply(theme.Dark(theme.PresetLavender))
+			yui.SetLocale(yui.LocaleEN())
+
+			ui.Watch(lang.Get, func(idx, _ int) {
+				if idx == 1 {
+					yui.SetLocale(yui.LocaleZH())
+				} else {
+					yui.SetLocale(yui.LocaleEN())
+				}
+			})
+
+			ui.Column().Style(s.Padding(24), s.Gap(16)).Children(func() {
+				yui.Tabs(lang, "English", "中文").Size(yui.SizeSM)
+				yui.SearchInput(ui.NewSignal("")).Width(260)
+				yui.Calendar(ui.NewSignal(today))
+			})
+		},
+	})
+	app.Run()
+}
+```
+
+## Partial Overrides & Custom Languages
+
+Any zero-value field (`""` or `nil`) in a `yui.Locale` passed to `yui.SetLocale` automatically falls back to `yui.LocaleEN()`. You only need to specify the fields you want to override:
+
+```go
+custom := yui.LocaleEN()
+custom.SearchPlaceholder = "Find anything..."
+custom.Confirm = "Apply"
+custom.Cancel = "Never mind"
+custom.FormatMoreTags = func(count int) string {
+	return fmt.Sprintf("+%d extra", count)
+}
+yui.SetLocale(custom)
+```
+
+Or build from a preset such as `yui.LocaleZH()` and tweak individual labels or date formatters.
+
+## Reactive Helpers
+
+| Function | Purpose |
+| --- | --- |
+| `yui.SetLocale(loc Locale)` | Binds `loc` (merged over `LocaleEN()`) to the current window context and notifies subscribers. |
+| `yui.LocaleSignal() ui.Reader[Locale]` | Returns the reactive `Locale` reader bound to the current window context. |
+| `yui.CurrentLocale() Locale` | Reactively reads the current window's `Locale` inside a dynamic/memo/effect closure. |
+| `yui.PeekLocale() Locale` | Reads the current `Locale` without subscribing (safe inside event handlers). |
+| `yui.ResetLocale()` | Removes the cached `Locale` entry for the current window context. |
+
+> Note: When building custom components, capture `locSig := yui.LocaleSignal()` once at construction time and read `locSig.Get()` inside reactive getters or `s.Dynamic(...)`, matching how `theme.Signal()` works.
+
+## `Locale` Fields Reference
+
+### Calendar, Date/Time & Schedule
+- `Today`, `WeekdaysShort` (`[7]string`, Sun..Sat), `MonthsShort` (`[12]string`), `MonthsLong` (`[12]string`)
+- `PrevMonth`, `NextMonth`, `SelectDate`, `ClearDate`, `Hour`, `Minute`
+- `Previous`, `Next`, `ScheduleWeek`, `ScheduleAgenda`, `NoEventsTitle`
+
+### Common Actions, Inputs & Accessibility Labels
+- `OK`, `Cancel`, `Confirm`, `Close`, `CloseDialog`, `CloseDrawer`
+- `Minimize`, `Maximize`, `Restore`
+- `SelectAllRows`, `DeleteRow`, `SelectPlaceholder`, `Divider`
+- `SearchPlaceholder`, `ClearSearch`
+- `RemoveTag`, `AddTagPlaceholder`, `NoMatchingTags`
+- `NoMatches`, `RatingLabel`, `Increase`, `Decrease`, `Breadcrumb`
+
+### Formatting Callbacks
+- `FormatMonthYear func(year int, month time.Month) string`
+- `FormatDate func(t time.Time) string`
+- `FormatMonthDay func(t time.Time) string`
+- `FormatWeekRange func(start, end time.Time) string`
+- `FormatNoEventsDesc func(t time.Time) string`
+- `FormatMoreTags func(count int) string`
+
+## Localized Components
+
+Built-in copy updates reactively in `Calendar`, `DatePicker`, `TimePicker`, `Schedule`, `Dialog`, `ConfirmDialog`, `Drawer`, `Popconfirm`, `EditTable`, `Dropdown`, `Combobox`, `SearchInput` / `Input.Clearable`, `Tag` / `TagGroup` / `TagInput`, `Rating` / `HalfRating`, `NumberInput`, `Breadcrumb`, `TitleBar`, `Toast`, and `Split`.

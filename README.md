@@ -16,8 +16,8 @@ Yurui (*Yuru-ui*, inspired by *Yuru* from *Laid-Back Camp*) aims to make buildin
 ## Documentation & Components
 
 - **Guides & Quick Start**: [yurui.scc.moe/docs](https://yurui.scc.moe/docs) ([中文指南](https://yurui.scc.moe/zh/docs))
-- **Interactive Components**: [yurui.scc.moe/components](https://yurui.scc.moe/components) — live previews, Go snippets, and API quick references for all 27 component stories
-- **Live Playground**: [yurui.scc.moe/playground](https://yurui.scc.moe/playground) — full 13-page showcase
+- **Interactive Components**: [yurui.scc.moe/components](https://yurui.scc.moe/components) — live previews, Go snippets, and API quick references for all 34 component stories
+- **Live Playground**: [yurui.scc.moe/playground](https://yurui.scc.moe/playground) — full 14-page showcase
 - **Real-World Desktop App**: [YuruiBili](https://github.com/ScaredCube/YuruiBili) — a cross-platform Bilibili video downloader built with Yurui; grab a prebuilt binary from [Releases](https://github.com/ScaredCube/YuruiBili/releases) to experience Yurui's native look and motion firsthand, or read the [Showcase guide](https://yurui.scc.moe/docs/showcase)
 
 ## Requirements
