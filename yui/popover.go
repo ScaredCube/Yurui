@@ -1,7 +1,6 @@
 package yui
 
 import (
-	"github.com/egoist/mygo/plugins/glass"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
@@ -41,14 +40,10 @@ func Popover(anchor ui.Element, open *ui.Signal[bool], fn func(p *PopoverScope),
 			s.Dynamic(func() s.Attr {
 				tok := tokSig.Get()
 				if frosted.Get() {
-					rim := tok.BorderSubtle
-					if tok.IsDark {
-						rim = s.RGBA(255, 255, 255, 0.10)
-					}
 					return s.Of(
 						s.Radius(tok.Radius.Container),
 						s.Background(s.Transparent),
-						s.BorderColor(rim),
+						s.BorderColor(frostedBorderColor(tok)),
 						s.Shadow(s.BoxShadow{Y: 8, Blur: 24, Color: tok.ShadowSubtle}),
 					)
 				}
@@ -90,19 +85,8 @@ func (p *PopoverScope) Padding(v ...float32) *PopoverScope {
 func (p *PopoverScope) Frosted() *PopoverScope {
 	if !p.frosted.Peek() {
 		p.frosted.Set(true)
-		p.panel.
-			Material(glass.Blur{Radius: 14}).
-			Draw(func(painter *ui.Painter, r ui.Rect) {
-				tok := p.tokSig.Peek()
-				tint := tok.BgSurface.Alpha(0.82)
-				if tok.IsDark {
-					tint = tok.BgElevated.Alpha(0.76)
-				}
-				painter.Fill(r, tint, tok.Radius.Container)
-			})
-		ui.Effect(func() {
-			p.tokSig.Get()
-			p.panel.Repaint()
+		applyFrostedPanel(p.panel, p.tokSig, 14, 0.82, 0.76, func(tok theme.Tokens) float32 {
+			return tok.Radius.Container
 		})
 	}
 	return p

@@ -216,6 +216,9 @@ func Dropdown(selected *ui.Signal[int], options []string) *DropdownEl {
 				})
 
 			sel.Popup(func(panel ui.Element) {
+				applyFrostedPanel(panel, tokSig, 14, 0.84, 0.78, func(tok theme.Tokens) float32 {
+					return tok.Radius.Container
+				})
 				panel.Style(
 					s.MaxHeight(240),
 					s.Padding(4),
@@ -230,10 +233,10 @@ func Dropdown(selected *ui.Signal[int], options []string) *DropdownEl {
 						}
 						return s.Of(
 							s.MinWidth(minW),
-							s.Background(tok.BgElevated),
-							s.BorderColor(tok.BorderSubtle),
+							s.Background(s.Transparent),
+							s.BorderColor(frostedBorderColor(tok)),
 							s.Radius(tok.Radius.Container),
-							s.Shadow(s.BoxShadow{Y: 6, Blur: 16, Color: tok.ShadowOverlay}),
+							s.Shadow(s.BoxShadow{Y: 8, Blur: 24, Color: tok.ShadowSubtle}),
 						)
 					}),
 				)

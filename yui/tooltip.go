@@ -39,6 +39,9 @@ func Tooltip[V ui.StringValue](anchor ui.Element, text V, place ...ui.Placement)
 		if hasPlace && place[0].Side != 0 {
 			tipSide = place[0].Side
 		}
+		applyFrostedPanel(tip, tokSig, 12, 0.84, 0.78, func(tok theme.Tokens) float32 {
+			return tok.Radius.Control
+		})
 		tip.Style(
 			s.Padding(5, 9),
 			marginAttr,
@@ -51,10 +54,10 @@ func Tooltip[V ui.StringValue](anchor ui.Element, text V, place ...ui.Placement)
 				}
 				return s.Of(
 					s.Radius(tok.Radius.Control),
-					s.Background(tok.BgElevated),
+					s.Background(s.Transparent),
 					s.BorderWidth(1),
 					s.BorderColor(border),
-					s.Shadow(s.BoxShadow{Y: 4, Blur: 12, Color: tok.ShadowOverlay}),
+					s.Shadow(s.BoxShadow{Y: 4, Blur: 12, Color: tok.ShadowSubtle}),
 				)
 			}),
 		)

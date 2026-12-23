@@ -3,6 +3,7 @@ package yui
 import (
 	"slices"
 	"strings"
+	"time"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -768,6 +769,7 @@ func TagInput(tags *ui.Signal[[]string]) *TagInputEl {
 						ti.ti.Focus()
 					}
 				})
+				chip.Element().Style(motion.TagChipTransition())
 				ui.Effect(func() {
 					chip.Tone(ti.tone.Get())
 					sz := ti.size.Get()
@@ -903,6 +905,9 @@ func TagInput(tags *ui.Signal[[]string]) *TagInputEl {
 	// Suggestion autocomplete popover
 	ui.DynamicOn(ti.swallowOutside.Get, func(swallow bool) {
 		ui.PopoverBase(ti.box, popOpen, func(panel ui.Element) {
+			applyFrostedPanel(panel, tokSig, 14, 0.84, 0.78, func(tok theme.Tokens) float32 {
+				return tok.Radius.Container
+			})
 			panel.Style(
 				s.MinWidth(180),
 				s.MaxHeight(220),
@@ -910,14 +915,14 @@ func TagInput(tags *ui.Signal[[]string]) *TagInputEl {
 				s.Gap(2),
 				s.BorderWidth(1),
 				s.Overflow(s.ClipY),
-				motion.OverlayTransition(),
+				motion.DynamicOverlayTransition(),
 				s.Dynamic(func() s.Attr {
 					tok := tokSig.Get()
 					return s.Of(
 						s.Radius(tok.Radius.Container),
-						s.Background(tok.BgElevated),
-						s.BorderColor(tok.BorderSubtle),
-						s.Shadow(s.BoxShadow{Y: 8, Blur: 24, Color: tok.ShadowOverlay}),
+						s.Background(s.Transparent),
+						s.BorderColor(frostedBorderColor(tok)),
+						s.Shadow(s.BoxShadow{Y: 8, Blur: 24, Color: tok.ShadowSubtle}),
 					)
 				}),
 			).Children(func() {
@@ -926,6 +931,17 @@ func TagInput(tags *ui.Signal[[]string]) *TagInputEl {
 						ui.Show(func() bool { return len(filteredSuggestions.Get()) == 0 }, func() {
 							ui.Text(func() string { return locSig.Get().NoMatchingTags }).Style(
 								s.Padding(6, 10),
+								ui.Animate(&ui.Transition{
+									Animation: ui.Animation{
+										Duration: 150 * time.Millisecond,
+										Ease:     ui.EaseOut,
+									},
+									ExitDuration: 100 * time.Millisecond,
+									ExitEase:     ui.EaseOut,
+									Opacity:      true,
+								}),
+								s.Enter(s.Opacity(0)),
+								s.Exit(s.Opacity(0)),
 								s.Dynamic(func() s.Attr {
 									tok := tokSig.Get()
 									return s.Of(s.FontSize(tok.Type.Caption), s.TextColor(tok.TextDisabled))
@@ -953,7 +969,18 @@ func TagInput(tags *ui.Signal[[]string]) *TagInputEl {
 									s.Align(s.Center),
 									s.Justify(s.Start),
 									s.Cursor(s.CursorPointer),
-									motion.ColorTransition(),
+									ui.Animate(&ui.Transition{
+										Animation: ui.Animation{
+											Duration: 150 * time.Millisecond,
+											Ease:     ui.EaseOut,
+										},
+										ExitDuration: 130 * time.Millisecond,
+										ExitEase:     ui.EaseOut,
+										Opacity:      true,
+										Colors:       true,
+									}),
+									s.Enter(s.Collapse(true), s.Opacity(0)),
+									s.Exit(s.Collapse(true), s.Opacity(0)),
 									s.Dynamic(func() s.Attr {
 										tok := tokSig.Get()
 										sugs := filteredSuggestions.Get()

@@ -42,7 +42,7 @@ func Popconfirm[T ui.StringValue](anchor ui.Element, open *ui.Signal[bool], titl
 		iconFn:         ui.NewSignalFunc(func() *ui.SVG { return IconAlert() }, nil).OwnedWrite(),
 		loadingFn:      ui.NewSignalFunc(func() bool { return false }, nil).OwnedWrite(),
 		width:          ui.NewSignal(float32(268)).OwnedWrite(),
-		frosted:        ui.NewSignal(false).OwnedWrite(),
+		frosted:        ui.NewSignal(true).OwnedWrite(),
 		autoClose:      ui.NewSignal(true).OwnedWrite(),
 		swallowOutside: ui.NewSignal(true).OwnedWrite(),
 	}
@@ -60,9 +60,7 @@ func Popconfirm[T ui.StringValue](anchor ui.Element, open *ui.Signal[bool], titl
 			p.Panel().Style(s.Dynamic(func() s.Attr {
 				return s.Width(pc.width.Get())
 			}))
-			if pc.frosted.Peek() {
-				p.Frosted()
-			}
+			p.Frosted()
 
 			isLoading := ui.NewMemo(func() bool { return pc.loadingFn.Get()() })
 			accentCol := ui.NewMemo(func() s.Color {

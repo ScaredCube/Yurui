@@ -1,7 +1,6 @@
 package yui
 
 import (
-	"github.com/egoist/mygo/plugins/glass"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
@@ -23,7 +22,10 @@ func ContextMenu(target ui.Element, open *ui.Signal[bool], fn func(m *MenuScope)
 	tokSig := theme.Signal()
 	parts := ui.ContextMenuBase(target, open)
 	parts.Popup(func(panel ui.Element) {
-		frosted := ui.NewSignal(false).OwnedWrite()
+		frosted := ui.NewSignal(true).OwnedWrite()
+		applyFrostedPanel(panel, tokSig, 14, 0.84, 0.78, func(tok theme.Tokens) float32 {
+			return tok.Radius.Container
+		})
 
 		panel.Style(
 			s.MinWidth(168),
@@ -33,23 +35,11 @@ func ContextMenu(target ui.Element, open *ui.Signal[bool], fn func(m *MenuScope)
 			motion.OverlayTransition(),
 			s.Dynamic(func() s.Attr {
 				tok := tokSig.Get()
-				if frosted.Get() {
-					rim := tok.BorderSubtle
-					if tok.IsDark {
-						rim = s.RGBA(255, 255, 255, 0.10)
-					}
-					return s.Of(
-						s.Radius(tok.Radius.Container),
-						s.Background(s.Transparent),
-						s.BorderColor(rim),
-						s.Shadow(s.BoxShadow{Y: 8, Blur: 24, Color: tok.ShadowSubtle}),
-					)
-				}
 				return s.Of(
 					s.Radius(tok.Radius.Container),
-					s.Background(tok.BgElevated),
-					s.BorderColor(tok.BorderSubtle),
-					s.Shadow(s.BoxShadow{Y: 8, Blur: 24, Color: tok.ShadowOverlay}),
+					s.Background(s.Transparent),
+					s.BorderColor(frostedBorderColor(tok)),
+					s.Shadow(s.BoxShadow{Y: 8, Blur: 24, Color: tok.ShadowSubtle}),
 				)
 			}),
 		)
@@ -260,23 +250,12 @@ func (m *MenuScope) MinWidth(w float32) *MenuScope {
 	return m
 }
 
-// Frosted switches the menu surface to subtle translucent frosted glass.
+// Frosted keeps the menu surface using translucent frosted glass (enabled by default).
 func (m *MenuScope) Frosted() *MenuScope {
 	if !m.frosted.Peek() {
 		m.frosted.Set(true)
-		m.panel.
-			Material(glass.Blur{Radius: 14}).
-			Draw(func(painter *ui.Painter, r ui.Rect) {
-				tok := m.tokSig.Peek()
-				tint := tok.BgSurface.Alpha(0.84)
-				if tok.IsDark {
-					tint = tok.BgElevated.Alpha(0.78)
-				}
-				painter.Fill(r, tint, tok.Radius.Container)
-			})
-		ui.Effect(func() {
-			m.tokSig.Get()
-			m.panel.Repaint()
+		applyFrostedPanel(m.panel, m.tokSig, 14, 0.84, 0.78, func(tok theme.Tokens) float32 {
+			return tok.Radius.Container
 		})
 	}
 	return m

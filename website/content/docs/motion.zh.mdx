@@ -56,6 +56,8 @@ ui.Box().Style(
 - `motion.ColorTransition()`：悬停与聚焦颜色柔和过渡
 - `motion.ListItemTransition()`：动态增删列表项的展开与收起过渡
 - `motion.OverlayTransition()` / `motion.OverlayTransitionSide(side)`：锚定浮层的方向性滑入/滑出过渡（自动翻转时由 `Flip: true` 镜像）
+- `motion.DynamicOverlayTransition()`：带 `Height: true` 高度平滑伸缩的浮层过渡（用于 `TagInput` 建议浮层等动态增删内容的面板）
+- `motion.TagChipTransition()`：标签增删时的水平折叠、轻量弹簧缩放与淡入淡出过渡
 - `motion.TooltipTransition()` / `motion.TooltipTransitionSide(side)`：悬浮提示的微滑入淡出过渡（启用 `Flip: true`）
 - `motion.ToastTransition()`：通知弹窗的弹簧入场与折叠淡出过渡
 - `motion.DialogPanelTransition()` / `motion.DialogBackdropTransition()`

@@ -309,6 +309,9 @@ func Combobox[V ui.ListValue[string]](selected *ui.Signal[string], options V) *C
 
 	ui.DynamicOn(c.swallowOutside.Get, func(swallow bool) {
 		cb.Popup(func(panel ui.Element) {
+			applyFrostedPanel(panel, tokSig, 14, 0.84, 0.78, func(tok theme.Tokens) float32 {
+				return tok.Radius.Container
+			})
 			panel.Style(
 				s.MinWidth(180),
 				s.MaxHeight(240),
@@ -320,9 +323,9 @@ func Combobox[V ui.ListValue[string]](selected *ui.Signal[string], options V) *C
 					tok := tokSig.Get()
 					return s.Of(
 						s.Radius(tok.Radius.Container),
-						s.Background(tok.BgElevated),
-						s.BorderColor(tok.BorderSubtle),
-						s.Shadow(s.BoxShadow{Y: 8, Blur: 24, Color: tok.ShadowOverlay}),
+						s.Background(s.Transparent),
+						s.BorderColor(frostedBorderColor(tok)),
+						s.Shadow(s.BoxShadow{Y: 8, Blur: 24, Color: tok.ShadowSubtle}),
 					)
 				}),
 			).Children(func() {

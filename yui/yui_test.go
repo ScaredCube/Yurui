@@ -601,20 +601,88 @@ func TestStackedToastsEnterExitClean(t *testing.T) {
 		if err := tt.Click("Queue Toast"); err != nil {
 			t.Fatalf("click Queue Toast (%d): %v", i, err)
 		}
-		tt.Advance(40 * time.Millisecond)
+		tt.Advance(60 * time.Millisecond)
 		tt.Frame()
 	}
-	// MyGo displays the newest 3 toasts.
-	if tt.HasText("Toast 1") || !tt.HasText("Toast 2") || !tt.HasText("Toast 4") {
-		t.Fatalf("expected newest 3 toasts (2..4), got texts: %v", tt.Texts())
+	// Let stack settle: Toast 2..4 in foreground, Toast 1 peeking behind Toast 2.
+	tt.Advance(450 * time.Millisecond)
+	tt.Frame()
+
+	for _, name := range []string{"Toast 1", "Toast 2", "Toast 3", "Toast 4"} {
+		if !tt.HasText(name) {
+			t.Fatalf("expected %s to remain rendered in peeking stack, got texts: %v", name, tt.Texts())
+		}
+	}
+	r1, ok1 := tt.Find("Toast 1")
+	r2, ok2 := tt.Find("Toast 2")
+	r3, ok3 := tt.Find("Toast 3")
+	r4, ok4 := tt.Find("Toast 4")
+	if !ok1 || !ok2 || !ok3 || !ok4 {
+		t.Fatalf("expected bounds for Toast 1..4")
+	}
+	if !(r1.Y < r2.Y && r2.Y < r3.Y && r3.Y < r4.Y) {
+		t.Fatalf("expected back-to-front vertical order T1<T2<T3<T4, got Y=(%.1f, %.1f, %.1f, %.1f)", r1.Y, r2.Y, r3.Y, r4.Y)
+	}
+	if r1.W >= r2.W-2 {
+		t.Fatalf("expected peeking Toast 1 scaled narrower than foreground Toast 2: T1.W=%.1f T2.W=%.1f", r1.W, r2.W)
 	}
 
+	// Dismiss top foreground toast (Toast 2) -> Toast 1 should return forward to Slot 2.
+	closeButtons := func() []ui.AccessInfo {
+		var out []ui.AccessInfo
+		for _, a := range tt.AccessAll() {
+			if a.Name == "Close" && a.Role == ui.RoleButton && !a.Disabled {
+				out = append(out, a)
+			}
+		}
+		return out
+	}
+	cbs := closeButtons()
+	if len(cbs) != 3 {
+		t.Fatalf("expected 3 enabled Close buttons for foreground slots, got %d", len(cbs))
+	}
+	// First Close button in oldest->newest render order is Toast 2 (top foreground slot).
+	tt.ClickAt(ui.Point{X: cbs[0].Bounds.X + cbs[0].Bounds.W/2, Y: cbs[0].Bounds.Y + cbs[0].Bounds.H/2})
+	tt.Advance(450 * time.Millisecond)
+	tt.Frame()
+	if tt.HasText("Toast 2") {
+		t.Fatalf("expected Toast 2 dismissed after clicking its close button")
+	}
+	r1After, _ := tt.Find("Toast 1")
+	if math.Abs(float64(r1After.W-r3.W)) > 1.0 || math.Abs(float64(r1After.Y-r2.Y)) > 1.0 {
+		t.Fatalf("expected Toast 1 to return forward into Slot 2 (Y=%.1f, W=%.1f), got (Y=%.1f, W=%.1f)", r2.Y, r3.W, r1After.Y, r1After.W)
+	}
+
+	// Dismiss bottom toast (Toast 4) -> Toast 3 and Toast 1 shift downward without overshooting below bottom.
+	cbs = closeButtons()
+	if len(cbs) != 3 {
+		t.Fatalf("expected 3 enabled Close buttons after Toast 1 promoted, got %d", len(cbs))
+	}
+	bottomCB := cbs[len(cbs)-1]
+	tt.ClickAt(ui.Point{X: bottomCB.Bounds.X + bottomCB.Bounds.W/2, Y: bottomCB.Bounds.Y + bottomCB.Bounds.H/2})
+	for step := 0; step < 8; step++ {
+		tt.Advance(40 * time.Millisecond)
+		tt.Frame()
+		if cur3, ok := tt.Find("Toast 3"); ok && cur3.Y > r4.Y+1.5 {
+			t.Fatalf("Toast 3 overshot below bottom slot (%.1f > %.1f) at step %d", cur3.Y, r4.Y, step)
+		}
+	}
+	tt.Advance(400 * time.Millisecond)
+	tt.Frame()
+	r3After, _ := tt.Find("Toast 3")
+	if math.Abs(float64(r3After.Y-r4.Y)) > 1.0 {
+		t.Fatalf("expected Toast 3 to settle at bottom slot Y=%.1f, got %.1f", r4.Y, r3After.Y)
+	}
+
+	// Move pointer off the toast viewport so auto-dismiss timers resume.
+	tt.MoveTo(ui.Point{X: 10, Y: 10})
+	tt.Frame()
 	for range 14 {
 		tt.Advance(400 * time.Millisecond)
 		tt.Frame()
 	}
-	if tt.HasText("Toast 4") {
-		t.Fatalf("expected stacked toasts to dismiss cleanly")
+	if tt.HasText("Toast 1") || tt.HasText("Toast 3") {
+		t.Fatalf("expected remaining stacked toasts to auto-dismiss cleanly, got texts: %v", tt.Texts())
 	}
 	assertCleanReactiveGraph(t, tt)
 }

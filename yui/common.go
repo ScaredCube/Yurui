@@ -4,6 +4,7 @@ import (
 	"math"
 	"reflect"
 
+	"github.com/egoist/mygo/plugins/glass"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
@@ -305,6 +306,36 @@ func controlPaddingX(size ControlSize) float32 {
 
 // overlayHoverBg returns a hover highlight color that contrasts cleanly against
 // tok.BgElevated (in dark mode presets, BgHover shares the same surface token as BgElevated).
+func frostedBorderColor(tok theme.Tokens) s.Color {
+	if tok.IsDark {
+		return s.RGBA(255, 255, 255, 0.10)
+	}
+	return tok.BorderSubtle
+}
+
+// applyFrostedPanel applies a subtle frosted-glass backdrop blur and tinted
+// translucent fill consistent with Popover.Frosted() and ToastViewport.
+func applyFrostedPanel(el ui.Element, tokSig ui.Reader[theme.Tokens], blur, lightAlpha, darkAlpha float32, radiusFn func(theme.Tokens) float32) {
+	el.
+		Material(glass.Blur{Radius: blur}).
+		Draw(func(p *ui.Painter, r ui.Rect) {
+			tok := tokSig.Peek()
+			tint := tok.BgSurface.Alpha(lightAlpha)
+			if tok.IsDark {
+				tint = tok.BgElevated.Alpha(darkAlpha)
+			}
+			var rad float32
+			if radiusFn != nil {
+				rad = radiusFn(tok)
+			}
+			p.Fill(r, tint, rad)
+		})
+	ui.Effect(func() {
+		tokSig.Get()
+		el.Repaint()
+	})
+}
+
 func overlayHoverBg(tok theme.Tokens) s.Color {
 	if tok.IsDark {
 		return tok.BgPressed

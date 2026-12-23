@@ -99,3 +99,5 @@ func main() {
 ### Methods
 
 - `Alert: .Tone(t Tone) / .Icon(svg) / .Action(fn) / .FillWidth()`
+
+> `ToastViewport` renders a bidirectional peeking stack anchored at the bottom-right: up to 3 foreground notifications stay full-size while older ones recede upward and scale down behind the top card (up to 2 peeking edges). Dismissing any notification sinks and fades it out while upper cards drop smoothly into place and queued cards return forward. Auto-dismiss countdowns continue while stacked and pause on pointer hover or button focus.

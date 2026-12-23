@@ -151,6 +151,53 @@ func OverlayTransitionSide(side ui.Side) s.Attr {
 	)
 }
 
+// DynamicOverlayTransition returns a directional slide + fade entrance/exit
+// transition with smooth critically-damped height reflow when popup contents
+// grow or shrink (mirroring DialogPanelTransition's Height animation with Flip).
+func DynamicOverlayTransition() s.Attr {
+	return s.Of(
+		ui.Animate(&ui.Transition{
+			Animation: ui.Animation{
+				Spring: ui.SpringOptions{
+					Duration: 200 * time.Millisecond,
+					Bounce:   0,
+				},
+			},
+			ExitDuration: 110 * time.Millisecond,
+			ExitEase:     ui.EaseIn,
+			Opacity:      true,
+			Pose:         true,
+			Height:       true,
+			Flip:         true,
+		}),
+		s.Enter(s.Y(-4), s.Opacity(0)),
+		s.Exit(s.Y(-4), s.Opacity(0)),
+	)
+}
+
+// TagChipTransition animates tag chip insertion, removal, and color shifts
+// inside TagInput with horizontal collapse, subtle spring pop, and fade.
+func TagChipTransition() s.Attr {
+	return s.Of(
+		s.Origin(0.5, 0.5),
+		ui.Animate(&ui.Transition{
+			Animation: ui.Animation{
+				Spring: ui.SpringOptions{
+					Duration: 200 * time.Millisecond,
+					Bounce:   0.12,
+				},
+			},
+			ExitDuration: 150 * time.Millisecond,
+			ExitEase:     ui.EaseOut,
+			Opacity:      true,
+			Pose:         true,
+			Colors:       true,
+		}),
+		s.Enter(s.Collapse(true), s.Scale(0.86), s.Opacity(0)),
+		s.Exit(s.Collapse(true), s.Scale(0.84), s.Opacity(0)),
+	)
+}
+
 // TabPageTransition returns a directional horizontal slide + fade transition
 // for tab content panels. dir > 0 slides forward (right-to-left); dir < 0
 // reverses direction.
@@ -186,8 +233,10 @@ func TabPageExitAttr(dir, distance float32) s.Attr {
 	return s.Of(s.X(-distance*dir), s.Opacity(0))
 }
 
-// ToastTransition returns a stacked spring entrance and crisp collapse-fade exit
-// transition for toast notifications anchored in a bottom viewport.
+// ToastTransition returns a stacked spring entrance and smooth collapse-fade
+// exit transition for toast notifications anchored in a bottom viewport.
+// Avoids Position:true because bottom-anchored columns shift their top origin
+// as height changes, which would push stationary lower toasts downward.
 func ToastTransition() s.Attr {
 	return s.Of(
 		ui.Animate(&ui.Transition{
@@ -197,8 +246,8 @@ func ToastTransition() s.Attr {
 					Bounce:   0,
 				},
 			},
-			ExitDuration: 160 * time.Millisecond,
-			ExitEase:     ui.EaseIn,
+			ExitDuration: 200 * time.Millisecond,
+			ExitEase:     ui.EaseOut,
 			Opacity:      true,
 			Pose:         true,
 		}),

@@ -83,6 +83,10 @@ func Drawer(open *ui.Signal[bool], fn func(d *DrawerScope)) {
 			}),
 		)
 
+		applyFrostedPanel(panel, tokSig, 16, 0.88, 0.82, func(theme.Tokens) float32 {
+			return 0
+		})
+
 		panel.Style(
 			s.Padding(0),
 			s.Gap(0),
@@ -91,6 +95,7 @@ func Drawer(open *ui.Signal[bool], fn func(d *DrawerScope)) {
 				tok := tokSig.Get()
 				sz := size.Get()
 				curSide := side.Get()
+				rim := frostedBorderColor(tok)
 				switch curSide {
 				case DrawerLeft:
 					if sz <= 0 {
@@ -102,10 +107,10 @@ func Drawer(open *ui.Signal[bool], fn func(d *DrawerScope)) {
 						s.MaxWidth(s.Percent(92)),
 						s.Height(s.Fill),
 						s.Radius(0),
-						s.Background(tok.BgElevated),
+						s.Background(s.Transparent),
 						s.BorderWidth(0, 1, 0, 0),
-						s.BorderColor(tok.BorderSubtle),
-						s.Shadow(s.BoxShadow{X: 8, Blur: 32, Color: tok.ShadowOverlay}),
+						s.BorderColor(rim),
+						s.Shadow(s.BoxShadow{X: 8, Blur: 32, Color: tok.ShadowSubtle}),
 					)
 				case DrawerBottom:
 					if sz <= 0 {
@@ -117,10 +122,10 @@ func Drawer(open *ui.Signal[bool], fn func(d *DrawerScope)) {
 						s.Height(s.Px(sz)),
 						s.MaxHeight(s.Percent(88)),
 						s.Radius(12, 12, 0, 0),
-						s.Background(tok.BgElevated),
+						s.Background(s.Transparent),
 						s.BorderWidth(1, 0, 0, 0),
-						s.BorderColor(tok.BorderSubtle),
-						s.Shadow(s.BoxShadow{Y: -8, Blur: 32, Color: tok.ShadowOverlay}),
+						s.BorderColor(rim),
+						s.Shadow(s.BoxShadow{Y: -8, Blur: 32, Color: tok.ShadowSubtle}),
 					)
 				default: // DrawerRight
 					if sz <= 0 {
@@ -132,10 +137,10 @@ func Drawer(open *ui.Signal[bool], fn func(d *DrawerScope)) {
 						s.MaxWidth(s.Percent(92)),
 						s.Height(s.Fill),
 						s.Radius(0),
-						s.Background(tok.BgElevated),
+						s.Background(s.Transparent),
 						s.BorderWidth(0, 0, 0, 1),
-						s.BorderColor(tok.BorderSubtle),
-						s.Shadow(s.BoxShadow{X: -8, Blur: 32, Color: tok.ShadowOverlay}),
+						s.BorderColor(rim),
+						s.Shadow(s.BoxShadow{X: -8, Blur: 32, Color: tok.ShadowSubtle}),
 					)
 				}
 			}),
