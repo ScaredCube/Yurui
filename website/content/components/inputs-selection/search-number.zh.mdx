@@ -23,3 +23,5 @@ yui.SearchInput(query).Loading(busy).Shortcut("Ctrl+K").Width(280)
 yui.NumberInput(port, 1, 65535, 1).Label("端口").Width(150)
 yui.NumberInput(retries, 0, 10, 1).Stepper().Label("重试次数").Width(150)
 ```
+
+> `NumberInput` 默认通过 `InputMethod(false)` 禁用输入法组合态，在中文等输入法开启时也可直接输入数字与使用方向键步进。

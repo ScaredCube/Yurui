@@ -260,6 +260,7 @@ func Input(value *ui.Signal[string]) *InputEl {
 					in.ti = ui.TextInputBase(value).
 						Placeholder(func() string { return in.placeholderFn.Get()() }).
 						Password(in.masked).
+						InputMethod(func() bool { return !in.password.Get() }).
 						ReadOnly(in.readOnly)
 					in.ti.OnTextKey(func(ev ui.TextKey) bool {
 						if ev.Key == ui.KeyEscape && in.clearable.Peek() && !in.disabled.Peek() && !in.readOnly.Peek() && value != nil && value.Peek() != "" {

@@ -2,6 +2,7 @@ package yui_test
 
 import (
 	"fmt"
+	"math"
 	"slices"
 	"testing"
 	"time"
@@ -2682,4 +2683,811 @@ func TestNestedScrollCodeEditorContain(t *testing.T) {
 		}
 		assertCleanReactiveGraph(t, tt)
 	})
+}
+
+type testTreeNode struct {
+	ID       string
+	Name     string
+	IsDir    bool
+	Children []testTreeNode
+}
+
+func TestNewIconsParse(t *testing.T) {
+	icons := []*ui.SVG{
+		yui.IconFile(),
+		yui.IconFolderOpen(),
+		yui.IconTag(),
+		yui.IconMinus(),
+		yui.IconChevronUp(),
+	}
+	for i, ic := range icons {
+		if ic == nil {
+			t.Fatalf("new icon %d parsed as nil", i)
+		}
+	}
+}
+
+func TestButtonActiveAndToggleGroup(t *testing.T) {
+	active := ui.NewSignal(false)
+	bold := ui.NewSignal(false)
+	italic := ui.NewSignal(true)
+	var changes int
+
+	tt := ui.NewTester(func() {
+		theme.Apply(theme.Dark(theme.PresetLavender))
+		ui.Column().Style(s.Gap(10), s.Padding(12)).Children(func() {
+			yui.Button("Pin").Active(active).OnClick(func() {
+				active.Set(!active.Peek())
+			})
+			yui.ToggleButton(bold, "Standalone Bold").OnChange(func(bool) { changes++ })
+			yui.ToggleGroup(func() {
+				yui.ToggleButton(bold, "B").Label("Bold")
+				yui.ToggleButton(italic, "I").Label("Italic")
+			}).Label("Formatting").Size(yui.SizeSM)
+		})
+	}, 600, 400)
+	defer tt.Close()
+
+	if err := tt.Click("Pin"); err != nil {
+		t.Fatalf("click Pin failed: %v", err)
+	}
+	if !active.Peek() {
+		t.Fatalf("expected active signal true after clicking Pin")
+	}
+	if err := tt.Click("Standalone Bold"); err != nil {
+		t.Fatalf("click Standalone Bold failed: %v", err)
+	}
+	if !bold.Peek() || changes != 1 {
+		t.Fatalf("expected bold=true changes=1, got bold=%v changes=%d", bold.Peek(), changes)
+	}
+	if err := tt.Click("Italic"); err != nil {
+		t.Fatalf("click Italic failed: %v", err)
+	}
+	if italic.Peek() {
+		t.Fatalf("expected italic=false after toggle")
+	}
+
+	assertCleanReactiveGraph(t, tt)
+}
+
+func TestSearchInputClearEscapeAndLoading(t *testing.T) {
+	query := ui.NewSignal("hello")
+	loading := ui.NewSignal(false)
+	dark := ui.NewSignal(false)
+	cleared := 0
+
+	tt := ui.NewTester(func() {
+		theme.Apply(theme.Light(theme.PresetLavender))
+		ui.Watch(dark.Get, func(isDark, _ bool) {
+			if isDark {
+				theme.Apply(theme.Dark(theme.PresetSakura))
+			} else {
+				theme.Apply(theme.Light(theme.PresetLavender))
+			}
+		})
+		ui.Column().Style(s.Gap(8), s.Padding(12)).Children(func() {
+			yui.SearchInput(query).Loading(loading).Shortcut("Ctrl+K").Label("Global Search").OnClear(func() {
+				cleared++
+			}).Width(260)
+		})
+	}, 500, 300)
+	defer tt.Close()
+
+	if err := tt.Click("Clear search"); err != nil {
+		t.Fatalf("click clear button failed: %v", err)
+	}
+	if query.Peek() != "" || cleared != 1 {
+		t.Fatalf("expected empty query & cleared=1, got %q & %d", query.Peek(), cleared)
+	}
+
+	query.Set("abc")
+	tt.Frame()
+	if err := tt.Click("Global Search"); err != nil {
+		t.Fatalf("focus search input failed: %v", err)
+	}
+	tt.Key(0, ui.KeyEscape)
+	if query.Peek() != "" || cleared != 2 {
+		t.Fatalf("expected Escape to clear non-empty query, got %q & %d", query.Peek(), cleared)
+	}
+
+	loading.Set(true)
+	dark.Set(true)
+	tt.Frame()
+
+	assertCleanReactiveGraph(t, tt)
+}
+
+func TestRatingAndHalfRating(t *testing.T) {
+	score := ui.NewSignal(3)
+	halfScore := ui.NewSignal(2.5)
+	readOnly := ui.NewSignal(false)
+	var intChanged, f64Changed int
+
+	tt := ui.NewTester(func() {
+		theme.Apply(theme.Dark(theme.PresetLavender))
+		ui.Column().Style(s.Gap(12), s.Padding(12)).Children(func() {
+			yui.Rating(score, 5).ShowValue(true).Label("Integer Rating").ReadOnly(readOnly).OnChange(func(int) {
+				intChanged++
+			})
+			yui.HalfRating(halfScore, 5).ShowValue(true).Label("Half Rating").Size(yui.SizeLG).OnChangeFloat(func(float64) {
+				f64Changed++
+			})
+		})
+	}, 500, 300)
+	defer tt.Close()
+
+	info, ok := tt.AccessByRole(ui.RoleSlider, "Integer Rating")
+	if !ok || info.Name != "Integer Rating" {
+		t.Fatalf("expected slider role for Integer Rating, got ok=%v info=%+v", ok, info)
+	}
+	tt.ClickAt(ui.Point{X: info.Bounds.X + 10, Y: info.Bounds.Y + info.Bounds.H/2})
+	if score.Peek() != 1 || intChanged != 1 {
+		t.Fatalf("expected score=1 after clicking first star, got %d (changes=%d)", score.Peek(), intChanged)
+	}
+	tt.Key(0, ui.KeyRight)
+	if score.Peek() != 2 || intChanged != 2 {
+		t.Fatalf("expected score=2 after KeyRight, got %d (changes=%d)", score.Peek(), intChanged)
+	}
+	tt.Key(0, ui.KeyHome)
+	if score.Peek() != 0 {
+		t.Fatalf("expected score=0 after KeyHome, got %d", score.Peek())
+	}
+
+	hInfo, ok := tt.AccessByRole(ui.RoleSlider, "Half Rating")
+	if !ok {
+		t.Fatalf("expected slider role for Half Rating")
+	}
+	tt.ClickAt(ui.Point{X: hInfo.Bounds.X + 6, Y: hInfo.Bounds.Y + hInfo.Bounds.H/2})
+	if halfScore.Peek() != 0.5 || f64Changed != 1 {
+		t.Fatalf("expected halfScore=0.5 after clicking left half of first star, got %v (changes=%d)", halfScore.Peek(), f64Changed)
+	}
+	tt.Key(0, ui.KeyRight)
+	if halfScore.Peek() != 1.0 || f64Changed != 2 {
+		t.Fatalf("expected halfScore=1.0 after KeyRight, got %v (changes=%d)", halfScore.Peek(), f64Changed)
+	}
+
+	readOnly.Set(true)
+	tt.Frame()
+	tt.ClickAt(ui.Point{X: info.Bounds.X + 10, Y: info.Bounds.Y + info.Bounds.H/2})
+	tt.Key(0, ui.KeyEnd)
+	if score.Peek() != 0 {
+		t.Fatalf("expected readonly rating to stay 0, got %d", score.Peek())
+	}
+
+	assertCleanReactiveGraph(t, tt)
+}
+
+func TestTagGroupOverflowAndTagInput(t *testing.T) {
+	displayTags := ui.NewSignalFunc([]string{"Go", "MyGo", "Yurui", "GPU", "Spring"}, nil)
+	tags := ui.NewSignalFunc([]string{"alpha"}, nil)
+	suggestions := []string{"alpha", "beta", "gamma", "delta"}
+
+	tt := ui.NewTester(func() {
+		theme.Apply(theme.Dark(theme.PresetLavender))
+		ui.Column().Style(s.Gap(12), s.Padding(12)).Children(func() {
+			yui.Tag("Pinned").Tone(yui.ToneAccent).Icon(yui.IconTag()).Pill()
+			yui.TagGroup(displayTags).MaxVisible(3).Bordered(true).OnRemove(func(tag string) {
+				cur := displayTags.Peek()
+				i := slices.Index(cur, tag)
+				if i >= 0 {
+					displayTags.Set(append(slices.Clone(cur[:i]), cur[i+1:]...))
+				}
+			})
+			yui.TagInput(tags).Suggestions(suggestions).Label("Labels").Width(320)
+		})
+	}, 600, 400)
+	defer tt.Close()
+
+	if err := tt.Click("+2 more"); err != nil {
+		t.Fatalf("click +2 more failed: %v", err)
+	}
+	if _, ok := tt.AccessNamed("Spring"); !ok {
+		t.Fatalf("expected hidden tag Spring to appear after expanding TagGroup")
+	}
+
+	if err := tt.Click("Labels"); err != nil {
+		t.Fatalf("focus TagInput failed: %v", err)
+	}
+	tt.Type("be")
+	tt.Key(0, ui.KeyEnter)
+	if got := tags.Peek(); !slices.Equal(got, []string{"alpha", "be"}) {
+		t.Fatalf("expected typed text [alpha be], got %v", got)
+	}
+	tt.Key(0, ui.KeyBackspace)
+	if got := tags.Peek(); !slices.Equal(got, []string{"alpha"}) {
+		t.Fatalf("expected [alpha] after Backspace, got %v", got)
+	}
+	tt.Type("ga")
+	tt.Frame()
+	if err := tt.Click("gamma"); err != nil {
+		t.Fatalf("click suggestion gamma failed: %v", err)
+	}
+	if got := tags.Peek(); !slices.Equal(got, []string{"alpha", "gamma"}) {
+		t.Fatalf("expected [alpha gamma] after clicking suggestion, got %v", got)
+	}
+	tt.Type("del")
+	tt.Frame()
+	tt.Key(0, ui.KeyDown)
+	tt.Key(0, ui.KeyEnter)
+	if got := tags.Peek(); !slices.Equal(got, []string{"alpha", "gamma", "delta"}) {
+		t.Fatalf("expected [alpha gamma delta] after ArrowDown+Enter, got %v", got)
+	}
+
+	assertCleanReactiveGraph(t, tt)
+}
+
+func TestPopconfirmAndConfirmDialog(t *testing.T) {
+	popOpen := ui.NewSignal(false)
+	dlgOpen := ui.NewSignal(false)
+	confirmedPop := 0
+	confirmedDlg := 0
+
+	tt := ui.NewTester(func() {
+		theme.Apply(theme.Dark(theme.PresetLavender))
+		ui.Row().Style(s.Gap(12), s.Padding(40)).Children(func() {
+			delBtn := yui.DangerButton("Delete Item").OnClick(func() {
+				popOpen.Set(true)
+			})
+			yui.Popconfirm(delBtn.Element(), popOpen, "Delete this item?").
+				Description("This cannot be undone.").
+				ConfirmText("Delete").
+				OnConfirm(func() { confirmedPop++ })
+
+			yui.Button("Open Confirm Dialog").OnClick(func() {
+				dlgOpen.Set(true)
+			})
+			yui.ConfirmDialog(dlgOpen, "Reset Workspace", "All unsaved changes will be lost.", func() {
+				confirmedDlg++
+			}).ConfirmText("Reset")
+		})
+	}, 640, 480)
+	defer tt.Close()
+
+	if err := tt.Click("Delete Item"); err != nil {
+		t.Fatalf("open popconfirm failed: %v", err)
+	}
+	if !popOpen.Peek() {
+		t.Fatalf("expected popOpen=true")
+	}
+	if err := tt.Click("Delete"); err != nil {
+		t.Fatalf("click Delete inside popconfirm failed: %v", err)
+	}
+	if confirmedPop != 1 || popOpen.Peek() {
+		t.Fatalf("expected confirmedPop=1 and closed popover, got %d open=%v", confirmedPop, popOpen.Peek())
+	}
+
+	if err := tt.Click("Open Confirm Dialog"); err != nil {
+		t.Fatalf("open confirm dialog failed: %v", err)
+	}
+	if err := tt.Click("Reset"); err != nil {
+		t.Fatalf("click Reset inside ConfirmDialog failed: %v", err)
+	}
+	if confirmedDlg != 1 || dlgOpen.Peek() {
+		t.Fatalf("expected confirmedDlg=1 and closed dialog, got %d open=%v", confirmedDlg, dlgOpen.Peek())
+	}
+
+	assertCleanReactiveGraph(t, tt)
+}
+
+func TestTreeViewExpandAndSelect(t *testing.T) {
+	roots := []testTreeNode{
+		{
+			ID:    "src",
+			Name:  "src",
+			IsDir: true,
+			Children: []testTreeNode{
+				{ID: "main", Name: "main.go"},
+				{ID: "ui", Name: "ui.go"},
+			},
+		},
+		{ID: "readme", Name: "README.md"},
+	}
+	expanded := ui.NewSet("src")
+	selected := ui.NewSignal("main")
+	activated := ""
+
+	tt := ui.NewTester(func() {
+		theme.Apply(theme.Dark(theme.PresetLavender))
+		ui.Column().Style(s.Padding(12), s.Width(320), s.Height(300)).Children(func() {
+			yui.TreeView(
+				roots,
+				func(n testTreeNode) string { return n.ID },
+				func(n testTreeNode) []testTreeNode { return n.Children },
+				func(n testTreeNode, r yui.TreeRow) {
+					yui.TreeItemRow(func() *ui.SVG {
+						if n.IsDir {
+							if r.Expanded() {
+								return yui.IconFolderOpen()
+							}
+							return yui.IconFolder()
+						}
+						return yui.IconFile()
+					}, n.Name)
+				},
+			).
+				Expanded(expanded).
+				Select(selected).
+				ShowLines(true).
+				Label("Project Files").
+				RowLabel(func(n testTreeNode) string { return n.Name }).
+				OnActivate(func(n testTreeNode) { activated = n.ID }).
+				Height(220)
+		})
+	}, 500, 400)
+	defer tt.Close()
+
+	if _, ok := tt.AccessNamed("main.go"); !ok {
+		t.Fatalf("expected expanded child main.go to be visible")
+	}
+	if srcInfo, ok := tt.AccessNamed("src"); ok {
+		tt.ClickAt(ui.Point{X: srcInfo.Bounds.X + 15, Y: srcInfo.Bounds.Y + srcInfo.Bounds.H/2})
+		tt.Advance(40 * time.Millisecond)
+		tt.Frame()
+		if _, ok := tt.AccessNamed("main.go"); !ok {
+			t.Fatalf("expected main.go still fading out mid-collapse")
+		}
+		tt.Advance(240 * time.Millisecond)
+		tt.Frame()
+		if _, ok := tt.AccessNamed("main.go"); ok {
+			t.Fatalf("expected main.go hidden after staggered collapse settles")
+		}
+	}
+	expanded.Add("src")
+	tt.Frame()
+	if _, ok := tt.AccessNamed("main.go"); !ok {
+		t.Fatalf("expected main.go visible after re-expanding src")
+	}
+	expanded.Delete("src")
+	tt.Frame()
+	if _, ok := tt.AccessNamed("main.go"); ok {
+		t.Fatalf("expected main.go hidden after collapsing src")
+	}
+	_ = activated
+	assertCleanReactiveGraph(t, tt)
+}
+
+func TestComboboxNumberInputAndBreadcrumb(t *testing.T) {
+	selectedOpt := ui.NewSignal("Lavender")
+	opts := []string{"Lavender", "Sakura", "Monochrome Ink"}
+	numVal := ui.NewSignal(10.0)
+	path := ui.NewSignalFunc([]string{"Root", "src", "components", "TreeView.go"}, nil)
+	chosenIdx := -1
+
+	tt := ui.NewTester(func() {
+		theme.Apply(theme.Light(theme.PresetLavender))
+		ui.Column().Style(s.Gap(12), s.Padding(16)).Children(func() {
+			yui.Breadcrumb(path, func(i int) { chosenIdx = i }).HomeIcon(yui.IconFolder()).MaxItems(3)
+			yui.Combobox(selectedOpt, opts).Label("Theme Preset").Width(240)
+			yui.NumberInput(numVal, 0, 20, 2).Suffix("px").Label("Gap").Width(140)
+			yui.NumberInput(numVal, 0, 20, 2).Stepper().Label("Gap Stepper").Width(140)
+		})
+	}, 600, 420)
+	defer tt.Close()
+
+	if err := tt.Click("Root"); err != nil {
+		t.Fatalf("click breadcrumb Root failed: %v", err)
+	}
+	if chosenIdx != 0 {
+		t.Fatalf("expected chosenIdx=0, got %d", chosenIdx)
+	}
+
+	if err := tt.Click("Increase"); err != nil {
+		t.Fatalf("click Increase on NumberInput failed: %v", err)
+	}
+	if numVal.Peek() != 12 {
+		t.Fatalf("expected numVal=12 after Increase, got %v", numVal.Peek())
+	}
+	tt.Advance(220 * time.Millisecond)
+	tt.Frame()
+
+	cbInfo, ok := tt.AccessNamed("Theme Preset")
+	if !ok {
+		t.Fatalf("expected Combobox access node Theme Preset")
+	}
+	if cbInfo.Bounds.W < 150 {
+		t.Fatalf("expected Combobox input mounted inside bordered container (W>=150), got W=%v", cbInfo.Bounds.W)
+	}
+	if err := tt.Click("Theme Preset"); err != nil {
+		t.Fatalf("focus Combobox failed: %v", err)
+	}
+	tt.Key(0, ui.KeyDown)
+	if err := tt.Click("Sakura"); err != nil {
+		t.Fatalf("click Sakura in Combobox popup failed: %v", err)
+	}
+	if selectedOpt.Peek() != "Sakura" {
+		t.Fatalf("expected selectedOpt=Sakura, got %q", selectedOpt.Peek())
+	}
+
+	assertCleanReactiveGraph(t, tt)
+}
+
+func TestNewComponentsLocaleZHSwitch(t *testing.T) {
+	q := ui.NewSignal("abc")
+	tags := ui.NewSignalFunc([]string{"a", "b", "c", "d"}, nil)
+	popOpen := ui.NewSignal(false)
+
+	tt := ui.NewTester(func() {
+		yui.SetLocale(yui.LocaleEN())
+		theme.Apply(theme.Dark(theme.PresetLavender))
+		ui.Column().Style(s.Gap(10), s.Padding(16)).Children(func() {
+			yui.SearchInput(q).Width(200)
+			yui.TagGroup(tags).MaxVisible(2)
+			btn := yui.DangerButton("Action").OnClick(func() { popOpen.Set(true) })
+			yui.Popconfirm(btn.Element(), popOpen, "Sure?")
+		})
+	}, 500, 360)
+	defer tt.Close()
+
+	if _, ok := tt.AccessNamed("+2 more"); !ok {
+		t.Fatalf("expected EN overflow tag '+2 more'")
+	}
+	tt.Frame()
+	zh := yui.LocaleZH()
+	if zh.ClearSearch == "" || zh.SearchPlaceholder == "" || zh.FormatMoreTags(3) == "" {
+		t.Fatalf("expected non-empty ZH locale strings, got %+v", zh)
+	}
+	assertCleanReactiveGraph(t, tt)
+}
+
+func TestInputMethodDisabledForNumberAndPassword(t *testing.T) {
+	plain := ui.NewSignal("")
+	pass := ui.NewSignal("secret")
+	num := ui.NewSignal(42.0)
+	var passEl *yui.InputEl
+
+	tt := ui.NewTester(func() {
+		theme.Apply(theme.Dark(theme.PresetLavender))
+		ui.Column().Style(s.Gap(12), s.Padding(20)).Children(func() {
+			yui.Input(plain).Label("Username").Width(200)
+			passEl = yui.PasswordInput(pass).Label("Password").Width(200)
+			yui.NumberInput(num, 0, 100, 1).Label("Amount").Width(200)
+		})
+	}, 400, 300)
+	defer tt.Close()
+
+	if err := tt.Click("Username"); err != nil {
+		t.Fatalf("focus Username failed: %v", err)
+	}
+	tt.Frame()
+	if st := tt.TextInputState(); !st.Active || st.NoInputMethod {
+		t.Fatalf("expected Username IME enabled, got active=%v noInputMethod=%v", st.Active, st.NoInputMethod)
+	}
+
+	if err := tt.Click("Password"); err != nil {
+		t.Fatalf("focus Password failed: %v", err)
+	}
+	tt.Frame()
+	if st := tt.TextInputState(); !st.Active || !st.NoInputMethod {
+		t.Fatalf("expected masked Password IME disabled, got active=%v noInputMethod=%v", st.Active, st.NoInputMethod)
+	}
+	passEl.SetRevealed(true)
+	tt.Frame()
+	if st := tt.TextInputState(); !st.Active || !st.NoInputMethod {
+		t.Fatalf("expected revealed Password IME disabled, got active=%v noInputMethod=%v", st.Active, st.NoInputMethod)
+	}
+
+	if err := tt.Click("Amount"); err != nil {
+		t.Fatalf("focus Amount failed: %v", err)
+	}
+	tt.Frame()
+	if st := tt.TextInputState(); !st.Active || !st.NoInputMethod {
+		t.Fatalf("expected NumberInput IME disabled, got active=%v noInputMethod=%v", st.Active, st.NoInputMethod)
+	}
+
+	assertCleanReactiveGraph(t, tt)
+}
+
+func TestTOTPAutofill(t *testing.T) {
+	code1 := ui.NewSignal("")
+	code2 := ui.NewSignal("")
+
+	tt := ui.NewTester(func() {
+		theme.Apply(theme.Dark(theme.PresetLavender))
+		ui.Column().Style(s.Gap(16), s.Padding(20)).Children(func() {
+			yui.TOTP6(code1).Label("SMS Code")
+			yui.TOTP4(code2).Autofill(ui.AutofillNone).Label("Device PIN")
+		})
+	}, 420, 260)
+	defer tt.Close()
+
+	if err := tt.Click("SMS Code"); err != nil {
+		t.Fatalf("focus SMS Code failed: %v", err)
+	}
+	tt.Frame()
+	if got := tt.TextInputState().Traits.Autofill; got != ui.AutofillOneTimeCode {
+		t.Fatalf("expected default TOTP Autofill=AutofillOneTimeCode, got %v", got)
+	}
+
+	if err := tt.Click("Device PIN"); err != nil {
+		t.Fatalf("focus Device PIN failed: %v", err)
+	}
+	tt.Frame()
+	if got := tt.TextInputState().Traits.Autofill; got != ui.AutofillNone {
+		t.Fatalf("expected overridden TOTP Autofill=AutofillNone, got %v", got)
+	}
+
+	assertCleanReactiveGraph(t, tt)
+}
+
+func TestSwallowOutsideDefaultsAndOverride(t *testing.T) {
+	t.Run("Popconfirm defaults to true", func(t *testing.T) {
+		modalOpen, popOpen := ui.NewSignal(true), ui.NewSignal(false)
+		otherClicks := 0
+		tt := ui.NewTester(func() {
+			theme.Apply(theme.Dark(theme.PresetLavender))
+			yui.Dialog(modalOpen, func(d *yui.DialogScope) {
+				ui.Row().Style(s.Gap(40), s.Padding(12)).Children(func() {
+					tr := yui.DangerButton("Delete").OnClick(func() { popOpen.Set(true) })
+					yui.Button("Other").OnClick(func() { otherClicks++ })
+					yui.Popconfirm(tr.Element(), popOpen, "Confirm delete?")
+				})
+			})
+		}, 520, 360)
+		defer tt.Close()
+
+		if err := tt.Click("Delete"); err != nil {
+			t.Fatal(err)
+		}
+		tt.Frame()
+		if !popOpen.Peek() {
+			t.Fatal("popconfirm did not open")
+		}
+		if err := tt.Click("Other"); err != nil {
+			t.Fatal(err)
+		}
+		tt.Frame()
+		if popOpen.Peek() || !modalOpen.Peek() || otherClicks != 0 {
+			t.Fatalf("expected Popconfirm default SwallowOutside=true: pop=%v modal=%v otherClicks=%d", popOpen.Peek(), modalOpen.Peek(), otherClicks)
+		}
+		assertCleanReactiveGraph(t, tt)
+	})
+
+	t.Run("Popconfirm SwallowOutside(false) lets press through", func(t *testing.T) {
+		modalOpen, popOpen := ui.NewSignal(true), ui.NewSignal(false)
+		otherClicks := 0
+		tt := ui.NewTester(func() {
+			theme.Apply(theme.Dark(theme.PresetLavender))
+			yui.Dialog(modalOpen, func(d *yui.DialogScope) {
+				ui.Row().Style(s.Gap(40), s.Padding(12)).Children(func() {
+					tr := yui.DangerButton("Delete").OnClick(func() { popOpen.Set(true) })
+					yui.Button("Other").OnClick(func() { otherClicks++ })
+					yui.Popconfirm(tr.Element(), popOpen, "Confirm delete?").SwallowOutside(false)
+				})
+			})
+		}, 520, 360)
+		defer tt.Close()
+
+		if err := tt.Click("Delete"); err != nil {
+			t.Fatal(err)
+		}
+		tt.Frame()
+		if err := tt.Click("Other"); err != nil {
+			t.Fatal(err)
+		}
+		tt.Frame()
+		if popOpen.Peek() || !modalOpen.Peek() || otherClicks != 1 {
+			t.Fatalf("expected Popconfirm SwallowOutside(false) to pass click through: pop=%v modal=%v otherClicks=%d", popOpen.Peek(), modalOpen.Peek(), otherClicks)
+		}
+		assertCleanReactiveGraph(t, tt)
+	})
+
+	t.Run("Popover defaults to false and supports Placement.SwallowOutside", func(t *testing.T) {
+		for _, swallow := range []bool{false, true} {
+			modalOpen, popOpen := ui.NewSignal(true), ui.NewSignal(false)
+			otherClicks := 0
+			tt := ui.NewTester(func() {
+				theme.Apply(theme.Dark(theme.PresetLavender))
+				yui.Dialog(modalOpen, func(d *yui.DialogScope) {
+					ui.Row().Style(s.Gap(40), s.Padding(12)).Children(func() {
+						tr := yui.Button("Open Pop").OnClick(func() { popOpen.Set(true) })
+						yui.Button("Other").OnClick(func() { otherClicks++ })
+						yui.Popover(tr.Element(), popOpen, func(p *yui.PopoverScope) {
+							ui.Text("Hello")
+						}, ui.Placement{Side: ui.SideBottom, SwallowOutside: swallow})
+					})
+				})
+			}, 520, 360)
+			if err := tt.Click("Open Pop"); err != nil {
+				t.Fatal(err)
+			}
+			tt.Frame()
+			if err := tt.Click("Other"); err != nil {
+				t.Fatal(err)
+			}
+			tt.Frame()
+			wantClicks := 1
+			if swallow {
+				wantClicks = 0
+			}
+			if popOpen.Peek() || !modalOpen.Peek() || otherClicks != wantClicks {
+				t.Fatalf("swallow=%v: pop=%v modal=%v otherClicks=%d want=%d", swallow, popOpen.Peek(), modalOpen.Peek(), otherClicks, wantClicks)
+			}
+			assertCleanReactiveGraph(t, tt)
+			tt.Close()
+		}
+	})
+
+	t.Run("DatePicker, TimePicker, Combobox, TagInput support SwallowOutside", func(t *testing.T) {
+		modalOpen := ui.NewSignal(true)
+		d := ui.NewSignal(time.Date(2026, 5, 1, 10, 30, 0, 0, time.UTC))
+		combo := ui.NewSignal("Alpha")
+		tags := ui.NewSignalFunc([]string{"Go"}, nil)
+		otherClicks := 0
+
+		tt := ui.NewTester(func() {
+			theme.Apply(theme.Dark(theme.PresetLavender))
+			yui.Dialog(modalOpen, func(ds *yui.DialogScope) {
+				ui.Column().Style(s.Gap(10), s.Padding(12)).Children(func() {
+					yui.Button("Other").OnClick(func() { otherClicks++ })
+					yui.DatePicker(d).SwallowOutside(true).Width(160)
+					yui.TimePicker(d).SwallowOutside(true).Width(120)
+					yui.Combobox(combo, []string{"Alpha", "Beta"}).Label("Pick").SwallowOutside(true).Width(160)
+					yui.TagInput(tags).Suggestions([]string{"Go", "Rust"}).Label("Tags").SwallowOutside(true).Width(200)
+				})
+			})
+		}, 600, 480)
+		defer tt.Close()
+
+		for _, label := range []string{"Pick", "2026-05-01", "10:30", "Tags"} {
+			if err := tt.Click(label); err != nil {
+				t.Fatal(err)
+			}
+			tt.Frame()
+			if err := tt.Click("Other"); err != nil {
+				t.Fatal(err)
+			}
+			tt.Frame()
+			if otherClicks != 0 || !modalOpen.Peek() {
+				t.Fatalf("expected %s SwallowOutside(true) to swallow press: otherClicks=%d modal=%v", label, otherClicks, modalOpen.Peek())
+			}
+		}
+
+		assertCleanReactiveGraph(t, tt)
+	})
+}
+
+func TestDropdownScrollLimit(t *testing.T) {
+	sel := ui.NewSignal(0)
+	opts := make([]string, 24)
+	for i := range opts {
+		opts[i] = fmt.Sprintf("Option %02d", i+1)
+	}
+
+	tt := ui.NewTester(func() {
+		theme.Apply(theme.Dark(theme.PresetLavender))
+		ui.Box().Style(s.Padding(20)).Children(func() {
+			yui.Dropdown(sel, opts).Width(180)
+		})
+	}, 400, 500)
+	defer tt.Close()
+
+	if err := tt.Click("Option 01"); err != nil {
+		t.Fatalf("open dropdown failed: %v", err)
+	}
+	tt.Advance(220 * time.Millisecond)
+	tt.Frame()
+
+	var popup ui.AccessInfo
+	var found bool
+	for _, a := range tt.AccessAll() {
+		if a.Bounds.Y > 40 && a.Bounds.W >= 160 && a.Selectable {
+			popup = a
+			found = true
+			break
+		}
+	}
+	if !found {
+		t.Fatalf("expected dropdown popup container in access tree")
+	}
+	if popup.Bounds.H > 240.5 || popup.Bounds.H < 200 {
+		t.Fatalf("expected dropdown popup height capped near 240, got %.2f", popup.Bounds.H)
+	}
+
+	last, ok := tt.AccessNamed("Option 24")
+	if !ok {
+		t.Fatalf("expected Option 24 in dropdown access tree")
+	}
+	if !last.Offscreen {
+		t.Fatalf("expected Option 24 initially offscreen inside scrollable dropdown, got bounds=%+v", last.Bounds)
+	}
+
+	shortSel := ui.NewSignal(0)
+	shortTT := ui.NewTester(func() {
+		theme.Apply(theme.Dark(theme.PresetLavender))
+		ui.Box().Style(s.Padding(20)).Children(func() {
+			yui.Dropdown(shortSel, []string{"One", "Two", "Three"}).Width(180)
+		})
+	}, 400, 500)
+	defer shortTT.Close()
+
+	if err := shortTT.Click("One"); err != nil {
+		t.Fatalf("open short dropdown failed: %v", err)
+	}
+	shortTT.Advance(220 * time.Millisecond)
+	shortTT.Frame()
+	var shortPopup ui.AccessInfo
+	shortFound := false
+	for _, a := range shortTT.AccessAll() {
+		if a.Bounds.Y > 40 && a.Bounds.W >= 160 && a.Selectable {
+			shortPopup = a
+			shortFound = true
+			break
+		}
+	}
+	if !shortFound {
+		t.Fatalf("expected short dropdown popup container in access tree")
+	}
+	if shortPopup.Bounds.H > 120 {
+		t.Fatalf("expected short dropdown to fit 3 options (<120px), got %.2f", shortPopup.Bounds.H)
+	}
+
+	assertCleanReactiveGraph(t, tt)
+	assertCleanReactiveGraph(t, shortTT)
+}
+
+func TestDirectionalOverlayFlip(t *testing.T) {
+	sel := ui.NewSignal(0)
+	opts := []string{"Alpha", "Beta", "Gamma", "Delta"}
+	popOpen := ui.NewSignal(false)
+
+	tt := ui.NewTester(func() {
+		theme.Apply(theme.Dark(theme.PresetLavender))
+		ui.Box().Style(s.Width(600), s.Height(300), s.Position(s.Relative)).Children(func() {
+			ui.Row().Style(s.Position(s.Absolute), s.Left(40), s.Top(250), s.Gap(20)).Children(func() {
+				yui.Dropdown(sel, opts).Width(160)
+				btn := yui.DangerButton("Delete").OnClick(func() { popOpen.Set(true) })
+				yui.Popconfirm(btn.Element(), popOpen, "Sure?")
+			})
+		})
+	}, 600, 300)
+	defer tt.Close()
+
+	// Flipped Dropdown (SideBottom -> SideTop): enter Y slides upward (positive dy) identically on reopen.
+	var ddDY [2]float32
+	for attempt := 0; attempt < 2; attempt++ {
+		tt.Frame()
+		if err := tt.Click("Alpha"); err != nil {
+			t.Fatalf("attempt %d: open dropdown failed: %v", attempt+1, err)
+		}
+		openInfo, ok := tt.AccessNamed("Gamma")
+		if !ok {
+			t.Fatalf("attempt %d: dropdown item Gamma missing", attempt+1)
+		}
+		tt.Advance(220 * time.Millisecond)
+		tt.Frame()
+		restInfo, _ := tt.AccessNamed("Gamma")
+		ddDY[attempt] = openInfo.Bounds.Y - restInfo.Bounds.Y
+		tt.Key(0, ui.KeyEscape)
+		tt.Advance(200 * time.Millisecond)
+	}
+	if ddDY[0] <= 0.5 || ddDY[1] <= 0.5 {
+		t.Fatalf("expected flipped Dropdown to slide in from below (positive dy), got open1=%.2f open2=%.2f", ddDY[0], ddDY[1])
+	}
+	if math.Abs(float64(ddDY[0]-ddDY[1])) > 0.1 {
+		t.Fatalf("expected identical flip motion on reopen, got open1=%.2f open2=%.2f", ddDY[0], ddDY[1])
+	}
+
+	// Popconfirm (SideTop) also produces identical motion across repeated opens.
+	var pcDY [2]float32
+	for attempt := 0; attempt < 2; attempt++ {
+		tt.Frame()
+		if err := tt.Click("Delete"); err != nil {
+			t.Fatalf("attempt %d: open popconfirm failed: %v", attempt+1, err)
+		}
+		openInfo, ok := tt.AccessNamed("Sure?")
+		if !ok {
+			t.Fatalf("attempt %d: popconfirm title Sure? missing", attempt+1)
+		}
+		tt.Advance(220 * time.Millisecond)
+		tt.Frame()
+		restInfo, _ := tt.AccessNamed("Sure?")
+		pcDY[attempt] = openInfo.Bounds.Y - restInfo.Bounds.Y
+		tt.Key(0, ui.KeyEscape)
+		tt.Advance(200 * time.Millisecond)
+	}
+	if math.Abs(float64(pcDY[0]-pcDY[1])) > 0.1 {
+		t.Fatalf("Popconfirm motion inverted on reopen: open1 dy=%.2f, open2 dy=%.2f", pcDY[0], pcDY[1])
+	}
+
+	assertCleanReactiveGraph(t, tt)
 }

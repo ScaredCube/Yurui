@@ -319,6 +319,7 @@ func NumberInput(value *ui.Signal[float64], lo, hi, step float64) *NumberInputEl
 
 					ni.ti = ui.TextInputBase(textSig)
 					ni.ti.
+						InputMethod(false).
 						FocusRing(false).
 						Disabled(ni.disabled).
 						Label(func() string { return ni.labelFn.Get()() })

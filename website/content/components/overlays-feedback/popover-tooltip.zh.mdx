@@ -103,3 +103,5 @@ func main() {
 ### 方法
 
 - `PopoverScope: .Width(px) / .Padding(...) / .Frosted() / .Close() / .Panel()`
+
+> 可通过 `ui.Placement{SwallowOutside: true}` 让 `Popover` 吞掉关闭时的外部点击（默认 `false`）。`Popover` 与 `Tooltip` 均使用带 `Flip: true` 的方向性滑入动画，自动翻转时会从正确的一侧滑入。

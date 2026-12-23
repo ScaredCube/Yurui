@@ -71,6 +71,8 @@ type demoApp struct {
 	radioChannel *ui.Signal[string]
 	runtimeIdx   *ui.Signal[int]
 	densityIdx   *ui.Signal[int]
+	tzIdx        *ui.Signal[int]
+	comboTZ      *ui.Signal[string]
 
 	sliderVolume  *ui.Signal[float64]
 	sliderQuality *ui.Signal[float64]
@@ -290,6 +292,8 @@ func newDemoApp(story string, dark bool, preset theme.Preset, contrast theme.Con
 		radioChannel: ui.NewSignal("stable"),
 		runtimeIdx:   ui.NewSignal(0),
 		densityIdx:   ui.NewSignal(1),
+		tzIdx:        ui.NewSignal(17),
+		comboTZ:      ui.NewSignal("Asia/Shanghai"),
 
 		sliderVolume:  ui.NewSignal(64.0),
 		sliderQuality: ui.NewSignal(60.0),

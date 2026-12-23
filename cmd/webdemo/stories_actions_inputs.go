@@ -290,12 +290,23 @@ func (a *demoApp) storyRadioDropdown() {
 	})
 
 	a.sectionBlock("Dropdown", func() {
+		timezones := []string{
+			"UTC", "America/New_York", "America/Chicago", "America/Denver",
+			"America/Los_Angeles", "America/Toronto", "America/Sao_Paulo",
+			"Europe/London", "Europe/Paris", "Europe/Berlin", "Europe/Amsterdam",
+			"Europe/Zurich", "Europe/Stockholm", "Asia/Dubai", "Asia/Kolkata",
+			"Asia/Bangkok", "Asia/Singapore", "Asia/Shanghai", "Asia/Tokyo",
+			"Asia/Seoul", "Australia/Sydney", "Pacific/Auckland",
+		}
 		ui.Row().Style(s.Align(s.Center), s.Wrap(true), s.Gap(12)).Children(func() {
 			yui.Dropdown(a.runtimeIdx, []string{"WebGL 2", "Direct3D 11", "Metal", "OpenGL"}).
 				Icon(yui.IconPanelTop()).
 				Width(180)
 			yui.Dropdown(a.densityIdx, []string{"Compact (28px)", "Default (32px)", "Roomy (38px)"}).
 				Width(190)
+			yui.Dropdown(a.tzIdx, timezones).
+				Icon(yui.IconClock()).
+				Width(220)
 			yui.Dropdown(a.densityIdx, []string{"Locked"}).Disabled(true).Width(120)
 		})
 	})

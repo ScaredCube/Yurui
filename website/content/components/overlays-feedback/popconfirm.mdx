@@ -29,3 +29,9 @@ yui.ConfirmDialog(dlgOpen, "Reset Workspace", "All temporary layouts will be cle
 	yui.ShowToast("Reset", "Workspace reset.", yui.ToneWarning)
 }).ConfirmText("Reset")
 ```
+
+## API Reference
+
+- `Popconfirm: .Description(any) / .ConfirmText(any) / .CancelText(any) / .Tone(Tone) / .Icon(any)`
+- `Popconfirm: .Loading(any) / .AutoClose(bool) / .SwallowOutside(bool)` (defaults to `true`)
+- `Popconfirm: .Width(px) / .Frosted() / .OnConfirm(func()) / .OnCancel(func())`

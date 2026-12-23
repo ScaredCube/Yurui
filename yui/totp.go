@@ -78,6 +78,7 @@ func TOTPInput(value *ui.Signal[string], digits ...int) *TOTPInputEl {
 	})
 
 	el.otc.
+		Autofill(ui.AutofillOneTimeCode).
 		Masked(el.masked).
 		OnComplete(func(code string) {
 			popAnim.Play([]ui.Keyframe{
@@ -167,6 +168,14 @@ func (el *TOTPInputEl) Size(sz ControlSize) *TOTPInputEl {
 // Accepts bool, func() bool, or ui.Reader[bool].
 func (el *TOTPInputEl) Masked(v any) *TOTPInputEl {
 	el.maskedFn.Set(anyBoolGetter(v))
+	return el
+}
+
+// Autofill sets what the system offers to fill the field with.
+// Defaults to ui.AutofillOneTimeCode (e.g. SMS/system verification codes);
+// pass ui.AutofillNone for user-chosen PINs that should not trigger autofill.
+func (el *TOTPInputEl) Autofill(k ui.AutofillKind) *TOTPInputEl {
+	el.otc.Autofill(k)
 	return el
 }
 

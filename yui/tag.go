@@ -522,9 +522,10 @@ type TagInputEl struct {
 	placeholder  *ui.Signal[func() string]
 	labelFn      *ui.Signal[func() string]
 	suggestFn    *ui.Signal[func() []string]
-	allowCustom  *ui.Signal[bool]
-	allowDup     *ui.Signal[bool]
-	maxTags      *ui.Signal[int]
+	allowCustom    *ui.Signal[bool]
+	allowDup       *ui.Signal[bool]
+	swallowOutside *ui.Signal[bool]
+	maxTags        *ui.Signal[int]
 	delimiters   []rune
 	validateFn   func(string) bool
 	onChangeFn   func([]string)
@@ -553,9 +554,10 @@ func TagInput(tags *ui.Signal[[]string]) *TagInputEl {
 		placeholder: ui.NewSignalFunc(func() string { return locSig.Get().AddTagPlaceholder }, nil).OwnedWrite(),
 		labelFn:     ui.NewSignalFunc(func() string { return "" }, nil).OwnedWrite(),
 		suggestFn:   ui.NewSignalFunc(func() []string { return nil }, nil).OwnedWrite(),
-		allowCustom: ui.NewSignal(true).OwnedWrite(),
-		allowDup:    ui.NewSignal(false).OwnedWrite(),
-		maxTags:     ui.NewSignal(0).OwnedWrite(),
+		allowCustom:    ui.NewSignal(true).OwnedWrite(),
+		allowDup:       ui.NewSignal(false).OwnedWrite(),
+		swallowOutside: ui.NewSignal(false).OwnedWrite(),
+		maxTags:        ui.NewSignal(0).OwnedWrite(),
 		delimiters:  []rune{',', '，'},
 	}
 	ti.disabled = ui.NewMemo(func() bool { return ti.disabledFn.Get()() })
@@ -899,88 +901,91 @@ func TagInput(tags *ui.Signal[[]string]) *TagInputEl {
 		})
 
 	// Suggestion autocomplete popover
-	ui.PopoverBase(ti.box, popOpen, func(panel ui.Element) {
-		panel.Style(
-			s.MinWidth(180),
-			s.MaxHeight(220),
-			s.Padding(4),
-			s.Gap(2),
-			s.BorderWidth(1),
-			s.Overflow(s.ClipY),
-			motion.OverlayTransition(),
-			s.Dynamic(func() s.Attr {
-				tok := tokSig.Get()
-				return s.Of(
-					s.Radius(tok.Radius.Container),
-					s.Background(tok.BgElevated),
-					s.BorderColor(tok.BorderSubtle),
-					s.Shadow(s.BoxShadow{Y: 8, Blur: 24, Color: tok.ShadowOverlay}),
-				)
-			}),
-		).Children(func() {
-			Scroll().Style(s.Width(s.Fill), s.MaxHeight(210)).Children(func() {
-				ui.Column().Style(s.Width(s.Fill), s.Gap(2)).Children(func() {
-					ui.Show(func() bool { return len(filteredSuggestions.Get()) == 0 }, func() {
-						ui.Text(func() string { return locSig.Get().NoMatchingTags }).Style(
-							s.Padding(6, 10),
-							s.Dynamic(func() s.Attr {
-								tok := tokSig.Get()
-								return s.Of(s.FontSize(tok.Type.Caption), s.TextColor(tok.TextDisabled))
-							}),
-						)
-					})
-					ui.For(filteredSuggestions, func(s string) string { return s }, func(opt string) {
-						ui.ButtonBase().
-							TabStop(false).
-							KeepFocus().
-							OnClick(func() {
-								if addTag(opt) {
-									draft.Set("")
-									highlightIdx.Set(0)
-									userNavigated.Set(false)
-									if ti.ti != nil {
-										ti.ti.Focus()
-									}
-								}
-							}).
-							Style(
-								s.Width(s.Fill),
-								s.Height(28),
-								s.PaddingX(8),
-								s.Align(s.Center),
-								s.Justify(s.Start),
-								s.Cursor(s.CursorPointer),
-								motion.ColorTransition(),
+	ui.DynamicOn(ti.swallowOutside.Get, func(swallow bool) {
+		ui.PopoverBase(ti.box, popOpen, func(panel ui.Element) {
+			panel.Style(
+				s.MinWidth(180),
+				s.MaxHeight(220),
+				s.Padding(4),
+				s.Gap(2),
+				s.BorderWidth(1),
+				s.Overflow(s.ClipY),
+				motion.OverlayTransition(),
+				s.Dynamic(func() s.Attr {
+					tok := tokSig.Get()
+					return s.Of(
+						s.Radius(tok.Radius.Container),
+						s.Background(tok.BgElevated),
+						s.BorderColor(tok.BorderSubtle),
+						s.Shadow(s.BoxShadow{Y: 8, Blur: 24, Color: tok.ShadowOverlay}),
+					)
+				}),
+			).Children(func() {
+				Scroll().Style(s.Width(s.Fill), s.MaxHeight(210)).Children(func() {
+					ui.Column().Style(s.Width(s.Fill), s.Gap(2)).Children(func() {
+						ui.Show(func() bool { return len(filteredSuggestions.Get()) == 0 }, func() {
+							ui.Text(func() string { return locSig.Get().NoMatchingTags }).Style(
+								s.Padding(6, 10),
 								s.Dynamic(func() s.Attr {
 									tok := tokSig.Get()
-									sugs := filteredSuggestions.Get()
-									hi := highlightIdx.Get()
-									active := userNavigated.Get() && hi >= 0 && hi < len(sugs) && sugs[hi] == opt
-									bg := s.Transparent
-									if active {
-										bg = tok.BgHover
-									}
-									return s.Of(
-										s.Radius(tok.Radius.Control),
-										s.Background(bg),
-										s.Hover(s.Background(tok.BgHover)),
-									)
+									return s.Of(s.FontSize(tok.Type.Caption), s.TextColor(tok.TextDisabled))
 								}),
-							).
-							Children(func() {
-								ui.Text(opt).Style(
-									s.SingleLine(true),
+							)
+						})
+						ui.For(filteredSuggestions, func(s string) string { return s }, func(opt string) {
+							ui.ButtonBase().
+								TabStop(false).
+								KeepFocus().
+								OnClick(func() {
+									if addTag(opt) {
+										draft.Set("")
+										highlightIdx.Set(0)
+										userNavigated.Set(false)
+										if ti.ti != nil {
+											ti.ti.Focus()
+										}
+									}
+								}).
+								Style(
+									s.Width(s.Fill),
+									s.Height(28),
+									s.PaddingX(8),
+									s.Align(s.Center),
+									s.Justify(s.Start),
+									s.Cursor(s.CursorPointer),
+									motion.ColorTransition(),
 									s.Dynamic(func() s.Attr {
 										tok := tokSig.Get()
-										return s.Of(s.FontSize(tok.Type.Body), s.TextColor(tok.TextPrimary))
+										sugs := filteredSuggestions.Get()
+										hi := highlightIdx.Get()
+										active := userNavigated.Get() && hi >= 0 && hi < len(sugs) && sugs[hi] == opt
+										hoverBg := overlayHoverBg(tok)
+										bg := s.Transparent
+										if active {
+											bg = hoverBg
+										}
+										return s.Of(
+											s.Radius(tok.Radius.Control),
+											s.Background(bg),
+											s.Hover(s.Background(hoverBg)),
+										)
 									}),
-								)
-							})
+								).
+								Children(func() {
+									ui.Text(opt).Style(
+										s.SingleLine(true),
+										s.Dynamic(func() s.Attr {
+											tok := tokSig.Get()
+											return s.Of(s.FontSize(tok.Type.Body), s.TextColor(tok.TextPrimary))
+										}),
+									)
+								})
+						})
 					})
 				})
 			})
-		})
-	}, ui.Placement{Side: ui.SideBottom, Align: s.Start, Offset: 4})
+		}, ui.Placement{Side: ui.SideBottom, Align: s.Start, Offset: 4, SwallowOutside: swallow})
+	})
 
 	return ti
 }
@@ -1011,6 +1016,13 @@ func (ti *TagInputEl) AllowCustom(allow bool) *TagInputEl {
 // AllowDuplicates controls whether duplicate tag strings are permitted.
 func (ti *TagInputEl) AllowDuplicates(allow bool) *TagInputEl {
 	ti.allowDup.Set(allow)
+	return ti
+}
+
+// SwallowOutside controls whether a press outside the suggestion popover that
+// dismisses it is swallowed instead of passing through (defaults to false).
+func (ti *TagInputEl) SwallowOutside(swallow bool) *TagInputEl {
+	ti.swallowOutside.Set(swallow)
 	return ti
 }
 

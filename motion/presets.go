@@ -113,18 +113,27 @@ func ColorTransition() s.Attr {
 	})
 }
 
-// OverlayTransition returns a crisp 140ms scale + fade entrance/exit
-// transition for anchored dropdowns, menus, and popovers.
-// Uses symmetric scale rather than directional Y offset so reused overlay
-// layers never animate backwards when auto-flipped by MyGo v1.0.0-beta.14.
+// OverlayTransition returns a crisp 140ms directional slide + fade entrance/exit
+// transition for bottom-anchored dropdowns, menus, and popovers.
 func OverlayTransition() s.Attr {
 	return OverlayTransitionSide(ui.SideBottom)
 }
 
-// OverlayTransitionSide returns a crisp 140ms scale + fade entrance/exit
-// transition for anchored overlays. It avoids directional translation that can
-// invert on repeated opens due to stale Flip state in MyGo v1.0.0-beta.14.
-func OverlayTransitionSide(_ ui.Side) s.Attr {
+// OverlayTransitionSide returns a crisp 140ms directional slide + fade
+// entrance/exit transition along side, mirrored automatically by MyGo Flip
+// when the overlay flips to the opposite side.
+func OverlayTransitionSide(side ui.Side) s.Attr {
+	var enterExit s.Attr
+	switch side {
+	case ui.SideTop:
+		enterExit = s.Of(s.Y(4), s.Opacity(0))
+	case ui.SideLeft:
+		enterExit = s.Of(s.X(4), s.Opacity(0))
+	case ui.SideRight:
+		enterExit = s.Of(s.X(-4), s.Opacity(0))
+	default: // ui.SideBottom
+		enterExit = s.Of(s.Y(-4), s.Opacity(0))
+	}
 	return s.Of(
 		ui.Animate(&ui.Transition{
 			Animation: ui.Animation{
@@ -135,9 +144,10 @@ func OverlayTransitionSide(_ ui.Side) s.Attr {
 			ExitEase:     ui.EaseIn,
 			Opacity:      true,
 			Pose:         true,
+			Flip:         true,
 		}),
-		s.Enter(s.Scale(0.96), s.Opacity(0)),
-		s.Exit(s.Scale(0.97), s.Opacity(0)),
+		s.Enter(enterExit),
+		s.Exit(enterExit),
 	)
 }
 
@@ -236,14 +246,25 @@ func DialogBackdropTransition() s.Attr {
 	)
 }
 
-// TooltipTransition returns a fast micro-scale fade for hover tooltips.
+// TooltipTransition returns a fast micro-slide fade for hover tooltips.
 func TooltipTransition() s.Attr {
 	return TooltipTransitionSide(ui.SideTop)
 }
 
-// TooltipTransitionSide returns a fast micro-scale fade for hover tooltips,
-// avoiding directional Flip inversion on reused tooltip layers.
-func TooltipTransitionSide(_ ui.Side) s.Attr {
+// TooltipTransitionSide returns a fast 3px/2px directional micro-slide fade for
+// hover tooltips, mirrored automatically by MyGo Flip when flipped.
+func TooltipTransitionSide(side ui.Side) s.Attr {
+	var enter, exit s.Attr
+	switch side {
+	case ui.SideBottom:
+		enter, exit = s.Of(s.Y(-3), s.Opacity(0)), s.Of(s.Y(-2), s.Opacity(0))
+	case ui.SideLeft:
+		enter, exit = s.Of(s.X(3), s.Opacity(0)), s.Of(s.X(2), s.Opacity(0))
+	case ui.SideRight:
+		enter, exit = s.Of(s.X(-3), s.Opacity(0)), s.Of(s.X(-2), s.Opacity(0))
+	default: // ui.SideTop
+		enter, exit = s.Of(s.Y(3), s.Opacity(0)), s.Of(s.Y(2), s.Opacity(0))
+	}
 	return s.Of(
 		ui.Animate(&ui.Transition{
 			Animation: ui.Animation{
@@ -254,9 +275,10 @@ func TooltipTransitionSide(_ ui.Side) s.Attr {
 			ExitEase:     ui.EaseIn,
 			Opacity:      true,
 			Pose:         true,
+			Flip:         true,
 		}),
-		s.Enter(s.Scale(0.95), s.Opacity(0)),
-		s.Exit(s.Scale(0.96), s.Opacity(0)),
+		s.Enter(enter),
+		s.Exit(exit),
 	)
 }
 

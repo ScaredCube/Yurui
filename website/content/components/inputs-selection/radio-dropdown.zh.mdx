@@ -101,3 +101,5 @@ func main() {
 
 - `RadioGroup: .Row() / .Gap(px) / .Label(string)`
 - `Dropdown: .Icon(svg) / .Mono() / .OptionColor(func(int) s.Color) / .Width(px) / .Size(sz)`
+
+> 展开时箭头会平滑旋转 `180°`，浮层高度上限为 `240px`，选项较多时会在内部 `yui.Scroll()` 视口中滚动。由于 MyGo `v1.0.0-beta.15` 的 `ui.SelectBaseOpen` 无条件启用了 `layerSwallow`，点击下拉浮层外部关闭时总是会吞掉该次点击。

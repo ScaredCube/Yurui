@@ -224,6 +224,14 @@ func (a *demoApp) storyTags() {
 func (a *demoApp) storyCombobox() {
 	preset := ui.NewSignal("Lavender")
 	backend := ui.NewSignal("WebGL 2")
+	timezones := []string{
+		"UTC", "America/New_York", "America/Chicago", "America/Denver",
+		"America/Los_Angeles", "America/Toronto", "America/Sao_Paulo",
+		"Europe/London", "Europe/Paris", "Europe/Berlin", "Europe/Amsterdam",
+		"Europe/Zurich", "Europe/Stockholm", "Asia/Dubai", "Asia/Kolkata",
+		"Asia/Bangkok", "Asia/Singapore", "Asia/Shanghai", "Asia/Tokyo",
+		"Asia/Seoul", "Australia/Sydney", "Pacific/Auckland",
+	}
 
 	a.sectionBlock("Combobox", func() {
 		ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Gap(16)).Children(func() {
@@ -239,6 +247,12 @@ func (a *demoApp) storyCombobox() {
 					Placeholder("Backend...").
 					Label("Backend").
 					Width(220)
+			})
+			yui.Field("Scrollable (22 items)", "", false, func() {
+				yui.Combobox(a.comboTZ, timezones).
+					Placeholder("Search timezone...").
+					Label("Timezone").
+					Width(240)
 			})
 		})
 	})

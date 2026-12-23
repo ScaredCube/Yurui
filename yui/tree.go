@@ -421,13 +421,13 @@ func TreeView[T any, K comparable, V ui.ListValue[T]](
 						Duration: 200 * time.Millisecond,
 						Bounce:   0,
 					},
-				})
-			tv.tree.Style(
-				s.Width(s.Fill),
-				s.Grow(1),
-				s.MinHeight(0),
-				s.Padding(4),
-			)
+				}).
+				Style(
+					s.Width(s.Fill),
+					s.Grow(1),
+					s.MinHeight(0),
+					s.Padding(4),
+				)
 		})
 
 	// Nested scroll guard without overwriting ui.TreeBase's internal wheel handler.

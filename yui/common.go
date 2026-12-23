@@ -303,6 +303,15 @@ func controlPaddingX(size ControlSize) float32 {
 	}
 }
 
+// overlayHoverBg returns a hover highlight color that contrasts cleanly against
+// tok.BgElevated (in dark mode presets, BgHover shares the same surface token as BgElevated).
+func overlayHoverBg(tok theme.Tokens) s.Color {
+	if tok.IsDark {
+		return tok.BgPressed
+	}
+	return tok.BgHover
+}
+
 func toneColors(tok theme.Tokens, tone Tone) (accent, tintBg, border, fg s.Color) {
 	switch tone {
 	case ToneAccent:

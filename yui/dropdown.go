@@ -198,22 +198,29 @@ func Dropdown(selected *ui.Signal[int], options []string) *DropdownEl {
 						s.Width(14),
 						s.Height(14),
 						s.NoShrink(true),
+						s.Origin(0.5, 0.5),
+						collapsibleChevronTransition,
 						s.Dynamic(func() s.Attr {
 							tok := tokSig.Get()
+							deg := float32(0)
+							if open.Get() {
+								deg = 180
+							}
 							fg := tok.TextSecondary
 							if d.disabled.Get() {
 								fg = tok.TextDisabled
 							}
-							return s.TextColor(fg)
+							return s.Of(s.Rotate(deg), s.TextColor(fg))
 						}),
 					)
 				})
 
 			sel.Popup(func(panel ui.Element) {
 				panel.Style(
+					s.MaxHeight(240),
 					s.Padding(4),
-					s.Gap(2),
 					s.BorderWidth(1),
+					s.Overflow(s.ClipY),
 					motion.OverlayTransition(),
 					s.Dynamic(func() s.Attr {
 						tok := tokSig.Get()
@@ -231,57 +238,64 @@ func Dropdown(selected *ui.Signal[int], options []string) *DropdownEl {
 					}),
 				)
 
-				for i, opt := range options {
-					idx := i
-					item := sel.Item(idx)
-					// Do NOT overwrite OnFocus on item; SelectParts tracks highlight via OnFocus.
-					item.Label(opt).Style(
-						s.Height(28),
-						s.PaddingX(8),
-						s.Justify(s.SpaceBetween),
-						s.Align(s.Center),
-						s.Cursor(s.CursorPointer),
-						s.Dynamic(func() s.Attr {
-							tok := tokSig.Get()
-							return s.Of(
-								s.Gap(tok.Space.MD),
-								s.Radius(tok.Radius.Control),
-								s.Focused(s.Background(tok.BgHover)),
-							)
-						}),
-					).Children(func() {
-						ui.Text(opt).Style(
-							s.SingleLine(true),
-							s.Dynamic(func() s.Attr {
-								tok := tokSig.Get()
-								fg := tok.TextPrimary
-								fw := s.Regular
-								if selected != nil && selected.Get() == idx {
-									fw = s.Semibold
-								}
-								if fn := d.optionColorFn.Get(); fn != nil {
-									if col := fn(idx); col.IsSet() {
-										fg = col
-										fw = s.Semibold
-									}
-								}
-								font := ""
-								if d.mono.Get() {
-									font = tok.MonoFont()
-								}
-								return s.Of(s.FontSize(tok.Type.Body), s.TextColor(fg), s.FontWeight(fw), s.Font(font))
-							}),
-						)
-						ui.Show(func() bool { return selected != nil && selected.Get() == idx }, func() {
-							ui.Icon(IconCheck()).Style(
-								s.Width(14),
-								s.Height(14),
-								s.NoShrink(true),
-								s.Dynamic(func() s.Attr { return s.TextColor(tokSig.Get().Accent) }),
-							)
-						})
+				Scroll().Style(s.Width(s.Fill), s.MaxHeight(230)).Children(func() {
+					ui.Column().Style(s.Width(s.Fill), s.Gap(2)).Children(func() {
+						for i, opt := range options {
+							idx := i
+							item := sel.Item(idx)
+							// Do NOT overwrite OnFocus on item; SelectParts tracks highlight via OnFocus.
+							item.Label(opt).Style(
+								s.Height(28),
+								s.PaddingX(8),
+								s.Justify(s.SpaceBetween),
+								s.Align(s.Center),
+								s.Cursor(s.CursorPointer),
+								motion.ColorTransition(),
+								s.Dynamic(func() s.Attr {
+									tok := tokSig.Get()
+									return s.Of(
+										s.Gap(tok.Space.MD),
+										s.Radius(tok.Radius.Control),
+										s.Background(s.Transparent),
+										s.Focused(s.Background(overlayHoverBg(tok))),
+									)
+								}),
+							).Children(func() {
+								ui.Text(opt).Style(
+									s.SingleLine(true),
+									s.Dynamic(func() s.Attr {
+										tok := tokSig.Get()
+										fg := tok.TextPrimary
+										fw := s.Regular
+										if selected != nil && selected.Get() == idx {
+											fg = tok.Accent
+											fw = s.Semibold
+										}
+										if fn := d.optionColorFn.Get(); fn != nil {
+											if col := fn(idx); col.IsSet() {
+												fg = col
+												fw = s.Semibold
+											}
+										}
+										font := ""
+										if d.mono.Get() {
+											font = tok.MonoFont()
+										}
+										return s.Of(s.FontSize(tok.Type.Body), s.TextColor(fg), s.FontWeight(fw), s.Font(font))
+									}),
+								)
+								ui.Show(func() bool { return selected != nil && selected.Get() == idx }, func() {
+									ui.Icon(IconCheck()).Style(
+										s.Width(14),
+										s.Height(14),
+										s.NoShrink(true),
+										s.Dynamic(func() s.Attr { return s.TextColor(tokSig.Get().Accent) }),
+									)
+								})
+							})
+						}
 					})
-				}
+				})
 			})
 		})
 

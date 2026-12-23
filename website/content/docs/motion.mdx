@@ -55,7 +55,9 @@ ui.Box().Style(
 
 - `motion.ColorTransition()` — smooth hover/focus color shifts
 - `motion.ListItemTransition()` — enter/exit transitions for dynamic list rows
-- `motion.OverlayTransition()` / `motion.TooltipTransition()` / `motion.ToastTransition()`
+- `motion.OverlayTransition()` / `motion.OverlayTransitionSide(side)` — directional slide + fade for anchored overlays (automatically mirrored via `Flip: true` when auto-flipped)
+- `motion.TooltipTransition()` / `motion.TooltipTransitionSide(side)` — fast directional micro-slide fade for hover tooltips (with `Flip: true`)
+- `motion.ToastTransition()` — spring entrance and collapse-fade exit for toast notifications
 - `motion.DialogPanelTransition()` / `motion.DialogBackdropTransition()`
 - `motion.DrawerPanelTransition(enterXPercent, enterYPercent)`
 - `motion.SidebarWidthTransition()`

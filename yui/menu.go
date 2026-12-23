@@ -18,7 +18,8 @@ type MenuScope struct {
 }
 
 // ContextMenu attaches a right-click / Shift+F10 context menu to target while open is true.
-func ContextMenu(target ui.Element, open *ui.Signal[bool], fn func(m *MenuScope)) {
+// Optional place configures placement and SwallowOutside (defaults to false).
+func ContextMenu(target ui.Element, open *ui.Signal[bool], fn func(m *MenuScope), place ...ui.Placement) {
 	tokSig := theme.Signal()
 	parts := ui.ContextMenuBase(target, open)
 	parts.Popup(func(panel ui.Element) {
@@ -61,7 +62,7 @@ func ContextMenu(target ui.Element, open *ui.Signal[bool], fn func(m *MenuScope)
 				tokSig:  tokSig,
 			})
 		}
-	})
+	}, place...)
 }
 
 // Item adds a standard clickable menu item.
@@ -93,7 +94,7 @@ func (m *MenuScope) ItemIconShortcut(icon *ui.SVG, label, shortcut string, onCli
 			tok := m.tokSig.Get()
 			return s.Of(
 				s.Radius(tok.Radius.Control),
-				s.Focused(s.Background(tok.BgHover)),
+				s.Focused(s.Background(overlayHoverBg(tok))),
 			)
 		}),
 	)

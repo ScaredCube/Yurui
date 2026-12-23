@@ -101,3 +101,5 @@ func main() {
 
 - `RadioGroup: .Row() / .Gap(px) / .Label(string)`
 - `Dropdown: .Icon(svg) / .Mono() / .OptionColor(func(int) s.Color) / .Width(px) / .Size(sz)`
+
+> The dropdown chevron smoothly rotates `180°` while open, and the popup caps its height at `240px` with an inner `yui.Scroll()` viewport for long option lists. Because `ui.SelectBaseOpen` unconditionally sets `layerSwallow` in MyGo `v1.0.0-beta.15`, presses outside an open dropdown are always swallowed on dismissal.

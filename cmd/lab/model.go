@@ -77,6 +77,8 @@ type labApp struct {
 	inputTags    *ui.Signal[[]string]
 	comboVal     *ui.Signal[string]
 	comboCustom  *ui.Signal[string]
+	comboTZ      *ui.Signal[string]
+	tzIdx        *ui.Signal[int]
 
 	swSmall      *ui.Signal[bool]
 	swMedium     *ui.Signal[bool]
@@ -253,6 +255,8 @@ func newLabApp() *labApp {
 		inputTags:    ui.NewSignalFunc([]string{"design-system", "v0.5"}, nil),
 		comboVal:     ui.NewSignal("Lavender"),
 		comboCustom:  ui.NewSignal("Direct3D 11"),
+		comboTZ:      ui.NewSignal("Asia/Shanghai"),
+		tzIdx:        ui.NewSignal(17),
 
 		swSmall:      ui.NewSignal(false),
 		swMedium:     ui.NewSignal(true),

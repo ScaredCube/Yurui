@@ -19,6 +19,7 @@ type PopoverScope struct {
 
 // Popover renders a floating panel anchored to anchor while open is true.
 // Clicking outside or pressing Escape closes the popover automatically.
+// Optional place configures placement and SwallowOutside (defaults to false).
 func Popover(anchor ui.Element, open *ui.Signal[bool], fn func(p *PopoverScope), place ...ui.Placement) {
 	if len(place) == 0 {
 		place = []ui.Placement{{Side: ui.SideBottom, Align: s.Start, Offset: 6}}

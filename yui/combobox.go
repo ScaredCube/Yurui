@@ -18,10 +18,11 @@ type ComboboxEl struct {
 	cb          *ui.ComboboxParts
 	selected    *ui.Signal[string]
 	text        *ui.Signal[string]
-	size        *ui.Signal[ControlSize]
-	allowCustom *ui.Signal[bool]
-	clearable   *ui.Signal[bool]
-	disabledFn  *ui.Signal[func() bool]
+	size           *ui.Signal[ControlSize]
+	allowCustom    *ui.Signal[bool]
+	clearable      *ui.Signal[bool]
+	swallowOutside *ui.Signal[bool]
+	disabledFn     *ui.Signal[func() bool]
 	invalidFn   *ui.Signal[func() bool]
 	placeholder *ui.Signal[func() string]
 	emptyFn     *ui.Signal[func() string]
@@ -63,10 +64,11 @@ func Combobox[V ui.ListValue[string]](selected *ui.Signal[string], options V) *C
 	c := &ComboboxEl{
 		selected:    selected,
 		text:        text,
-		size:        ui.NewSignal(SizeMD).OwnedWrite(),
-		allowCustom: ui.NewSignal(false).OwnedWrite(),
-		clearable:   ui.NewSignal(true).OwnedWrite(),
-		disabledFn:  ui.NewSignalFunc(func() bool { return false }, nil).OwnedWrite(),
+		size:           ui.NewSignal(SizeMD).OwnedWrite(),
+		allowCustom:    ui.NewSignal(false).OwnedWrite(),
+		clearable:      ui.NewSignal(true).OwnedWrite(),
+		swallowOutside: ui.NewSignal(false).OwnedWrite(),
+		disabledFn:     ui.NewSignalFunc(func() bool { return false }, nil).OwnedWrite(),
 		invalidFn:   ui.NewSignalFunc(func() bool { return false }, nil).OwnedWrite(),
 		placeholder: ui.NewSignalFunc(func() string { return locSig.Get().SelectPlaceholder }, nil).OwnedWrite(),
 		emptyFn:     ui.NewSignalFunc(func() string { return locSig.Get().NoMatches }, nil).OwnedWrite(),
@@ -305,98 +307,92 @@ func Combobox[V ui.ListValue[string]](selected *ui.Signal[string], options V) *C
 		return matchComboboxOptions(all, cb.Filter())
 	}, slices.Equal)
 
-	cb.Popup(func(panel ui.Element) {
-		panel.Style(
-			s.MinWidth(180),
-			s.MaxHeight(240),
-			s.Padding(4),
-			s.BorderWidth(1),
-			s.Overflow(s.ClipY),
-			motion.OverlayTransition(),
-			s.Dynamic(func() s.Attr {
-				tok := tokSig.Get()
-				return s.Of(
-					s.Radius(tok.Radius.Container),
-					s.Background(tok.BgElevated),
-					s.BorderColor(tok.BorderSubtle),
-					s.Shadow(s.BoxShadow{Y: 8, Blur: 24, Color: tok.ShadowOverlay}),
-				)
-			}),
-		).Children(func() {
-			cb.Empty(func() {
-				ui.Text(func() string { return c.emptyFn.Get()() }).Style(
-					s.Padding(6, 10),
-					s.Dynamic(func() s.Attr {
-						tok := tokSig.Get()
-						return s.Of(s.FontSize(tok.Type.Caption), s.TextColor(tok.TextDisabled))
-					}),
-				)
-			})
-			Scroll().Style(s.Width(s.Fill), s.MaxHeight(230)).Children(func() {
-				ui.Column().Style(s.Width(s.Fill), s.Gap(2)).Children(func() {
-					ui.For(filtered, func(s string) string { return s }, func(opt string) {
-						item := cb.Item(opt)
-						item.
-							OnClick(func() { commitChoice(opt) }).
-							Style(
-								s.Width(s.Fill),
-								s.Height(30),
-								s.PaddingX(8),
-								s.Align(s.Center),
-								s.Justify(s.SpaceBetween),
-								s.Cursor(s.CursorPointer),
-								motion.ColorTransition(),
-								s.Dynamic(func() s.Attr {
-									tok := tokSig.Get()
-									isSel := selected != nil && selected.Get() == opt
-									bg := s.Transparent
-									if isSel {
-										mix := float32(0.88)
-										if tok.IsDark {
-											mix = 0.80
-										}
-										bg = cachedMixOklab(tok.Accent, tok.BgSurface, mix)
-									}
-									return s.Of(
-										s.Radius(tok.Radius.Control),
-										s.Background(bg),
-										s.Hover(s.Background(tok.BgHover)),
-										s.Checked(s.Background(tok.BgHover)),
-									)
-								}),
-							).
-							Children(func() {
-								ui.Text(opt).Style(
-									s.SingleLine(true),
-									s.Grow(1),
-									s.MinWidth(0),
+	ui.DynamicOn(c.swallowOutside.Get, func(swallow bool) {
+		cb.Popup(func(panel ui.Element) {
+			panel.Style(
+				s.MinWidth(180),
+				s.MaxHeight(240),
+				s.Padding(4),
+				s.BorderWidth(1),
+				s.Overflow(s.ClipY),
+				motion.OverlayTransition(),
+				s.Dynamic(func() s.Attr {
+					tok := tokSig.Get()
+					return s.Of(
+						s.Radius(tok.Radius.Container),
+						s.Background(tok.BgElevated),
+						s.BorderColor(tok.BorderSubtle),
+						s.Shadow(s.BoxShadow{Y: 8, Blur: 24, Color: tok.ShadowOverlay}),
+					)
+				}),
+			).Children(func() {
+				cb.Empty(func() {
+					ui.Text(func() string { return c.emptyFn.Get()() }).Style(
+						s.Padding(6, 10),
+						s.Dynamic(func() s.Attr {
+							tok := tokSig.Get()
+							return s.Of(s.FontSize(tok.Type.Caption), s.TextColor(tok.TextDisabled))
+						}),
+					)
+				})
+				Scroll().Style(s.Width(s.Fill), s.MaxHeight(230)).Children(func() {
+					ui.Column().Style(s.Width(s.Fill), s.Gap(2)).Children(func() {
+						ui.For(filtered, func(s string) string { return s }, func(opt string) {
+							item := cb.Item(opt)
+							item.
+								OnClick(func() { commitChoice(opt) }).
+								Style(
+									s.Width(s.Fill),
+									s.Height(30),
+									s.PaddingX(8),
+									s.Align(s.Center),
+									s.Justify(s.SpaceBetween),
+									s.Cursor(s.CursorPointer),
+									motion.ColorTransition(),
 									s.Dynamic(func() s.Attr {
 										tok := tokSig.Get()
-										isSel := selected != nil && selected.Get() == opt
-										fw := 400
-										fg := tok.TextPrimary
-										if isSel {
-											fw = 600
-											fg = tok.Accent
-										}
-										return s.Of(s.FontSize(tok.Type.Body), s.FontWeight(fw), s.TextColor(fg))
+										hoverBg := overlayHoverBg(tok)
+										return s.Of(
+											s.Radius(tok.Radius.Control),
+											s.Background(s.Transparent),
+											s.Hover(s.Background(hoverBg)),
+											s.Checked(s.Background(hoverBg)),
+										)
 									}),
-								)
-								ui.Show(func() bool { return selected != nil && selected.Get() == opt }, func() {
-									ui.Icon(IconCheck()).Style(
-										s.Width(13),
-										s.Height(13),
-										s.NoShrink(true),
-										s.MarginLeft(6),
-										s.Dynamic(func() s.Attr { return s.TextColor(tokSig.Get().Accent) }),
+								).
+								Children(func() {
+									ui.Text(opt).Style(
+										s.SingleLine(true),
+										s.Grow(1),
+										s.MinWidth(0),
+										s.Dynamic(func() s.Attr {
+											tok := tokSig.Get()
+											isSel := selected != nil && selected.Get() == opt
+											fw := 400
+											fg := tok.TextPrimary
+											if isSel {
+												fw = 600
+												fg = tok.Accent
+											}
+											return s.Of(s.FontSize(tok.Type.Body), s.FontWeight(fw), s.TextColor(fg))
+										}),
 									)
+									ui.Show(func() bool { return selected != nil && selected.Get() == opt }, func() {
+										ui.Icon(IconCheck()).Style(
+											s.Width(13),
+											s.Height(13),
+											s.NoShrink(true),
+											s.MarginLeft(6),
+											s.Dynamic(func() s.Attr { return s.TextColor(tokSig.Get().Accent) }),
+										)
+									})
 								})
-							})
+						})
 					})
 				})
 			})
-		})
-	}, ui.Placement{Side: ui.SideBottom, Align: s.Start, Offset: 4})
+		}, ui.Placement{Side: ui.SideBottom, Align: s.Start, Offset: 4, SwallowOutside: swallow})
+	})
 
 	return c
 }
@@ -410,6 +406,13 @@ func (c *ComboboxEl) AllowCustom(allow bool) *ComboboxEl {
 // Clearable toggles the inline clear (×) button (defaults to true).
 func (c *ComboboxEl) Clearable(on bool) *ComboboxEl {
 	c.clearable.Set(on)
+	return c
+}
+
+// SwallowOutside controls whether a press outside the popup that dismisses it
+// is swallowed instead of passing through (defaults to false).
+func (c *ComboboxEl) SwallowOutside(swallow bool) *ComboboxEl {
+	c.swallowOutside.Set(swallow)
 	return c
 }
 

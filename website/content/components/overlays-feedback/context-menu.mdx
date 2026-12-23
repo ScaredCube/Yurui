@@ -95,9 +95,11 @@ func main() {
 
 ### Constructors
 
-- `yui.ContextMenu(target ui.Element, open *ui.Signal[bool], fn func(m *MenuScope))`
+- `yui.ContextMenu(target ui.Element, open *ui.Signal[bool], fn func(m *MenuScope), place ...ui.Placement)`
 
 ### Methods
 
 - `MenuScope: .Section(title) / .Item(label, fn) / .ItemIcon(svg, label, fn)`
 - `.ItemIconShortcut(svg, label, shortcut, fn) / .DangerItemIcon(svg, label, fn) / .Separator()`
+
+> Optional `place` forwards `ui.Placement` (including `SwallowOutside`, which defaults to `false`) while preserving pointer-anchored positioning.

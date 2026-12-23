@@ -103,3 +103,5 @@ func main() {
 ### Methods
 
 - `PopoverScope: .Width(px) / .Padding(...) / .Frosted() / .Close() / .Panel()`
+
+> Pass `ui.Placement{SwallowOutside: true}` to `Popover` to consume the outside press that dismisses it (defaults to `false`). Both `Popover` and `Tooltip` use directional slide animations with `Flip: true` so auto-flipped layers animate from the correct edge.

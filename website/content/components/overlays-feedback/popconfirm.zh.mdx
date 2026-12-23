@@ -29,3 +29,9 @@ yui.ConfirmDialog(dlgOpen, "重置工作区", "所有临时布局将被清空。
 	yui.ShowToast("已重置", "工作区已恢复默认。", yui.ToneWarning)
 }).ConfirmText("重置")
 ```
+
+## API 参考
+
+- `Popconfirm: .Description(any) / .ConfirmText(any) / .CancelText(any) / .Tone(Tone) / .Icon(any)`
+- `Popconfirm: .Loading(any) / .AutoClose(bool) / .SwallowOutside(bool)`（默认 `true`）
+- `Popconfirm: .Width(px) / .Frosted() / .OnConfirm(func()) / .OnCancel(func())`

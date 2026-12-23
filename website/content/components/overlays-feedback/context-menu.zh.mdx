@@ -95,9 +95,11 @@ func main() {
 
 ### 构造函数
 
-- `yui.ContextMenu(target ui.Element, open *ui.Signal[bool], fn func(m *MenuScope))`
+- `yui.ContextMenu(target ui.Element, open *ui.Signal[bool], fn func(m *MenuScope), place ...ui.Placement)`
 
 ### 方法
 
 - `MenuScope: .Section(title) / .Item(label, fn) / .ItemIcon(svg, label, fn)`
 - `.ItemIconShortcut(svg, label, shortcut, fn) / .DangerItemIcon(svg, label, fn) / .Separator()`
+
+> 可选参数 `place` 会透传 `ui.Placement`（包含默认 `false` 的 `SwallowOutside`），同时保留右键光标处弹出定位。

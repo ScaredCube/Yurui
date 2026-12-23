@@ -311,21 +311,44 @@ func (a *labApp) renderSelectionPage() {
 	})
 
 	a.labSection("Dropdown & Combobox", func() {
-		ui.Row().Style(s.Align(s.Center), s.Wrap(true), s.Gap(12)).Children(func() {
-			yui.Dropdown(a.runtimeIdx, []string{"Direct3D 11", "Metal", "OpenGL"}).
-				Icon(yui.IconPanelTop()).
-				Width(180)
-			yui.Dropdown(a.densityIdx, []string{"Compact (28px)", "Default (32px)", "Roomy (38px)"}).
-				Width(190)
-			yui.Combobox(a.comboVal, []string{"Lavender", "Sakura", "Monochrome Ink", "Solar", "Ocean", "Forest"}).
-				Placeholder("Search preset...").
-				Label("Theme Combobox").
-				Width(200)
-			yui.Combobox(a.comboCustom, []string{"Direct3D 11", "Metal", "Vulkan", "OpenGL"}).
-				AllowCustom(true).
-				Placeholder("Backend...").
-				Label("Backend Combobox").
-				Width(190)
+		timezones := []string{
+			"UTC", "America/New_York", "America/Chicago", "America/Denver",
+			"America/Los_Angeles", "America/Toronto", "America/Sao_Paulo",
+			"Europe/London", "Europe/Paris", "Europe/Berlin", "Europe/Amsterdam",
+			"Europe/Zurich", "Europe/Stockholm", "Asia/Dubai", "Asia/Kolkata",
+			"Asia/Bangkok", "Asia/Singapore", "Asia/Shanghai", "Asia/Tokyo",
+			"Asia/Seoul", "Australia/Sydney", "Pacific/Auckland",
+		}
+		ui.Column().Style(s.Width(s.Fill), s.Gap(12)).Children(func() {
+			ui.Row().Style(s.Align(s.Center), s.Wrap(true), s.Gap(12)).Children(func() {
+				yui.Dropdown(a.runtimeIdx, []string{"Direct3D 11", "Metal", "OpenGL"}).
+					Icon(yui.IconPanelTop()).
+					Width(180)
+				yui.Dropdown(a.densityIdx, []string{"Compact (28px)", "Default (32px)", "Roomy (38px)"}).
+					Width(190)
+				yui.Combobox(a.comboVal, []string{"Lavender", "Sakura", "Monochrome Ink", "Solar", "Ocean", "Forest"}).
+					Placeholder("Search preset...").
+					Label("Theme Combobox").
+					Width(200)
+				yui.Combobox(a.comboCustom, []string{"Direct3D 11", "Metal", "Vulkan", "OpenGL"}).
+					AllowCustom(true).
+					Placeholder("Backend...").
+					Label("Backend Combobox").
+					Width(190)
+			})
+			ui.Row().Style(s.Align(s.End), s.Wrap(true), s.Gap(12)).Children(func() {
+				yui.Field("Scrollable Dropdown (22 items)", "", false, func() {
+					yui.Dropdown(a.tzIdx, timezones).
+						Icon(yui.IconClock()).
+						Width(220)
+				})
+				yui.Field("Scrollable Combobox (22 items)", "", false, func() {
+					yui.Combobox(a.comboTZ, timezones).
+						Placeholder("Search timezone...").
+						Label("Timezone Combobox").
+						Width(240)
+				})
+			})
 		})
 	})
 }

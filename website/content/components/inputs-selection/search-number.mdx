@@ -23,3 +23,5 @@ yui.SearchInput(query).Loading(busy).Shortcut("Ctrl+K").Width(280)
 yui.NumberInput(port, 1, 65535, 1).Label("Port").Width(150)
 yui.NumberInput(retries, 0, 10, 1).Stepper().Label("Retries").Width(150)
 ```
+
+> `NumberInput` disables IME composition via `InputMethod(false)` so numeric entry and keyboard stepping work cleanly even while a CJK input method is active.

@@ -24,3 +24,10 @@ yui.Combobox(backend, []string{"WebGL 2", "Direct3D 11", "Metal", "Vulkan"}).
 	AllowCustom(true).
 	Width(220)
 ```
+
+## API 参考
+
+- `yui.Combobox[V ui.ListValue[string]](selected *ui.Signal[string], options V) *ComboboxEl`
+- `.AllowCustom(bool) / .Clearable(bool) / .SwallowOutside(bool)`（默认 `false`）
+- `.Placeholder(any) / .EmptyText(any) / .Label(any) / .Size(ControlSize) / .Width(px) / .FillWidth()`
+- `.Disabled(any) / .Invalid(any) / .OnChange(func(string))`
