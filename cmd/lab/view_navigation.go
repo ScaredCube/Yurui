@@ -95,4 +95,31 @@ func (a *labApp) renderTabsPage() {
 			})
 		})
 	})
+
+	a.labSection("Pagination", func() {
+		ui.Column().Style(s.Gap(12)).Children(func() {
+			yui.Pagination(a.pageNum, 18)
+			yui.Pagination(a.pageNum, 18).Compact(true).Size(yui.SizeSM)
+		})
+	})
+
+	a.labSection("Stepper", func() {
+		steps := []yui.StepItem{
+			{Title: "Source", Description: "Pick files"},
+			{Title: "Configure", Description: "Set options"},
+			{Title: "Review", Description: "Verify output"},
+			{Title: "Publish", Description: "Ship build"},
+		}
+		ui.Column().Style(s.Width(s.Fill), s.Gap(14)).Children(func() {
+			yui.Stepper(a.stepIdx, steps).Clickable(true)
+			ui.Row().Style(s.Gap(8)).Children(func() {
+				yui.Button("Back").Size(yui.SizeSM).Disabled(func() bool { return a.stepIdx.Get() <= 0 }).OnClick(func() {
+					a.stepIdx.Set(max(0, a.stepIdx.Peek()-1))
+				})
+				yui.PrimaryButton("Next Step").Size(yui.SizeSM).Disabled(func() bool { return a.stepIdx.Get() >= len(steps) }).OnClick(func() {
+					a.stepIdx.Set(min(len(steps), a.stepIdx.Peek()+1))
+				})
+			})
+		})
+	})
 }

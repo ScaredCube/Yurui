@@ -49,6 +49,14 @@ type labApp struct {
 	galleryTab   *ui.Signal[int]
 	fullWidthTab *ui.Signal[int]
 	iconTab      *ui.Signal[int]
+	pageNum      *ui.Signal[int]
+	stepIdx      *ui.Signal[int]
+
+	// P0 New Components
+	cmdPaletteOpen *ui.Signal[bool]
+	pickedColor    *ui.Signal[s.Color]
+	droppedFiles   *ui.Signal[[]string]
+	skelAnimated   *ui.Signal[bool]
 
 	// Inputs & Selection
 	textVal     *ui.Signal[string]
@@ -228,6 +236,13 @@ func newLabApp() *labApp {
 		galleryTab:   ui.NewSignal(0),
 		fullWidthTab: ui.NewSignal(0),
 		iconTab:      ui.NewSignal(0),
+		pageNum:      ui.NewSignal(3),
+		stepIdx:      ui.NewSignal(1),
+
+		cmdPaletteOpen: ui.NewSignal(false),
+		pickedColor:    ui.NewSignal(s.Hex("#7C6AF2")),
+		droppedFiles:   ui.NewSignalFunc([]string{"design-tokens.json", "preview.png"}, nil),
+		skelAnimated:   ui.NewSignal(true),
 
 		textVal:      ui.NewSignal(""),
 		passVal:      ui.NewSignal("yurui-secret-99"),

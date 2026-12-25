@@ -1,0 +1,29 @@
+---
+title: "ColorPicker, ColorPanel & ColorSwatch"
+description: "HSVA color picker trigger with frosted popover, inline SV/Hue/Opacity editor, hex input, copy button, and preset swatches."
+chapter: "inputs-selection"
+story: "color-picker"
+pkg: "yui"
+sourceFile: "yui/colorpicker.go"
+pkgSymbol: "ColorPickerEl"
+canvasHeight: 460
+keywords: ["color","colorpicker","colorpanel","swatch","hex","hsva","opacity","取色器","颜色选择"]
+---
+
+## Usage
+
+```go
+accent := ui.NewSignal(s.Hex("#7C6AF2"))
+
+// Compact trigger with frosted popover
+yui.ColorPicker(accent).Width(164).OnChange(func(c s.Color) {
+	// react to color changes
+})
+
+// Opaque-only small picker
+yui.ColorPicker(accent).Alpha(false).Size(yui.SizeSM)
+
+// Standalone swatch or embedded inline editor
+yui.ColorSwatch(accent).Size(28)
+yui.ColorPanel(accent).Width(256)
+```

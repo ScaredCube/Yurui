@@ -1,6 +1,17 @@
 # Changelog
 
-## Unreleased
+## v0.4.6 (2026-12-25)
+
+### New Components (P0 Wave & DropZone)
+
+- **`CommandPalette` & `CommandView` (`yui/commandpalette.go`)**: Added searchable modal command launcher (`CommandPalette`) with frosted glass backdrop and inline `CommandView`, featuring whitespace-tokenized subsequence fuzzy ranking, section groups, icons, `Kbd` shortcut badges, disabled-item skipping, full keyboard navigation (`Up`/`Down`/`PageUp`/`PageDown`/`Enter`/`Esc`), and automatic query reset on close.
+- **`ColorPicker`, `ColorPanel` & `ColorSwatch` (`yui/colorpicker.go`)**: Added HSVA color selection primitives with a 2D saturation/brightness square (preserving hue on grayscale), hue and optional opacity sliders with transparency checkerboard, live hex editing + integrated `CopyButton`, customizable preset swatches, and a frosted popover trigger (`ColorPicker`).
+- **`DropZone` (`yui/dropzone.go`)**: Added dashed-border OS file drag-and-drop target (`OnFileDrop` / `OnFileDragOver` with smooth continuous arc-length `Path.Dash` rounded corners) and built-in native system file picker (`mygo.Dialog.Open` on click/keyboard activation, overridable via `.OnBrowse`), with case-insensitive extension filtering (`.Accept`), single/multi-file modes, centered `.FileName` indicator, `.OnReject`, `.Compact`, `.Invalid`, drag-over spring lift animation, and custom children slot.
+- **`Skeleton`, `SkeletonText` & `ProgressRing` (`yui/skeleton.go`, `yui/spinner.go`)**: Added calm Oklab shimmer loading placeholders (`Skeleton` with `.Circle`, `.Radius`, `.Animated`, plus multi-line `SkeletonText`) and circular vector `ProgressRing` supporting determinate `[0, 1]` spring interpolation with optional centered tabular percentage (`.ShowValue`) as well as indeterminate (`< 0`) mode.
+- **`Avatar` & `AvatarGroup` (`yui/avatar.go`)**: Added `Avatar` supporting `ui.ImageSource` (`ui.Cover`), SVG icon fallback, deterministic tinted initials, circle/rounded shapes, and presence status dots (`AvatarOnline`/`AvatarBusy`/`AvatarAway`/`AvatarOffline`), plus overlapping `AvatarGroup` with `+N` overflow collapse and tooltip member preview.
+- **`Pagination` & `Stepper` (`yui/pagination.go`, `yui/stepper.go`)**: Added 1-indexed `Pagination` with stable fixed-width slots, spring-gliding active pill (`motion.TabSlide`), horizontal number slide when middle slots shift, smart sibling/boundary ellipsis collapsing, and `.Compact` readout mode with per-digit odometer roll on the active page number only, plus horizontal/vertical `Stepper` with spring-filled connectors, auto/explicit step statuses, and clickable navigation.
+- **`SplitButton`, `CopyButton` & `HoldToConfirm` (`yui/splitbutton.go`)**: Added `SplitButton` / `PrimarySplitButton` / `DangerSplitButton` joining an action segment with a frosted `MenuScope` dropdown (with `Left`/`Right` focus transfer and `Alt+Down` menu open), one-click clipboard `CopyButton` with `motion.Pop` check feedback and deterministic auto-reset, and tactile `HoldToConfirm` button with clipped hold-progress fill.
+- **Localization, Demos & Docs (`yui/locale.go`, `yui/doc.go`, `cmd/lab/`, `cmd/webdemo/`, `website/`, `README.md`)**: Added EN/ZH `Locale` fields for all new components, integrated them into `cmd/lab` (including global `Ctrl+K` `CommandPalette`) and `cmd/webdemo` (7 new standalone stories + `full-lab`), added 14 bilingual MDX component pages (raising total component stories from 34 to 41), and updated API/Locale docs.
 
 ### Website Homepage Hero Redesign
 

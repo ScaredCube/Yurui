@@ -1,0 +1,35 @@
+---
+title: "SplitButton, CopyButton & HoldToConfirm"
+description: "主动作与下拉菜单合一的 SplitButton、带勾选弹跳反馈的一键复制 CopyButton，以及用于高危操作的长按确认按钮 HoldToConfirm。"
+chapter: "actions-badges"
+story: "split-copy-hold"
+pkg: "yui"
+sourceFile: "yui/splitbutton.go"
+pkgSymbol: "SplitButtonEl"
+canvasHeight: 340
+keywords: ["splitbutton","copybutton","holdtoconfirm","clipboard","confirm","分裂按钮","复制按钮","长按确认"]
+---
+
+## 用法
+
+```go
+yui.PrimarySplitButton("发布", func(m *yui.MenuScope) {
+	m.ItemIcon(yui.IconPlay(), "发布到预发环境", func() { /* ... */ })
+	m.ItemIcon(yui.IconDownload(), "导出构建产物", func() { /* ... */ })
+	m.Separator()
+	m.DangerItemIcon(yui.IconTrash(), "回滚版本", func() { /* ... */ })
+}).Icon(yui.IconSend()).OnClick(func() { /* 主动作 */ })
+
+yui.CopyButton("go get github.com/ScaredCube/Yurui").
+	Variant(yui.VariantSecondary).
+	Label("复制安装命令").
+	OnCopy(func(text string) {
+		yui.ShowToast("已复制", "安装命令已复制到剪贴板。", yui.ToneSuccess)
+	})
+
+yui.HoldToConfirm("按住以删除").
+	Icon(yui.IconTrash()).
+	HoldingLabel("继续按住...").
+	Duration(900 * time.Millisecond).
+	OnConfirm(func() { /* 确认后执行 */ })
+```

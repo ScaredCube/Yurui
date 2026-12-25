@@ -1,0 +1,34 @@
+---
+title: "Skeleton & ProgressRing"
+description: "柔和微光扫过的加载占位骨架屏 Skeleton / SkeletonText，以及确定态与不确定态环形进度指示器 ProgressRing。"
+chapter: "overlays-feedback"
+story: "skeleton-ring"
+pkg: "yui"
+sourceFile: "yui/skeleton.go"
+pkgSymbol: "SkeletonEl"
+canvasHeight: 360
+keywords: ["skeleton","shimmer","placeholder","loading","progressring","ring","骨架屏","环形进度条"]
+---
+
+## 用法
+
+```go
+progress := ui.NewSignal(0.68)
+
+// 环形进度条（[0, 1] 确定态或负值不确定态）
+yui.ProgressRing(progress).Size(yui.SizeMD).ShowValue(true)
+yui.ProgressRing(progress).Size(yui.SizeLG).Tone(yui.ToneSuccess).ShowValue(true)
+yui.ProgressRing(-1).Size(yui.SizeMD)
+
+// 微光加载占位骨架屏
+yui.Card().Children(func() {
+	ui.Row().Style(s.Align(s.Center), s.Gap(12)).Children(func() {
+		yui.Skeleton().Circle(40)
+		ui.Column().Style(s.Grow(1), s.Gap(8)).Children(func() {
+			yui.Skeleton().Width(140).Height(13)
+			yui.Skeleton().Width(210).Height(11)
+		})
+	})
+	yui.SkeletonText(3)
+})
+```

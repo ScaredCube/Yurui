@@ -1,0 +1,34 @@
+---
+title: "Skeleton & ProgressRing"
+description: "Calm Oklab shimmer loading placeholders (Skeleton, SkeletonText) and circular vector ProgressRing indicators."
+chapter: "overlays-feedback"
+story: "skeleton-ring"
+pkg: "yui"
+sourceFile: "yui/skeleton.go"
+pkgSymbol: "SkeletonEl"
+canvasHeight: 360
+keywords: ["skeleton","shimmer","placeholder","loading","progressring","ring","circular","骨架屏","环形进度"]
+---
+
+## Usage
+
+```go
+progress := ui.NewSignal(0.68)
+
+// Circular progress rings (determinate or negative indeterminate)
+yui.ProgressRing(progress).Size(yui.SizeMD).ShowValue(true)
+yui.ProgressRing(progress).Size(yui.SizeLG).Tone(yui.ToneSuccess).ShowValue(true)
+yui.ProgressRing(-1).Size(yui.SizeMD)
+
+// Shimmer skeleton placeholders
+yui.Card().Children(func() {
+	ui.Row().Style(s.Align(s.Center), s.Gap(12)).Children(func() {
+		yui.Skeleton().Circle(40)
+		ui.Column().Style(s.Grow(1), s.Gap(8)).Children(func() {
+			yui.Skeleton().Width(140).Height(13)
+			yui.Skeleton().Width(210).Height(11)
+		})
+	})
+	yui.SkeletonText(3)
+})
+```

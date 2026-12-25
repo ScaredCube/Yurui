@@ -3559,3 +3559,164 @@ func TestDirectionalOverlayFlip(t *testing.T) {
 
 	assertCleanReactiveGraph(t, tt)
 }
+
+func TestP0ComponentsAndDropZoneReactiveAndInteraction(t *testing.T) {
+	cmdOpen := ui.NewSignal(false)
+	var chosenCmd string
+	page := ui.NewSignal(2)
+	step := ui.NewSignal(1)
+	ringVal := ui.NewSignal(0.5)
+	pickedColor := ui.NewSignal(s.Hex("#7C6AF2"))
+	var copiedText string
+	var splitClicks int
+	var dropAccepted, dropRejected []string
+	var browsed bool
+
+	cmdItems := []yui.CommandItem{
+		{ID: "save", Title: "Save Workspace", Group: "File", Keywords: "persist", Shortcut: "Ctrl+S", Icon: yui.IconSave()},
+		{ID: "locked", Title: "Save Cloud Lock", Group: "File", Disabled: true},
+		{ID: "settings", Title: "Open Settings", Group: "App", Keywords: "save preferences", Icon: yui.IconSettings()},
+	}
+
+	useZH := ui.NewSignal(false)
+	useLight := ui.NewSignal(false)
+
+	tt := ui.NewTester(func() {
+		theme.Apply(theme.Dark(theme.PresetLavender))
+		yui.SetLocale(yui.LocaleEN())
+		ui.Watch(useLight.Get, func(light, _ bool) {
+			if light {
+				theme.Apply(theme.Light(theme.PresetSakura))
+			} else {
+				theme.Apply(theme.Dark(theme.PresetLavender))
+			}
+		})
+		ui.Watch(useZH.Get, func(zh, _ bool) {
+			if zh {
+				yui.SetLocale(yui.LocaleZH())
+			} else {
+				yui.SetLocale(yui.LocaleEN())
+			}
+		})
+
+		yui.Scroll().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+			ui.Column().Style(s.Width(s.Fill), s.Padding(16), s.Gap(12)).Children(func() {
+				yui.PrimarySplitButton("Run", func(m *yui.MenuScope) {
+					m.Item("Run All", func() { splitClicks += 10 })
+				}).OnClick(func() { splitClicks++ })
+
+				yui.CopyButton("hello-yurui").Label("Copy Value").OnCopy(func(v string) { copiedText = v })
+				yui.HoldToConfirm("Hold Delete").Duration(150 * time.Millisecond)
+
+				yui.Avatar("Rin Shima").Status(yui.AvatarOnline)
+				yui.AvatarGroup([]yui.AvatarMember{
+					{Name: "Rin Shima"},
+					{Name: "Nadeshiko"},
+					{Name: "Chiaki"},
+				}).Max(2)
+
+				yui.Skeleton().Circle(32)
+				yui.SkeletonText(2)
+				yui.ProgressRing(ringVal).ShowValue(true)
+				yui.ProgressRing(-1)
+
+				yui.Pagination(page, 10)
+				yui.Stepper(step, []yui.StepItem{
+					{Title: "First"},
+					{Title: "Second"},
+					{Title: "Third"},
+				}).Clickable(true)
+
+				yui.ColorPicker(pickedColor)
+				yui.ColorPanel(pickedColor)
+				yui.ColorSwatch(pickedColor)
+
+				yui.DropZone().
+					Title("Upload Files").
+					Accept(".png", ".svg").
+					OnDrop(func(files []string) { dropAccepted = files }).
+					OnReject(func(rejected []string) { dropRejected = rejected }).
+					OnBrowse(func() { browsed = true })
+
+				yui.CommandView(cmdItems).MaxHeight(160)
+			})
+		})
+
+		yui.CommandPalette(cmdOpen, cmdItems).OnSelect(func(it yui.CommandItem) {
+			chosenCmd = it.ID
+		})
+	}, 900, 1600)
+	defer tt.Close()
+	tt.Frame()
+
+	// 1. CopyButton click & auto-reset timer.
+	if err := tt.Click("Copy Value"); err != nil {
+		t.Fatalf("CopyButton click failed: %v", err)
+	}
+	if copiedText != "hello-yurui" {
+		t.Fatalf("expected CopyButton OnCopy 'hello-yurui', got %q", copiedText)
+	}
+	tt.Advance(2 * time.Second)
+	tt.Frame()
+
+	// 2. Pagination next page.
+	if err := tt.Click("Next page"); err != nil {
+		t.Fatalf("Pagination next click failed: %v", err)
+	}
+	if got := page.Peek(); got != 3 {
+		t.Fatalf("expected Pagination page 3, got %d", got)
+	}
+
+	// 3. SplitButton primary click.
+	if err := tt.Click("Run"); err != nil {
+		t.Fatalf("SplitButton click failed: %v", err)
+	}
+	if splitClicks != 1 {
+		t.Fatalf("expected SplitButton primary click count 1, got %d", splitClicks)
+	}
+
+	// 4. DropZone click-to-browse and OS file drop with Accept filtering.
+	if err := tt.Click("Upload Files"); err != nil {
+		t.Fatalf("DropZone browse click failed: %v", err)
+	}
+	if !browsed {
+		t.Fatalf("expected DropZone OnBrowse callback to fire")
+	}
+	if info, ok := tt.AccessNamed("Upload Files"); ok {
+		pt := ui.Point{X: info.Bounds.X + info.Bounds.W/2, Y: info.Bounds.Y + info.Bounds.H/2}
+		tt.DropFiles(pt, "photo.PNG", "notes.txt", "icon.svg")
+		tt.Frame()
+		if !slices.Equal(dropAccepted, []string{"photo.PNG", "icon.svg"}) {
+			t.Fatalf("unexpected DropZone accepted files: %v", dropAccepted)
+		}
+		if !slices.Equal(dropRejected, []string{"notes.txt"}) {
+			t.Fatalf("unexpected DropZone rejected files: %v", dropRejected)
+		}
+	}
+
+	// 5. CommandPalette fuzzy search + disabled skipping + Enter choose.
+	cmdOpen.Set(true)
+	tt.Frame()
+	tt.Type("save")
+	tt.Frame()
+	tt.Key(0, ui.KeyDown)
+	tt.Frame()
+	tt.Key(0, ui.KeyEnter)
+	tt.Frame()
+	if chosenCmd != "settings" {
+		t.Fatalf("expected CommandPalette to skip disabled item and pick 'settings', got %q", chosenCmd)
+	}
+	if cmdOpen.Peek() {
+		t.Fatalf("expected CommandPalette to close after selecting an item")
+	}
+
+	// 6. Live theme & locale switching with zero reactive diagnostics.
+	useLight.Set(true)
+	useZH.Set(true)
+	ringVal.Set(0.85)
+	pickedColor.Set(s.Hex("#22C55E"))
+	tt.Advance(250 * time.Millisecond)
+	tt.Frame()
+
+	assertCleanReactiveGraph(t, tt)
+}

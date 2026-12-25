@@ -121,7 +121,7 @@ export const UI_COPY = {
       themeBandTitle: 'Three Built-in Palettes',
       themeBandSub:
         'Switch palettes, light/dark modes, and contrast levels here to preview how every component adapts in real time.',
-      chaptersTitle: '5 Chapters, 34 Interactive Examples',
+      chaptersTitle: '5 Chapters, 41 Interactive Examples',
       chaptersSub: 'Explore every component live, inspect the Go code, and copy snippets directly into your project.',
       ctaTitle: 'Start building with Yurui',
       ctaSub: 'Requires Go 1.27.3+ and MyGo v1.0. Includes LLM-friendly documentation and a starter prompt for AI coding agents.',
@@ -137,7 +137,7 @@ export const UI_COPY = {
     },
     componentsPage: {
       title: 'Components',
-      subtitle: '34 interactive native components organized across 5 chapters.',
+      subtitle: '41 interactive native components organized across 5 chapters.',
       searchPlaceholder: 'Search components, widgets, or yui symbols…',
       empty: 'No components match your filter.',
       chaptersLabel: 'Chapters',
@@ -253,7 +253,7 @@ export const UI_COPY = {
       ],
       themeBandTitle: '三套内置色板',
       themeBandSub: '在此实时切换色板、明暗模式与三档对比度，预览页面与组件示例的整体视觉变化。',
-      chaptersTitle: '5 大分类，34 个交互示例',
+      chaptersTitle: '5 大分类，41 个交互示例',
       chaptersSub: '每个组件都提供可交互预览与对应的 Go 代码，方便直接复制使用。',
       ctaTitle: '开始使用 Yurui',
       ctaSub: '需要 Go 1.27.3+ 与 MyGo v1.0，文档内置面向 AI 编程助手的预设提示词，方便快速上手。',
@@ -269,7 +269,7 @@ export const UI_COPY = {
     },
     componentsPage: {
       title: '组件画廊',
-      subtitle: '5 大分类共 34 个原生交互组件示例。',
+      subtitle: '5 大分类共 41 个原生交互组件示例。',
       searchPlaceholder: '搜索组件名、功能关键词或 yui 符号…',
       empty: '没有找到匹配的组件。',
       chaptersLabel: '组件分类',

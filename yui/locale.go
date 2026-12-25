@@ -60,6 +60,36 @@ type Locale struct {
 	Decrease          string
 	Breadcrumb        string
 
+	// Pagination
+	Pagination   string
+	PreviousPage string
+	NextPage     string
+	FirstPage    string
+	LastPage     string
+
+	// Actions, Copy & HoldToConfirm
+	MoreOptions   string
+	Copy          string
+	Copied        string
+	HoldToConfirm string
+
+	// CommandPalette
+	CommandPalette     string
+	CommandPlaceholder string
+	NoCommands         string
+
+	// ColorPicker
+	ColorPicker string
+	Saturation  string
+	Hue         string
+	Opacity     string
+	HexColor    string
+
+	// DropZone
+	DropZoneTitle  string
+	DropZoneActive string
+	BrowseFiles    string
+
 	// Date & collection formatting callbacks (optional; default to English or Chinese formats)
 	FormatMonthYear    func(year int, month time.Month) string
 	FormatDate         func(t time.Time) string
@@ -67,6 +97,9 @@ type Locale struct {
 	FormatWeekRange    func(start, end time.Time) string
 	FormatNoEventsDesc func(t time.Time) string
 	FormatMoreTags     func(count int) string
+	FormatPage         func(page int) string
+	FormatPageOf       func(page, total int) string
+	FormatMoreAvatars  func(count int) string
 }
 
 var (
@@ -122,6 +155,27 @@ func LocaleEN() Locale {
 		Decrease:          "Decrease",
 		Breadcrumb:        "Breadcrumb",
 
+		Pagination:         "Pagination",
+		PreviousPage:       "Previous page",
+		NextPage:           "Next page",
+		FirstPage:          "First page",
+		LastPage:           "Last page",
+		MoreOptions:        "More options",
+		Copy:               "Copy",
+		Copied:             "Copied",
+		HoldToConfirm:      "Hold to confirm",
+		CommandPalette:     "Command palette",
+		CommandPlaceholder: "Type a command or search...",
+		NoCommands:         "No matching commands",
+		ColorPicker:        "Color picker",
+		Saturation:         "Saturation and brightness",
+		Hue:                "Hue",
+		Opacity:            "Opacity",
+		HexColor:           "Hex color",
+		DropZoneTitle:      "Drop files here or click to browse",
+		DropZoneActive:     "Release to drop files",
+		BrowseFiles:        "Browse files",
+
 		FormatMonthYear: func(year int, month time.Month) string {
 			return fmt.Sprintf("%s %d", enMonthsLong[int(month)-1], year)
 		},
@@ -145,6 +199,15 @@ func LocaleEN() Locale {
 			return fmt.Sprintf("Nothing planned for %s %d, %d.", enMonthsShort[int(t.Month())-1], t.Day(), t.Year())
 		},
 		FormatMoreTags: func(count int) string {
+			return fmt.Sprintf("+%d more", count)
+		},
+		FormatPage: func(page int) string {
+			return fmt.Sprintf("Page %d", page)
+		},
+		FormatPageOf: func(page, total int) string {
+			return fmt.Sprintf("%d / %d", page, total)
+		},
+		FormatMoreAvatars: func(count int) string {
 			return fmt.Sprintf("+%d more", count)
 		},
 	}
@@ -193,6 +256,27 @@ func LocaleZH() Locale {
 		Decrease:          "减少",
 		Breadcrumb:        "面包屑导航",
 
+		Pagination:         "分页导航",
+		PreviousPage:       "上一页",
+		NextPage:           "下一页",
+		FirstPage:          "第一页",
+		LastPage:           "最后一页",
+		MoreOptions:        "更多选项",
+		Copy:               "复制",
+		Copied:             "已复制",
+		HoldToConfirm:      "按住确认",
+		CommandPalette:     "命令面板",
+		CommandPlaceholder: "输入命令或搜索...",
+		NoCommands:         "未找到匹配命令",
+		ColorPicker:        "颜色选择器",
+		Saturation:         "饱和度与明度",
+		Hue:                "色相",
+		Opacity:            "不透明度",
+		HexColor:           "十六进制颜色",
+		DropZoneTitle:      "拖拽文件到此处，或点击选择",
+		DropZoneActive:     "松开鼠标以添加文件",
+		BrowseFiles:        "选择文件",
+
 		FormatMonthYear: func(year int, month time.Month) string {
 			return fmt.Sprintf("%d年%d月", year, int(month))
 		},
@@ -215,6 +299,15 @@ func LocaleZH() Locale {
 			return fmt.Sprintf("%d年%d月%d日暂无安排。", t.Year(), int(t.Month()), t.Day())
 		},
 		FormatMoreTags: func(count int) string {
+			return fmt.Sprintf("+%d 更多", count)
+		},
+		FormatPage: func(page int) string {
+			return fmt.Sprintf("第 %d 页", page)
+		},
+		FormatPageOf: func(page, total int) string {
+			return fmt.Sprintf("%d / %d", page, total)
+		},
+		FormatMoreAvatars: func(count int) string {
 			return fmt.Sprintf("+%d 更多", count)
 		},
 	}
@@ -342,6 +435,66 @@ func (l Locale) withDefaults() Locale {
 	if l.Breadcrumb == "" {
 		l.Breadcrumb = def.Breadcrumb
 	}
+	if l.Pagination == "" {
+		l.Pagination = def.Pagination
+	}
+	if l.PreviousPage == "" {
+		l.PreviousPage = def.PreviousPage
+	}
+	if l.NextPage == "" {
+		l.NextPage = def.NextPage
+	}
+	if l.FirstPage == "" {
+		l.FirstPage = def.FirstPage
+	}
+	if l.LastPage == "" {
+		l.LastPage = def.LastPage
+	}
+	if l.MoreOptions == "" {
+		l.MoreOptions = def.MoreOptions
+	}
+	if l.Copy == "" {
+		l.Copy = def.Copy
+	}
+	if l.Copied == "" {
+		l.Copied = def.Copied
+	}
+	if l.HoldToConfirm == "" {
+		l.HoldToConfirm = def.HoldToConfirm
+	}
+	if l.CommandPalette == "" {
+		l.CommandPalette = def.CommandPalette
+	}
+	if l.CommandPlaceholder == "" {
+		l.CommandPlaceholder = def.CommandPlaceholder
+	}
+	if l.NoCommands == "" {
+		l.NoCommands = def.NoCommands
+	}
+	if l.ColorPicker == "" {
+		l.ColorPicker = def.ColorPicker
+	}
+	if l.Saturation == "" {
+		l.Saturation = def.Saturation
+	}
+	if l.Hue == "" {
+		l.Hue = def.Hue
+	}
+	if l.Opacity == "" {
+		l.Opacity = def.Opacity
+	}
+	if l.HexColor == "" {
+		l.HexColor = def.HexColor
+	}
+	if l.DropZoneTitle == "" {
+		l.DropZoneTitle = def.DropZoneTitle
+	}
+	if l.DropZoneActive == "" {
+		l.DropZoneActive = def.DropZoneActive
+	}
+	if l.BrowseFiles == "" {
+		l.BrowseFiles = def.BrowseFiles
+	}
 	if l.FormatMonthYear == nil {
 		l.FormatMonthYear = func(year int, month time.Month) string {
 			return fmt.Sprintf("%s %d", l.MonthsLong[int(month)-1], year)
@@ -372,6 +525,15 @@ func (l Locale) withDefaults() Locale {
 	}
 	if l.FormatMoreTags == nil {
 		l.FormatMoreTags = def.FormatMoreTags
+	}
+	if l.FormatPage == nil {
+		l.FormatPage = def.FormatPage
+	}
+	if l.FormatPageOf == nil {
+		l.FormatPageOf = def.FormatPageOf
+	}
+	if l.FormatMoreAvatars == nil {
+		l.FormatMoreAvatars = def.FormatMoreAvatars
 	}
 	return l
 }

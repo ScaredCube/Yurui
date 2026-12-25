@@ -22,15 +22,15 @@ type labNavPageDef struct {
 
 var labNavPages = []labNavPageDef{
 	{id: "overview", index: 0, group: "Overview", title: "Overview", keywords: "home theme palette tokens colors", icon: yui.IconLayoutGrid},
-	{id: "buttons", index: 1, group: "Actions & Inputs", title: "Buttons & Badges", keywords: "button primary ghost danger iconbadge kbd shortcut toggle tag", icon: yui.IconPlay},
-	{id: "inputs", index: 2, group: "Actions & Inputs", title: "Text Inputs", keywords: "input field search clearable password prefix suffix textarea totp otp number stepper rating taginput", icon: yui.IconEdit},
-	{id: "selection", index: 3, group: "Actions & Inputs", title: "Selection", keywords: "switch toggle checkbox radio dropdown combobox select", icon: yui.IconCheck},
+	{id: "buttons", index: 1, group: "Actions & Inputs", title: "Buttons & Badges", keywords: "button primary ghost danger iconbadge kbd shortcut toggle tag splitbutton copybutton holdtoconfirm avatar", icon: yui.IconPlay},
+	{id: "inputs", index: 2, group: "Actions & Inputs", title: "Text Inputs", keywords: "input field search clearable password prefix suffix textarea totp otp number stepper rating taginput dropzone upload", icon: yui.IconEdit},
+	{id: "selection", index: 3, group: "Actions & Inputs", title: "Selection", keywords: "switch toggle checkbox radio dropdown combobox select color colorpicker swatch", icon: yui.IconCheck},
 	{id: "sliders", index: 4, group: "Actions & Inputs", title: "Sliders", keywords: "slider range step continuous", icon: yui.IconSliders},
-	{id: "tabs", index: 5, group: "Navigation & Layout", title: "Tabs & Disclosure", keywords: "tabs segmented collapsible accordion", icon: yui.IconLayers},
+	{id: "tabs", index: 5, group: "Navigation & Layout", title: "Tabs & Disclosure", keywords: "tabs segmented collapsible accordion pagination stepper steps", icon: yui.IconLayers},
 	{id: "sidebar", index: 6, group: "Navigation & Layout", title: "Sidebar & Shell", keywords: "sidebar appshell toolbar pageheader inspector", icon: yui.IconPanelLeft},
 	{id: "panels", index: 7, group: "Navigation & Layout", title: "Split & Containers", keywords: "split collapsed card divider contextmenu", icon: yui.IconFolder},
-	{id: "overlays", index: 8, group: "Overlays & Feedback", title: "Dialogs & Drawers", keywords: "dialog modal confirm popconfirm drawer sheet popover tooltip", icon: yui.IconPanelRight},
-	{id: "feedback", index: 9, group: "Overlays & Feedback", title: "Feedback", keywords: "alert toast progress spinner emptystate", icon: yui.IconInfo},
+	{id: "overlays", index: 8, group: "Overlays & Feedback", title: "Dialogs & Drawers", keywords: "dialog modal confirm popconfirm drawer sheet popover tooltip command commandpalette", icon: yui.IconPanelRight},
+	{id: "feedback", index: 9, group: "Overlays & Feedback", title: "Feedback", keywords: "alert toast progress progressring spinner skeleton emptystate", icon: yui.IconInfo},
 	{id: "tables", index: 10, group: "Data & Editors", title: "Tables", keywords: "table edittable grid virtual rows", icon: yui.IconPanelTop},
 	{id: "editor", index: 11, group: "Data & Editors", title: "Code Editor", keywords: "codeeditor codeview json http go syntax", icon: yui.IconTerminal},
 	{id: "schedule", index: 12, group: "Data & Editors", title: "Date & Schedule", keywords: "datepicker timepicker calendar schedule events", icon: yui.IconCalendar},
@@ -245,9 +245,11 @@ func (a *demoApp) renderLabContentPage(idx int) {
 	case 1:
 		a.storyButton()
 		a.storyIconButton()
+		a.storySplitCopyHold()
 		a.storyToggle()
 		a.storyBadge()
 		a.storyTags()
+		a.storyAvatar()
 		a.storyKbd()
 	case 2:
 		a.storyInput()
@@ -255,14 +257,17 @@ func (a *demoApp) renderLabContentPage(idx int) {
 		a.storyRating()
 		a.storyPasswordTOTP()
 		a.storyTextArea()
+		a.storyDropZone()
 	case 3:
 		a.storySwitchCheckbox()
 		a.storyRadioDropdown()
 		a.storyCombobox()
+		a.storyColorPicker()
 	case 4:
 		a.storySlider()
 	case 5:
 		a.storyTabs()
+		a.storyPaginationStepper()
 		a.storyCollapsibleAccordion()
 	case 6:
 		a.storySidebar()
@@ -273,12 +278,14 @@ func (a *demoApp) renderLabContentPage(idx int) {
 		a.storyCardChrome()
 	case 8:
 		a.storyDialog()
+		a.storyCommandPalette()
 		a.storyDrawer()
 		a.storyPopoverTooltip()
 		a.storyPopconfirm()
 	case 9:
 		a.storyAlertToast()
 		a.storyProgressSpinnerEmpty()
+		a.storySkeletonRing()
 	case 10:
 		a.storyTable()
 		a.storyEditTable()

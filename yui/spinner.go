@@ -1,6 +1,7 @@
 package yui
 
 import (
+	"fmt"
 	"math"
 	"time"
 
@@ -302,5 +303,225 @@ func (p *ProgressEl) Label(label string) *ProgressEl {
 
 // Element returns the underlying ui.Element.
 func (p *ProgressEl) Element() ui.Element {
+	return p.el
+}
+
+// ProgressRingEl is a circular determinate or indeterminate progress indicator.
+type ProgressRingEl struct {
+	el          ui.Element
+	tone        *ui.Signal[Tone]
+	size        *ui.Signal[ControlSize]
+	diameter    *ui.Signal[float32]
+	strokeWidth *ui.Signal[float32]
+	showValue   *ui.Signal[bool]
+	formatFn    *ui.Signal[func(float64) string]
+}
+
+func progressRingMetrics(sz ControlSize) (dim, stroke float32) {
+	switch sz {
+	case SizeSM:
+		return 24, 2.5
+	case SizeLG:
+		return 52, 4.0
+	default:
+		return 36, 3.2
+	}
+}
+
+// ProgressRing creates a circular progress ring. Pass value in [0, 1] for
+// determinate progress or a negative value (e.g. -1) for an indeterminate ring.
+func ProgressRing[V ui.FloatValue](value V) *ProgressRingEl {
+	getVal := floatGetter(value)
+	pr := &ProgressRingEl{
+		tone:        ui.NewSignal(ToneAccent).OwnedWrite(),
+		size:        ui.NewSignal(SizeMD).OwnedWrite(),
+		diameter:    ui.NewSignal(float32(0)).OwnedWrite(),
+		strokeWidth: ui.NewSignal(float32(0)).OwnedWrite(),
+		showValue:   ui.NewSignal(false).OwnedWrite(),
+		formatFn:    ui.NewSignalFunc[func(float64) string](nil, nil).OwnedWrite(),
+	}
+	tokSig := theme.Signal()
+
+	isIndet := ui.NewMemo(func() bool { return getVal() < 0 })
+	fracTarget := ui.NewMemo(func() float32 {
+		v := getVal()
+		if v <= 0 {
+			return 0
+		}
+		if v >= 1 {
+			return 1
+		}
+		return float32(v)
+	})
+
+	fracAnim := ui.NewAnimated(fracTarget.Peek(), motion.SliderTrack)
+	ui.Watch(fracTarget.Get, func(v, _ float32) {
+		fracAnim.Animate(v, motion.SliderTrack)
+	})
+
+	resolvedMetrics := func(peek bool) (dim, stroke float32) {
+		var sz ControlSize
+		var d, sw float32
+		if peek {
+			sz = pr.size.Peek()
+			d = pr.diameter.Peek()
+			sw = pr.strokeWidth.Peek()
+		} else {
+			sz = pr.size.Get()
+			d = pr.diameter.Get()
+			sw = pr.strokeWidth.Get()
+		}
+		dim, stroke = progressRingMetrics(sz)
+		if d > 0 {
+			dim = d
+		}
+		if sw > 0 {
+			stroke = sw
+		}
+		return dim, stroke
+	}
+
+	var indetStart time.Time
+	var lastIndet bool
+
+	ringBox := ui.Box().
+		Role(ui.RoleProgress).
+		Style(
+			s.NoShrink(true),
+			s.Align(s.Center),
+			s.Justify(s.Center),
+			s.Dynamic(func() s.Attr {
+				dim, _ := resolvedMetrics(false)
+				return s.Of(s.Width(dim), s.Height(dim))
+			}),
+		).
+		Draw(func(painter *ui.Painter, r ui.Rect) {
+			tok := tokSig.Peek()
+			t := pr.tone.Peek()
+			fillColor, _, _, _ := toneColors(tok, t)
+			if t == ToneNeutral {
+				fillColor = tok.TextSecondary
+			}
+			_, stroke := resolvedMetrics(true)
+
+			if lastIndet {
+				now := painter.Now()
+				if indetStart.IsZero() {
+					indetStart = now
+				}
+				loopT := float32(now.Sub(indetStart).Seconds() / 1.4)
+				loopT -= float32(int(loopT))
+				startDeg, spanDeg := motion.SpinnerArc(loopT)
+				paintSpinnerArc(painter, r, startDeg, spanDeg, stroke, fillColor)
+				painter.AnimationFrame()
+				return
+			}
+
+			f := fracAnim.Peek()
+			if f < 0 {
+				f = 0
+			} else if f > 1 {
+				f = 1
+			}
+			if f <= 0.001 {
+				// Draw track ring only.
+				inset := stroke * 0.6
+				ring := ui.Rect{X: r.X + inset, Y: r.Y + inset, W: r.W - inset*2, H: r.H - inset*2}
+				if ring.W > 0 && ring.H > 0 {
+					painter.Border(ring, fillColor.Alpha(0.18), stroke, ring.H/2)
+				}
+				return
+			}
+			paintSpinnerArc(painter, r, 0, f*360, stroke, fillColor)
+		}).
+		Children(func() {
+			ui.Show(func() bool {
+				dim, _ := resolvedMetrics(false)
+				return pr.showValue.Get() && !isIndet.Get() && dim >= 32
+			}, func() {
+				ui.Text(func() string {
+					v := float64(fracTarget.Get())
+					if fn := pr.formatFn.Get(); fn != nil {
+						return fn(v)
+					}
+					return fmt.Sprintf("%d%%", int(math.Round(v*100)))
+				}).Style(
+					s.SingleLine(true),
+					s.FontWeight(600),
+					s.Dynamic(func() s.Attr {
+						tok := tokSig.Get()
+						dim, _ := resolvedMetrics(false)
+						fs := float32(10)
+						if dim >= 48 {
+							fs = 12
+						} else if dim >= 40 {
+							fs = 11
+						}
+						return s.Of(s.FontSize(fs), s.TextColor(tok.TextPrimary), s.Font(tok.MonoFont()))
+					}),
+				)
+			})
+		})
+
+	pr.el = ringBox
+	ui.Effect(func() {
+		tokSig.Get()
+		pr.tone.Get()
+		pr.size.Get()
+		pr.diameter.Get()
+		pr.strokeWidth.Get()
+		lastIndet = isIndet.Get()
+		fracAnim.Get()
+		pr.el.Repaint()
+	})
+
+	return pr
+}
+
+// Tone sets the arc stroke color tone.
+func (p *ProgressRingEl) Tone(t Tone) *ProgressRingEl {
+	p.tone.Set(t)
+	return p
+}
+
+// Size sets the preset ring diameter and stroke width.
+func (p *ProgressRingEl) Size(sz ControlSize) *ProgressRingEl {
+	p.size.Set(sz)
+	return p
+}
+
+// Diameter overrides the ring outer diameter in DIPs.
+func (p *ProgressRingEl) Diameter(px float32) *ProgressRingEl {
+	p.diameter.Set(px)
+	return p
+}
+
+// StrokeWidth overrides the ring stroke thickness in DIPs.
+func (p *ProgressRingEl) StrokeWidth(px float32) *ProgressRingEl {
+	p.strokeWidth.Set(px)
+	return p
+}
+
+// ShowValue toggles the centered percentage readout (visible when determinate
+// and diameter >= 32px).
+func (p *ProgressRingEl) ShowValue(show bool) *ProgressRingEl {
+	p.showValue.Set(show)
+	return p
+}
+
+// FormatValue customizes the centered value label when ShowValue is true.
+func (p *ProgressRingEl) FormatValue(fn func(float64) string) *ProgressRingEl {
+	p.formatFn.Set(fn)
+	return p
+}
+
+// Label sets the accessibility label of the progress ring.
+func (p *ProgressRingEl) Label(label string) *ProgressRingEl {
+	p.el.Label(label)
+	return p
+}
+
+// Element returns the underlying ui.Element.
+func (p *ProgressRingEl) Element() ui.Element {
 	return p.el
 }

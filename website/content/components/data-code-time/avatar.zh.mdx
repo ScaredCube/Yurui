@@ -1,0 +1,29 @@
+---
+title: "Avatar & AvatarGroup"
+description: "支持图片、SVG 图标、确定性柔和底色首字母回退、在线状态徽点以及重叠 +N 折叠提示的 Avatar 与 AvatarGroup。"
+chapter: "data-code-time"
+story: "avatar"
+pkg: "yui"
+sourceFile: "yui/avatar.go"
+pkgSymbol: "AvatarEl"
+canvasHeight: 280
+keywords: ["avatar","avatargroup","profile","presence","initials","头像","头像组"]
+---
+
+## 用法
+
+```go
+yui.Avatar("Rin Shima").Size(yui.SizeMD).Status(yui.AvatarOnline)
+yui.Avatar("Chiaki Ogaki").Size(yui.SizeLG).Shape(yui.AvatarRounded).Status(yui.AvatarBusy)
+yui.Avatar("Workspace").Icon(yui.IconLayers()).Tone(yui.ToneAccent)
+
+members := []yui.AvatarMember{
+	{Name: "Rin Shima"},
+	{Name: "Nadeshiko Kagamihara"},
+	{Name: "Chiaki Ogaki"},
+	{Name: "Aoi Inuyama"},
+	{Name: "Ena Saito"},
+}
+
+yui.AvatarGroup(members).Max(4)
+```

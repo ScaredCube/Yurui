@@ -1,0 +1,35 @@
+---
+title: "SplitButton, CopyButton & HoldToConfirm"
+description: "Joined split action menus, one-click clipboard copy triggers with check pop feedback, and hold-to-confirm safety buttons."
+chapter: "actions-badges"
+story: "split-copy-hold"
+pkg: "yui"
+sourceFile: "yui/splitbutton.go"
+pkgSymbol: "SplitButtonEl"
+canvasHeight: 340
+keywords: ["splitbutton","copybutton","holdtoconfirm","clipboard","confirm","action","分裂按钮","复制按钮","长按确认"]
+---
+
+## Usage
+
+```go
+yui.PrimarySplitButton("Deploy", func(m *yui.MenuScope) {
+	m.ItemIcon(yui.IconPlay(), "Deploy to Staging", func() { /* ... */ })
+	m.ItemIcon(yui.IconDownload(), "Export Artifact", func() { /* ... */ })
+	m.Separator()
+	m.DangerItemIcon(yui.IconTrash(), "Rollback Release", func() { /* ... */ })
+}).Icon(yui.IconSend()).OnClick(func() { /* primary deploy */ })
+
+yui.CopyButton("go get github.com/ScaredCube/Yurui").
+	Variant(yui.VariantSecondary).
+	Label("Copy Install").
+	OnCopy(func(text string) {
+		yui.ShowToast("Copied", "Command copied to clipboard.", yui.ToneSuccess)
+	})
+
+yui.HoldToConfirm("Hold to Delete").
+	Icon(yui.IconTrash()).
+	HoldingLabel("Keep holding...").
+	Duration(900 * time.Millisecond).
+	OnConfirm(func() { /* destructive action */ })
+```

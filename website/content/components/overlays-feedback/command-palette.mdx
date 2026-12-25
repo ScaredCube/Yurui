@@ -1,0 +1,32 @@
+---
+title: "CommandPalette & CommandView"
+description: "Searchable modal command launcher and inline command palette with subsequence fuzzy ranking, grouping, icons, and Kbd shortcuts."
+chapter: "overlays-feedback"
+story: "command-palette"
+pkg: "yui"
+sourceFile: "yui/commandpalette.go"
+pkgSymbol: "CommandPaletteEl"
+canvasHeight: 420
+keywords: ["command","commandpalette","commandview","launcher","search","shortcut","ctrl+k","命令面板"]
+---
+
+## Usage
+
+```go
+open := ui.NewSignal(false)
+items := []yui.CommandItem{
+	{ID: "new", Title: "New Document", Group: "File", Shortcut: "Ctrl+N", Icon: yui.IconPlus()},
+	{ID: "save", Title: "Save All Files", Group: "File", Shortcut: "Ctrl+S", Icon: yui.IconSave()},
+	{ID: "prefs", Title: "Preferences", Subtitle: "Theme and contrast", Group: "Workspace", Icon: yui.IconSettings()},
+}
+
+// Bind a window shortcut to toggle the modal palette
+ui.Shortcut(ui.Ctrl, ui.KeyK, func() { open.Set(!open.Peek()) })
+
+yui.CommandPalette(open, items).OnSelect(func(it yui.CommandItem) {
+	yui.ShowToast("Command", "Ran "+it.Title, yui.ToneAccent)
+})
+
+// Or embed inline without a modal backdrop
+yui.CommandView(items).MaxHeight(240)
+```

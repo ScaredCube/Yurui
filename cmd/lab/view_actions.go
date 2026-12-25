@@ -179,6 +179,66 @@ func (a *labApp) renderButtonsPage() {
 		})
 	})
 
+	a.labSection("Split, Copy & Hold Actions", func() {
+		ui.Row().Style(s.Align(s.Center), s.Wrap(true), s.Gap(10)).Children(func() {
+			yui.PrimarySplitButton("Deploy", func(m *yui.MenuScope) {
+				m.ItemIcon(yui.IconPlay(), "Deploy to Staging", func() {
+					yui.ShowToast("Deploy", "Deploying to staging.", yui.ToneAccent)
+				})
+				m.ItemIcon(yui.IconDownload(), "Export Artifact", func() {
+					yui.ShowToast("Export", "Artifact exported.", yui.ToneNeutral)
+				})
+				m.Separator()
+				m.DangerItemIcon(yui.IconTrash(), "Rollback Release", func() {
+					yui.ShowToast("Rollback", "Rolled back release.", yui.ToneWarning)
+				})
+			}).Icon(yui.IconSend()).OnClick(func() {
+				yui.ShowToast("Deploy", "Deploying to production.", yui.ToneSuccess)
+			})
+
+			yui.SplitButton("Save", func(m *yui.MenuScope) {
+				m.Item("Save Copy", func() { yui.ShowToast("Saved", "Saved copy.", yui.ToneNeutral) })
+				m.Item("Save All", func() { yui.ShowToast("Saved", "Saved all files.", yui.ToneSuccess) })
+			}).Icon(yui.IconSave()).OnClick(func() {
+				yui.ShowToast("Saved", "File saved.", yui.ToneSuccess)
+			})
+
+			yui.CopyButton("go get github.com/ScaredCube/Yurui").
+				Variant(yui.VariantSecondary).
+				Label("Copy Install").
+				OnCopy(func(_ string) {
+					yui.ShowToast("Copied", "Install command copied.", yui.ToneSuccess)
+				})
+
+			yui.CopyButton("yurui-secret-token")
+
+			yui.HoldToConfirm("Hold to Purge").
+				Icon(yui.IconTrash()).
+				HoldingLabel("Keep holding...").
+				OnConfirm(func() {
+					yui.ShowToast("Purged", "Cache cleared after hold.", yui.ToneDanger)
+				})
+		})
+	})
+
+	a.labSection("Avatars & Groups", func() {
+		ui.Row().Style(s.Align(s.Center), s.Wrap(true), s.Gap(16)).Children(func() {
+			yui.Avatar("Rin Shima").Size(yui.SizeSM).Status(yui.AvatarOnline)
+			yui.Avatar("Nadeshiko Kagamihara").Size(yui.SizeMD).Status(yui.AvatarAway)
+			yui.Avatar("Chiaki Ogaki").Size(yui.SizeLG).Shape(yui.AvatarRounded).Status(yui.AvatarBusy)
+			yui.Avatar("Workspace").Icon(yui.IconLayers()).Tone(yui.ToneAccent)
+
+			yui.AvatarGroup([]yui.AvatarMember{
+				{Name: "Rin Shima"},
+				{Name: "Nadeshiko Kagamihara"},
+				{Name: "Chiaki Ogaki"},
+				{Name: "Aoi Inuyama"},
+				{Name: "Ena Saito"},
+				{Name: "Minami Toba"},
+			}).Max(4)
+		})
+	})
+
 	a.labSection("Keycaps", func() {
 		ui.Row().Style(s.Align(s.Center), s.Wrap(true), s.Gap(8)).Children(func() {
 			yui.Kbd("Ctrl+B")

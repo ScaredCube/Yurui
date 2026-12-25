@@ -1,0 +1,29 @@
+---
+title: "Avatar & AvatarGroup"
+description: "User and entity avatars supporting images, SVG icons, deterministic tinted initials, presence dots, and overlapping +N groups."
+chapter: "data-code-time"
+story: "avatar"
+pkg: "yui"
+sourceFile: "yui/avatar.go"
+pkgSymbol: "AvatarEl"
+canvasHeight: 280
+keywords: ["avatar","avatargroup","profile","presence","initials","badge","头像","头像组"]
+---
+
+## Usage
+
+```go
+yui.Avatar("Rin Shima").Size(yui.SizeMD).Status(yui.AvatarOnline)
+yui.Avatar("Chiaki Ogaki").Size(yui.SizeLG).Shape(yui.AvatarRounded).Status(yui.AvatarBusy)
+yui.Avatar("Workspace").Icon(yui.IconLayers()).Tone(yui.ToneAccent)
+
+members := []yui.AvatarMember{
+	{Name: "Rin Shima"},
+	{Name: "Nadeshiko Kagamihara"},
+	{Name: "Chiaki Ogaki"},
+	{Name: "Aoi Inuyama"},
+	{Name: "Ena Saito"},
+}
+
+yui.AvatarGroup(members).Max(4)
+```

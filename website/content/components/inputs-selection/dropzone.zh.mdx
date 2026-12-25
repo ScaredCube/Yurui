@@ -1,0 +1,28 @@
+---
+title: "DropZone"
+description: "接入原生系统文件拖拽与点击选择触发器的虚线拖放区，支持扩展名过滤、紧凑模式及底部文件预览插槽。"
+chapter: "inputs-selection"
+story: "dropzone"
+pkg: "yui"
+sourceFile: "yui/dropzone.go"
+pkgSymbol: "DropZoneEl"
+canvasHeight: 360
+keywords: ["dropzone","upload","file","drag","drop","文件拖拽","拖放区","上传"]
+---
+
+## 用法
+
+```go
+selected := ui.NewSignal("")
+
+yui.DropZone().
+	Description("拖拽 .png、.svg 或 .json 文件到此处，或点击打开系统文件选择器").
+	Accept(".png", ".svg", ".json").
+	FileName(selected).
+	OnDrop(func(files []string) {
+		selected.Set(filepath.Base(files[0]))
+	}).
+	OnReject(func(rejected []string) {
+		yui.ShowToast("格式不支持", "已忽略不匹配的扩展名。", yui.ToneWarning)
+	})
+```

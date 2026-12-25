@@ -94,6 +94,11 @@ yui.SetLocale(custom)
 - `SearchPlaceholder`、`ClearSearch`
 - `RemoveTag`、`AddTagPlaceholder`、`NoMatchingTags`
 - `NoMatches`、`RatingLabel`、`Increase`、`Decrease`、`Breadcrumb`
+- `Pagination`、`PreviousPage`、`NextPage`、`FirstPage`、`LastPage`
+- `MoreOptions`、`Copy`、`Copied`、`HoldToConfirm`
+- `CommandPalette`、`CommandPlaceholder`、`NoCommands`
+- `ColorPicker`、`Saturation`、`Hue`、`Opacity`、`HexColor`
+- `DropZoneTitle`、`DropZoneActive`、`BrowseFiles`
 
 ### 格式化回调
 - `FormatMonthYear func(year int, month time.Month) string`
@@ -102,7 +107,10 @@ yui.SetLocale(custom)
 - `FormatWeekRange func(start, end time.Time) string`
 - `FormatNoEventsDesc func(t time.Time) string`
 - `FormatMoreTags func(count int) string`
+- `FormatPage func(page int) string`
+- `FormatPageOf func(page, total int) string`
+- `FormatMoreAvatars func(count int) string`
 
 ## 已接入本地化的组件
 
-以下组件的内置文案均会随 `SetLocale` 实时更新：`Calendar`、`DatePicker`、`TimePicker`、`Schedule`、`Dialog`、`ConfirmDialog`、`Drawer`、`Popconfirm`、`EditTable`、`Dropdown`、`Combobox`、`SearchInput` / `Input.Clearable`、`Tag` / `TagGroup` / `TagInput`、`Rating` / `HalfRating`、`NumberInput`、`Breadcrumb`、`TitleBar`、`Toast` 与 `Split`。
+以下组件的内置文案均会随 `SetLocale` 实时更新：`Calendar`、`DatePicker`、`TimePicker`、`Schedule`、`Dialog`、`ConfirmDialog`、`Drawer`、`Popconfirm`、`EditTable`、`Dropdown`、`Combobox`、`SearchInput` / `Input.Clearable`、`Tag` / `TagGroup` / `TagInput`、`Rating` / `HalfRating`、`NumberInput`、`Breadcrumb`、`Pagination`、`SplitButton`、`CopyButton`、`HoldToConfirm`、`CommandPalette` / `CommandView`、`ColorPicker` / `ColorPanel`、`DropZone`、`AvatarGroup`、`TitleBar`、`Toast` 与 `Split`。

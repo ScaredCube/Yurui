@@ -102,6 +102,15 @@ func (a *labApp) renderOverlaysPage() {
 		})
 	})
 
+	a.labSection("Command Palette", func() {
+		ui.Row().Style(s.Align(s.Center), s.Wrap(true), s.Gap(10)).Children(func() {
+			yui.PrimaryButton("Open Command Palette").Icon(yui.IconSearch()).OnClick(func() {
+				a.cmdPaletteOpen.Set(true)
+			})
+			yui.Kbd("Ctrl+K")
+		})
+	})
+
 	a.labSection("Tooltips", func() {
 		ui.Row().Style(s.Align(s.Center), s.Wrap(true), s.Gap(10)).Children(func() {
 			tip1 := yui.Button("Top Tooltip")
@@ -208,6 +217,27 @@ func (a *labApp) renderFeedbackPage() {
 				yui.Spinner().Size(yui.SizeSM).Label("Small spinner")
 				yui.Spinner().Size(yui.SizeMD).Label("Medium spinner")
 				yui.Spinner().Size(yui.SizeLG).Label("Large spinner")
+				yui.VDivider().Height(24)
+				yui.ProgressRing(a.progressVal).Size(yui.SizeSM)
+				yui.ProgressRing(a.progressVal).Size(yui.SizeMD).ShowValue(true)
+				yui.ProgressRing(a.progressVal).Size(yui.SizeLG).Tone(yui.ToneSuccess).ShowValue(true)
+				yui.ProgressRing(-1).Size(yui.SizeMD).Tone(yui.ToneAccent)
+			})
+		})
+	})
+
+	a.labSection("Skeleton Placeholders", func() {
+		ui.Column().Style(s.Width(420), s.MaxWidth(s.Fill), s.Gap(12)).Children(func() {
+			yui.Switch(a.skelAnimated, "Animate shimmer").Size(yui.SizeSM)
+			yui.Card().FillWidth().Children(func() {
+				ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(12)).Children(func() {
+					yui.Skeleton().Circle(40).Animated(a.skelAnimated)
+					ui.Column().Style(s.Grow(1), s.Gap(8)).Children(func() {
+						yui.Skeleton().Width(140).Height(13).Animated(a.skelAnimated)
+						yui.Skeleton().Width(210).Height(11).Animated(a.skelAnimated)
+					})
+				})
+				yui.SkeletonText(3).Animated(a.skelAnimated)
 			})
 		})
 	})

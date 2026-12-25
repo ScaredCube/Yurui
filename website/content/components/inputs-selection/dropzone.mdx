@@ -1,0 +1,28 @@
+---
+title: "DropZone"
+description: "Dashed OS file drag-and-drop target and click-to-browse trigger with extension filtering, compact mode, and custom content slot."
+chapter: "inputs-selection"
+story: "dropzone"
+pkg: "yui"
+sourceFile: "yui/dropzone.go"
+pkgSymbol: "DropZoneEl"
+canvasHeight: 360
+keywords: ["dropzone","upload","file","drag","drop","browse","文件拖拽","上传"]
+---
+
+## Usage
+
+```go
+selected := ui.NewSignal("")
+
+yui.DropZone().
+	Description("Drop .png, .svg, or .json files here, or click to choose from disk").
+	Accept(".png", ".svg", ".json").
+	FileName(selected).
+	OnDrop(func(files []string) {
+		selected.Set(filepath.Base(files[0]))
+	}).
+	OnReject(func(rejected []string) {
+		yui.ShowToast("Unsupported", "Some files were skipped.", yui.ToneWarning)
+	})
+```

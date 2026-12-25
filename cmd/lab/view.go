@@ -25,17 +25,17 @@ type labPageDef struct {
 var labPages = []labPageDef{
 	{id: "overview", index: 0, group: "Overview", title: "Overview", keywords: "home theme palette tokens colors", icon: yui.IconLayoutGrid},
 
-	{id: "buttons", index: 1, group: "Actions & Inputs", title: "Buttons & Badges", keywords: "button primary ghost danger iconbadge kbd shortcut toggle active tag", icon: yui.IconPlay},
-	{id: "inputs", index: 2, group: "Actions & Inputs", title: "Text Inputs", keywords: "input field search clearable password prefix suffix textarea bar totp otp pin verification code number stepper rating star taginput", icon: yui.IconEdit},
-	{id: "selection", index: 3, group: "Actions & Inputs", title: "Selection", keywords: "switch toggle checkbox radio dropdown combobox select search", icon: yui.IconCheck},
+	{id: "buttons", index: 1, group: "Actions & Inputs", title: "Buttons & Badges", keywords: "button primary ghost danger iconbadge kbd shortcut toggle active tag splitbutton copybutton holdtoconfirm avatar avatargroup", icon: yui.IconPlay},
+	{id: "inputs", index: 2, group: "Actions & Inputs", title: "Text Inputs", keywords: "input field search clearable password prefix suffix textarea bar totp otp pin verification code number stepper rating star taginput dropzone upload file", icon: yui.IconEdit},
+	{id: "selection", index: 3, group: "Actions & Inputs", title: "Selection", keywords: "switch toggle checkbox radio dropdown combobox select search color colorpicker swatch", icon: yui.IconCheck},
 	{id: "sliders", index: 4, group: "Actions & Inputs", title: "Sliders", keywords: "slider range step continuous", icon: yui.IconSliders},
 
-	{id: "tabs", index: 5, group: "Navigation & Layout", title: "Tabs & Disclosure", keywords: "tabs segmented collapsible accordion", icon: yui.IconLayers},
+	{id: "tabs", index: 5, group: "Navigation & Layout", title: "Tabs & Disclosure", keywords: "tabs segmented collapsible accordion pagination stepper steps", icon: yui.IconLayers},
 	{id: "sidebar", index: 6, group: "Navigation & Layout", title: "Sidebar & Shell", keywords: "sidebar appshell toolbar pageheader inspector", icon: yui.IconPanelLeft},
 	{id: "panels", index: 7, group: "Navigation & Layout", title: "Split & Containers", keywords: "split collapsed card divider vdivider contextmenu", icon: yui.IconFolder},
 
-	{id: "overlays", index: 8, group: "Overlays & Feedback", title: "Dialogs & Drawers", keywords: "dialog modal confirm confirmdialog popconfirm drawer sheet popover tooltip danger", icon: yui.IconPanelRight},
-	{id: "feedback", index: 9, group: "Overlays & Feedback", title: "Feedback", keywords: "alert toast progress spinner emptystate", icon: yui.IconInfo},
+	{id: "overlays", index: 8, group: "Overlays & Feedback", title: "Dialogs & Drawers", keywords: "dialog modal confirm confirmdialog popconfirm drawer sheet popover tooltip danger command commandpalette launcher", icon: yui.IconPanelRight},
+	{id: "feedback", index: 9, group: "Overlays & Feedback", title: "Feedback", keywords: "alert toast progress progressring spinner skeleton emptystate", icon: yui.IconInfo},
 
 	{id: "tables", index: 10, group: "Data & Editors", title: "Tables", keywords: "table edittable grid virtual rows", icon: yui.IconPanelTop},
 	{id: "editor", index: 11, group: "Data & Editors", title: "Code Editor", keywords: "codeeditor codeview json http go syntax", icon: yui.IconTerminal},
@@ -72,6 +72,9 @@ func (a *labApp) view() {
 
 	ui.Shortcut(ui.Ctrl, ui.KeyB, func() {
 		a.sidebarMode.Set(a.sidebarMode.Peek().ToggleCompact())
+	})
+	ui.Shortcut(ui.Ctrl, ui.KeyK, func() {
+		a.cmdPaletteOpen.Set(!a.cmdPaletteOpen.Peek())
 	})
 
 	pageIdx := ui.NewMemo(func() int {
@@ -456,4 +459,44 @@ func (a *labApp) renderLabModals() {
 			yui.PrimaryButton("Dismiss").OnClick(d.Close)
 		})
 	})
+
+	cmds := make([]yui.CommandItem, 0, len(labPages)+4)
+	for _, p := range labPages {
+		page := p
+		cmds = append(cmds, yui.CommandItem{
+			ID:       "page-" + page.id,
+			Title:    page.title,
+			Subtitle: page.group,
+			Group:    "Pages",
+			Keywords: page.keywords,
+			Icon:     page.icon(),
+			OnSelect: func() { a.activePageID.Set(page.id) },
+		})
+	}
+	cmds = append(cmds,
+		yui.CommandItem{
+			ID:       "theme-toggle",
+			Title:    "Toggle Dark / Light Mode",
+			Group:    "Appearance",
+			Keywords: "theme dark light mode",
+			Icon:     yui.IconSettings(),
+			OnSelect: func() {
+				if a.modeTab.Peek() == 0 {
+					a.modeTab.Set(1)
+				} else {
+					a.modeTab.Set(0)
+				}
+			},
+		},
+		yui.CommandItem{
+			ID:       "sidebar-toggle",
+			Title:    "Toggle Compact Sidebar",
+			Group:    "Window",
+			Keywords: "sidebar rail compact collapse",
+			Shortcut: "Ctrl+B",
+			Icon:     yui.IconPanelLeft(),
+			OnSelect: func() { a.sidebarMode.Set(a.sidebarMode.Peek().ToggleCompact()) },
+		},
+	)
+	yui.CommandPalette(a.cmdPaletteOpen, cmds)
 }

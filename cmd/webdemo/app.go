@@ -221,6 +221,7 @@ func allStoryIDs() []string {
 		// Chapter 1: Actions & Badges
 		"button",
 		"icon-button",
+		"split-copy-hold",
 		"toggle",
 		"badge",
 		"tags",
@@ -231,14 +232,17 @@ func allStoryIDs() []string {
 		"search-number",
 		"password-totp",
 		"textarea",
+		"dropzone",
 		"switch-checkbox",
 		"radio-dropdown",
 		"combobox",
+		"color-picker",
 		"slider",
 		"rating",
 
 		// Chapter 3: Navigation & Layout
 		"tabs",
+		"pagination-stepper",
 		"collapsible-accordion",
 		"sidebar",
 		"app-shell",
@@ -247,14 +251,17 @@ func allStoryIDs() []string {
 
 		// Chapter 4: Overlays & Feedback
 		"dialog",
+		"command-palette",
 		"drawer",
 		"popover-tooltip",
 		"popconfirm",
 		"context-menu",
 		"alert-toast",
 		"progress-spinner-empty",
+		"skeleton-ring",
 
 		// Chapter 5: Data, Code & Time
+		"avatar",
 		"table",
 		"edit-table",
 		"tree-breadcrumb",
@@ -541,6 +548,8 @@ func (a *demoApp) renderStory(id string) {
 		a.renderStoryScroll(a.storyButton)
 	case "icon-button":
 		a.renderStoryScroll(a.storyIconButton)
+	case "split-copy-hold":
+		a.renderStoryScroll(a.storySplitCopyHold)
 	case "toggle":
 		a.renderStoryScroll(a.storyToggle)
 	case "badge":
@@ -559,12 +568,16 @@ func (a *demoApp) renderStory(id string) {
 		a.renderStoryScroll(a.storyPasswordTOTP)
 	case "textarea":
 		a.renderStoryScroll(a.storyTextArea)
+	case "dropzone":
+		a.renderStoryScroll(a.storyDropZone)
 	case "switch-checkbox":
 		a.renderStoryScroll(a.storySwitchCheckbox)
 	case "radio-dropdown":
 		a.renderStoryScroll(a.storyRadioDropdown)
 	case "combobox":
 		a.renderStoryScroll(a.storyCombobox)
+	case "color-picker":
+		a.renderStoryScroll(a.storyColorPicker)
 	case "slider":
 		a.renderStoryScroll(a.storySlider)
 	case "rating":
@@ -573,6 +586,8 @@ func (a *demoApp) renderStory(id string) {
 	// Chapter 3: Navigation & Layout
 	case "tabs":
 		a.renderStoryScroll(a.storyTabs)
+	case "pagination-stepper":
+		a.renderStoryScroll(a.storyPaginationStepper)
 	case "collapsible-accordion":
 		a.renderStoryScroll(a.storyCollapsibleAccordion)
 	case "sidebar":
@@ -587,6 +602,8 @@ func (a *demoApp) renderStory(id string) {
 	// Chapter 4: Overlays & Feedback
 	case "dialog":
 		a.renderStoryScroll(a.storyDialog)
+	case "command-palette":
+		a.renderStoryScroll(a.storyCommandPalette)
 	case "drawer":
 		a.renderStoryScroll(a.storyDrawer)
 	case "popover-tooltip":
@@ -599,8 +616,12 @@ func (a *demoApp) renderStory(id string) {
 		a.renderStoryScroll(a.storyAlertToast)
 	case "progress-spinner-empty":
 		a.renderStoryScroll(a.storyProgressSpinnerEmpty)
+	case "skeleton-ring":
+		a.renderStoryScroll(a.storySkeletonRing)
 
 	// Chapter 5: Data, Code & Time
+	case "avatar":
+		a.renderStoryScroll(a.storyAvatar)
 	case "table":
 		a.renderStoryScroll(a.storyTable)
 	case "edit-table":

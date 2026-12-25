@@ -1,0 +1,31 @@
+---
+title: "Pagination & Stepper"
+description: "支持自动省略折叠与紧凑模式的分页导航器 Pagination，以及水平/垂直多步骤进度指示器 Stepper。"
+chapter: "navigation-layout"
+story: "pagination-stepper"
+pkg: "yui"
+sourceFile: "yui/pagination.go"
+pkgSymbol: "PaginationEl"
+canvasHeight: 400
+keywords: ["pagination","pager","stepper","steps","wizard","分页","步骤条"]
+---
+
+## 用法
+
+```go
+page := ui.NewSignal(4)
+step := ui.NewSignal(1)
+
+yui.Pagination(page, 18)
+yui.Pagination(page, 18).Compact(true).Size(yui.SizeSM)
+
+steps := []yui.StepItem{
+	{Title: "选择来源", Description: "选取文件"},
+	{Title: "配置参数", Description: "调整选项"},
+	{Title: "预览确认", Description: "核对输出"},
+	{Title: "发布构建", Description: "分发版本"},
+}
+
+yui.Stepper(step, steps).Clickable(true)
+yui.Stepper(step, steps).Vertical(true).Size(yui.SizeSM)
+```

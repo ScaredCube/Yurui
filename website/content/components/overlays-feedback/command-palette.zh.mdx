@@ -1,0 +1,32 @@
+---
+title: "CommandPalette & CommandView"
+description: "支持子序列模糊匹配、分组、图标与 Kbd 快捷键提示的模态命令面板 CommandPalette 及内嵌视图 CommandView。"
+chapter: "overlays-feedback"
+story: "command-palette"
+pkg: "yui"
+sourceFile: "yui/commandpalette.go"
+pkgSymbol: "CommandPaletteEl"
+canvasHeight: 420
+keywords: ["command","commandpalette","commandview","launcher","shortcut","ctrl+k","命令面板","快捷键"]
+---
+
+## 用法
+
+```go
+open := ui.NewSignal(false)
+items := []yui.CommandItem{
+	{ID: "new", Title: "新建文档", Group: "文件", Shortcut: "Ctrl+N", Icon: yui.IconPlus()},
+	{ID: "save", Title: "保存全部", Group: "文件", Shortcut: "Ctrl+S", Icon: yui.IconSave()},
+	{ID: "prefs", Title: "偏好设置", Subtitle: "主题与对比度", Group: "工作区", Icon: yui.IconSettings()},
+}
+
+// 绑定窗口快捷键开关模态面板
+ui.Shortcut(ui.Ctrl, ui.KeyK, func() { open.Set(!open.Peek()) })
+
+yui.CommandPalette(open, items).OnSelect(func(it yui.CommandItem) {
+	yui.ShowToast("命令", "已执行 "+it.Title, yui.ToneAccent)
+})
+
+// 也可作为内联面板直接嵌入页面或抽屉
+yui.CommandView(items).MaxHeight(240)
+```

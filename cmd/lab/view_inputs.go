@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"path/filepath"
 	"strings"
 
 	s "github.com/egoist/mygo/style"
@@ -240,6 +241,31 @@ func (a *labApp) renderInputsPage() {
 			})
 		})
 	})
+
+	a.labSection("DropZone", func() {
+		fileSummary := ui.NewMemo(func() string {
+			list := a.droppedFiles.Get()
+			if len(list) == 0 {
+				return ""
+			}
+			base := filepath.Base(list[0])
+			if len(list) == 1 {
+				return base
+			}
+			return fmt.Sprintf("%s (+%d)", base, len(list)-1)
+		})
+		yui.DropZone().
+			Description("Drop .png, .svg, or .json files here, or click to choose from disk").
+			Accept(".png", ".svg", ".json").
+			FileName(fileSummary).
+			OnDrop(func(files []string) {
+				a.droppedFiles.Set(files)
+				yui.ShowToast("Selected", fmt.Sprintf("Loaded %d file(s).", len(files)), yui.ToneSuccess)
+			}).
+			OnReject(func(rejected []string) {
+				yui.ShowToast("Unsupported", fmt.Sprintf("Rejected %d file(s).", len(rejected)), yui.ToneWarning)
+			})
+	})
 }
 
 func (a *labApp) renderSelectionPage() {
@@ -348,6 +374,20 @@ func (a *labApp) renderSelectionPage() {
 						Label("Timezone Combobox").
 						Width(240)
 				})
+			})
+		})
+	})
+
+	a.labSection("Color Picker", func() {
+		ui.Row().Style(s.Align(s.Start), s.Wrap(true), s.Gap(16)).Children(func() {
+			yui.Field("Accent Color", "", false, func() {
+				yui.ColorPicker(a.pickedColor).Width(160)
+			})
+			yui.Field("Opaque Only", "", false, func() {
+				yui.ColorPicker(a.pickedColor).Alpha(false).Size(yui.SizeSM).Width(148)
+			})
+			yui.Field("Swatch", "", false, func() {
+				yui.ColorSwatch(a.pickedColor).Size(32)
 			})
 		})
 	})

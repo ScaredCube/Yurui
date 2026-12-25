@@ -96,6 +96,11 @@ Or build from a preset such as `yui.LocaleZH()` and tweak individual labels or d
 - `SearchPlaceholder`, `ClearSearch`
 - `RemoveTag`, `AddTagPlaceholder`, `NoMatchingTags`
 - `NoMatches`, `RatingLabel`, `Increase`, `Decrease`, `Breadcrumb`
+- `Pagination`, `PreviousPage`, `NextPage`, `FirstPage`, `LastPage`
+- `MoreOptions`, `Copy`, `Copied`, `HoldToConfirm`
+- `CommandPalette`, `CommandPlaceholder`, `NoCommands`
+- `ColorPicker`, `Saturation`, `Hue`, `Opacity`, `HexColor`
+- `DropZoneTitle`, `DropZoneActive`, `BrowseFiles`
 
 ### Formatting Callbacks
 - `FormatMonthYear func(year int, month time.Month) string`
@@ -104,7 +109,10 @@ Or build from a preset such as `yui.LocaleZH()` and tweak individual labels or d
 - `FormatWeekRange func(start, end time.Time) string`
 - `FormatNoEventsDesc func(t time.Time) string`
 - `FormatMoreTags func(count int) string`
+- `FormatPage func(page int) string`
+- `FormatPageOf func(page, total int) string`
+- `FormatMoreAvatars func(count int) string`
 
 ## Localized Components
 
-Built-in copy updates reactively in `Calendar`, `DatePicker`, `TimePicker`, `Schedule`, `Dialog`, `ConfirmDialog`, `Drawer`, `Popconfirm`, `EditTable`, `Dropdown`, `Combobox`, `SearchInput` / `Input.Clearable`, `Tag` / `TagGroup` / `TagInput`, `Rating` / `HalfRating`, `NumberInput`, `Breadcrumb`, `TitleBar`, `Toast`, and `Split`.
+Built-in copy updates reactively in `Calendar`, `DatePicker`, `TimePicker`, `Schedule`, `Dialog`, `ConfirmDialog`, `Drawer`, `Popconfirm`, `EditTable`, `Dropdown`, `Combobox`, `SearchInput` / `Input.Clearable`, `Tag` / `TagGroup` / `TagInput`, `Rating` / `HalfRating`, `NumberInput`, `Breadcrumb`, `Pagination`, `SplitButton`, `CopyButton`, `HoldToConfirm`, `CommandPalette` / `CommandView`, `ColorPicker` / `ColorPanel`, `DropZone`, `AvatarGroup`, `TitleBar`, `Toast`, and `Split`.

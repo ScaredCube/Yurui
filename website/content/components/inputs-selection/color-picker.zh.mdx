@@ -1,0 +1,29 @@
+---
+title: "ColorPicker, ColorPanel & ColorSwatch"
+description: "带毛玻璃浮层的 HSVA 取色器、内联饱和度/色相/透明度编辑面板、十六进制输入框与快捷色板。"
+chapter: "inputs-selection"
+story: "color-picker"
+pkg: "yui"
+sourceFile: "yui/colorpicker.go"
+pkgSymbol: "ColorPickerEl"
+canvasHeight: 460
+keywords: ["color","colorpicker","colorpanel","swatch","hex","hsva","取色器","颜色选择器"]
+---
+
+## 用法
+
+```go
+accent := ui.NewSignal(s.Hex("#7C6AF2"))
+
+// 带毛玻璃浮层的取色触发器
+yui.ColorPicker(accent).Width(164).OnChange(func(c s.Color) {
+	// 响应颜色变化
+})
+
+// 仅不透明颜色的小尺寸取色器
+yui.ColorPicker(accent).Alpha(false).Size(yui.SizeSM)
+
+// 独立色块与内联编辑面板
+yui.ColorSwatch(accent).Size(28)
+yui.ColorPanel(accent).Width(256)
+```
