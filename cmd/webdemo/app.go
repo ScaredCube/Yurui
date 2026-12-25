@@ -27,6 +27,24 @@ type demoParam struct {
 	desc    *ui.Signal[string]
 }
 
+type todoItem struct {
+	id      int
+	title   string
+	done    *ui.Signal[bool]
+	today   *ui.Signal[bool]
+	starred *ui.Signal[bool]
+}
+
+func newTodoItem(id int, title string, done, today, starred bool) todoItem {
+	return todoItem{
+		id:      id,
+		title:   title,
+		done:    ui.NewSignal(done),
+		today:   ui.NewSignal(today),
+		starred: ui.NewSignal(starred),
+	}
+}
+
 type demoApp struct {
 	storyID     *ui.Signal[string]
 	darkMode    *ui.Signal[bool]
@@ -35,7 +53,15 @@ type demoApp struct {
 	tokSig      ui.Reader[theme.Tokens]
 	onThemeSync func(theme.Tokens)
 
-	// Hero & Actions
+	// Hero Todo List
+	todoInput    *ui.Signal[string]
+	todoFilter   *ui.Signal[int]
+	todoList     *ui.Signal[string]
+	todoSideMode *ui.Signal[yui.SidebarMode]
+	todoItems    *ui.Signal[[]todoItem]
+	nextTodoID   int
+
+	// Controls & Actions
 	pressCount *ui.Signal[int]
 	btnLoading *ui.Signal[bool]
 	pinActive  *ui.Signal[bool]
@@ -186,6 +212,7 @@ func allStoryIDs() []string {
 	return []string{
 		// Homepage feature stages
 		"home-hero",
+		"home-controls",
 		"home-inputs",
 		"home-layout",
 		"home-data",
@@ -257,6 +284,18 @@ func newDemoApp(story string, dark bool, preset theme.Preset, contrast theme.Con
 		darkMode: ui.NewSignal(dark),
 		preset:   ui.NewSignal(preset),
 		contrast: ui.NewSignal(contrast),
+
+		todoInput:    ui.NewSignal(""),
+		todoFilter:   ui.NewSignal(0),
+		todoList:     ui.NewSignal("inbox"),
+		todoSideMode: ui.NewSignal(yui.SidebarExpanded),
+		todoItems: ui.NewSignalFunc([]todoItem{
+			newTodoItem(1, "Configure Lavender theme tokens", true, true, false),
+			newTodoItem(2, "Wire spring transitions to task list", false, true, true),
+			newTodoItem(3, "Add collapsible sidebar navigation", false, true, false),
+			newTodoItem(4, "Ship WebGL2 interactive preview", false, false, true),
+		}, nil),
+		nextTodoID: 5,
 
 		pressCount: ui.NewSignal(0),
 		btnLoading: ui.NewSignal(false),
@@ -486,6 +525,8 @@ func (a *demoApp) renderStory(id string) {
 	// Homepage stages
 	case "home-hero":
 		a.renderHomeHero()
+	case "home-controls":
+		a.renderHomeControls()
 	case "home-inputs":
 		a.renderHomeInputs()
 	case "home-layout":

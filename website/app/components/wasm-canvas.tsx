@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ExternalLink, Maximize2, Minimize2, RotateCw } from 'lucide-react';
 import { withBase } from '~/lib/base-path';
 import { UI_COPY, type Locale } from '~/lib/i18n';
@@ -13,6 +13,12 @@ interface WasmCanvasProps {
   keepAlive?: boolean;
   className?: string;
   hideChrome?: boolean;
+  frameless?: boolean;
+  headerClassName?: string;
+  headerLeft?: ReactNode;
+  headerCenter?: ReactNode;
+  headerRight?: ReactNode;
+  bodyOverlay?: ReactNode;
 }
 
 export function WasmCanvas({
@@ -23,6 +29,12 @@ export function WasmCanvas({
   keepAlive = false,
   className = '',
   hideChrome = false,
+  frameless = false,
+  headerClassName = '',
+  headerLeft,
+  headerCenter,
+  headerRight,
+  bodyOverlay,
 }: WasmCanvasProps) {
   const { theme, registerFrame } = useYuruiTheme();
   const containerRef = useRef<HTMLDivElement>(null);
@@ -153,50 +165,62 @@ export function WasmCanvas({
   return (
     <div
       ref={containerRef}
-      className={`yurui-container flex flex-col overflow-hidden border border-[var(--yurui-border-subtle)] bg-[var(--yurui-bg-surface)] ${className}`}
-      style={{ boxShadow: 'var(--yurui-shadow-subtle)' }}
+      className={`flex flex-col overflow-hidden bg-[var(--yurui-bg-surface)] ${
+        frameless ? '' : 'yurui-container border border-[var(--yurui-border-subtle)]'
+      } ${className}`}
+      style={frameless ? undefined : { boxShadow: 'var(--yurui-shadow-subtle)' }}
     >
       {!hideChrome && (
-        <div className="flex h-10 shrink-0 items-center justify-between border-b border-[var(--yurui-border-subtle)] bg-[var(--yurui-bg-surface)] px-3.5 text-xs">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <span className="truncate font-medium text-[var(--yurui-text-primary)]">
-              {title || story}
-            </span>
+        <div
+          className={`flex h-10 shrink-0 items-center justify-between gap-2 border-b border-[var(--yurui-border-subtle)] bg-[var(--yurui-bg-surface)] px-3.5 text-xs ${headerClassName}`}
+        >
+          <div className="flex min-w-0 items-center gap-2">
+            {headerLeft ?? (
+              <span className="truncate font-medium text-[var(--yurui-text-primary)]">
+                {title || story}
+              </span>
+            )}
           </div>
 
-          <div className="flex items-center gap-1">
-            <button
-              type="button"
-              onClick={() => setReloadNonce((n) => n + 1)}
-              title={t.reload}
-              aria-label={t.reload}
-              className="yurui-control inline-flex h-7 w-7 items-center justify-center text-[var(--yurui-text-secondary)] transition-colors hover:bg-[var(--yurui-bg-hover)] hover:text-[var(--yurui-text-primary)] cursor-pointer"
-            >
-              <RotateCw className="h-3.5 w-3.5" />
-            </button>
-            <a
-              href={standaloneUrl}
-              target="_blank"
-              rel="noreferrer"
-              title={t.openAlone}
-              aria-label={t.openAlone}
-              className="yurui-control inline-flex h-7 w-7 items-center justify-center text-[var(--yurui-text-secondary)] transition-colors hover:bg-[var(--yurui-bg-hover)] hover:text-[var(--yurui-text-primary)]"
-            >
-              <ExternalLink className="h-3.5 w-3.5" />
-            </a>
-            <button
-              type="button"
-              onClick={toggleFullscreen}
-              title={isFullscreen ? t.exitFullscreen : t.fullscreen}
-              aria-label={isFullscreen ? t.exitFullscreen : t.fullscreen}
-              className="yurui-control inline-flex h-7 w-7 items-center justify-center text-[var(--yurui-text-secondary)] transition-colors hover:bg-[var(--yurui-bg-hover)] hover:text-[var(--yurui-text-primary)] cursor-pointer"
-            >
-              {isFullscreen ? (
-                <Minimize2 className="h-3.5 w-3.5" />
-              ) : (
-                <Maximize2 className="h-3.5 w-3.5" />
-              )}
-            </button>
+          {headerCenter && <div className="flex shrink-0 items-center">{headerCenter}</div>}
+
+          <div className="flex shrink-0 items-center gap-1">
+            {headerRight ?? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setReloadNonce((n) => n + 1)}
+                  title={t.reload}
+                  aria-label={t.reload}
+                  className="yurui-control inline-flex h-7 w-7 items-center justify-center text-[var(--yurui-text-secondary)] transition-colors hover:bg-[var(--yurui-bg-hover)] hover:text-[var(--yurui-text-primary)] cursor-pointer"
+                >
+                  <RotateCw className="h-3.5 w-3.5" />
+                </button>
+                <a
+                  href={standaloneUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  title={t.openAlone}
+                  aria-label={t.openAlone}
+                  className="yurui-control inline-flex h-7 w-7 items-center justify-center text-[var(--yurui-text-secondary)] transition-colors hover:bg-[var(--yurui-bg-hover)] hover:text-[var(--yurui-text-primary)]"
+                >
+                  <ExternalLink className="h-3.5 w-3.5" />
+                </a>
+                <button
+                  type="button"
+                  onClick={toggleFullscreen}
+                  title={isFullscreen ? t.exitFullscreen : t.fullscreen}
+                  aria-label={isFullscreen ? t.exitFullscreen : t.fullscreen}
+                  className="yurui-control inline-flex h-7 w-7 items-center justify-center text-[var(--yurui-text-secondary)] transition-colors hover:bg-[var(--yurui-bg-hover)] hover:text-[var(--yurui-text-primary)] cursor-pointer"
+                >
+                  {isFullscreen ? (
+                    <Minimize2 className="h-3.5 w-3.5" />
+                  ) : (
+                    <Maximize2 className="h-3.5 w-3.5" />
+                  )}
+                </button>
+              </>
+            )}
           </div>
         </div>
       )}
@@ -227,6 +251,8 @@ export function WasmCanvas({
             allow="clipboard-write"
           />
         )}
+
+        {bodyOverlay}
       </div>
     </div>
   );

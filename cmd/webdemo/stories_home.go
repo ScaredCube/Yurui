@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"slices"
 	"sort"
+	"strings"
 	"time"
 
 	s "github.com/egoist/mygo/style"
@@ -15,13 +16,361 @@ import (
 )
 
 func (a *demoApp) renderHomeHero() {
-	yui.Scroll().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+	matchesList := func(it todoItem, list string) bool {
+		switch list {
+		case "today":
+			return it.today.Get()
+		case "starred":
+			return it.starred.Get()
+		default:
+			return true
+		}
+	}
+
+	matchesListPeek := func(it todoItem, list string) bool {
+		switch list {
+		case "today":
+			return it.today.Peek()
+		case "starred":
+			return it.starred.Peek()
+		default:
+			return true
+		}
+	}
+
+	listIndex := func(list string) int {
+		switch list {
+		case "today":
+			return 1
+		case "starred":
+			return 2
+		default:
+			return 0
+		}
+	}
+
+	listTitle := func(list string) string {
+		switch list {
+		case "today":
+			return "Today"
+		case "starred":
+			return "Starred"
+		default:
+			return "Inbox"
+		}
+	}
+
+	addTodo := func() {
+		title := strings.TrimSpace(a.todoInput.Peek())
+		if title == "" {
+			return
+		}
+		curList := a.todoList.Peek()
+		item := newTodoItem(
+			a.nextTodoID,
+			title,
+			false,
+			curList == "today" || curList == "inbox",
+			curList == "starred",
+		)
+		a.nextTodoID++
+		a.todoItems.Set(append([]todoItem{item}, a.todoItems.Peek()...))
+		a.todoInput.Set("")
+		yui.ShowToast("Task Added", title, yui.ToneAccent)
+	}
+
+	toggleDone := func(it todoItem) {
+		it.done.Set(!it.done.Peek())
+	}
+
+	toggleStar := func(it todoItem) {
+		next := !it.starred.Peek()
+		it.starred.Set(next)
+		if next {
+			yui.ShowToast("Starred", it.title, yui.ToneAccent)
+		} else {
+			yui.ShowToast("Unstarred", it.title, yui.ToneNeutral)
+		}
+	}
+
+	deleteTodo := func(id int) {
+		cur := a.todoItems.Peek()
+		next := make([]todoItem, 0, len(cur))
+		removedTitle := ""
+		for _, it := range cur {
+			if it.id == id {
+				removedTitle = it.title
+				continue
+			}
+			next = append(next, it)
+		}
+		a.todoItems.Set(next)
+		if removedTitle != "" {
+			yui.ShowToast("Task Removed", removedTitle, yui.ToneNeutral)
+		}
+	}
+
+	clearCompleted := func() {
+		curList := a.todoList.Peek()
+		cur := a.todoItems.Peek()
+		next := make([]todoItem, 0, len(cur))
+		removed := 0
+		for _, it := range cur {
+			if it.done.Peek() && matchesListPeek(it, curList) {
+				removed++
+				continue
+			}
+			next = append(next, it)
+		}
+		if removed == 0 {
+			return
+		}
+		a.todoItems.Set(next)
+		label := "task"
+		if removed > 1 {
+			label = "tasks"
+		}
+		yui.ShowToast("Cleared", fmt.Sprintf("Removed %d completed %s", removed, label), yui.ToneSuccess)
+	}
+
+	badgeCount := func(list string) func() string {
+		return func() string {
+			n := 0
+			for _, it := range a.todoItems.Get() {
+				if matchesList(it, list) && !it.done.Get() {
+					n++
+				}
+			}
+			if n == 0 {
+				return ""
+			}
+			return fmt.Sprintf("%d", n)
+		}
+	}
+
+	remainingMemo := ui.NewMemo(func() int {
+		curList := a.todoList.Get()
+		n := 0
+		for _, it := range a.todoItems.Get() {
+			if matchesList(it, curList) && !it.done.Get() {
+				n++
+			}
+		}
+		return n
+	})
+
+	doneCountMemo := ui.NewMemo(func() int {
+		curList := a.todoList.Get()
+		n := 0
+		for _, it := range a.todoItems.Get() {
+			if matchesList(it, curList) && it.done.Get() {
+				n++
+			}
+		}
+		return n
+	})
+
+	viewKeyMemo := ui.NewMemo(func() int {
+		return listIndex(a.todoList.Get())*3 + a.todoFilter.Get()
+	})
+
+	renderFilteredList := func(panelKey int) {
+		listIdx := panelKey / 3
+		filterIdx := panelKey % 3
+		targetList := "inbox"
+		if listIdx == 1 {
+			targetList = "today"
+		} else if listIdx == 2 {
+			targetList = "starred"
+		}
+
+		filteredMemo := ui.NewMemoFunc(func() []todoItem {
+			items := a.todoItems.Get()
+			out := make([]todoItem, 0, len(items))
+			for _, it := range items {
+				if !matchesList(it, targetList) {
+					continue
+				}
+				done := it.done.Get()
+				if filterIdx == 1 && done {
+					continue
+				}
+				if filterIdx == 2 && !done {
+					continue
+				}
+				out = append(out, it)
+			}
+			return out
+		}, nil)
+
+		yui.Scroll().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+			ui.Column().Style(s.Width(s.Fill), s.Gap(8)).Children(func() {
+				ui.Show(func() bool { return len(filteredMemo.Get()) == 0 }, func() {
+					yui.EmptyState("All clear", "Add a task above or switch lists.").Compact()
+				}, func() {
+					ui.For(filteredMemo.Get, func(it todoItem) int { return it.id }, func(it todoItem) {
+						initialized := false
+						prevDone := it.done.Peek()
+						ui.Effect(func() {
+							cur := it.done.Get()
+							if !initialized {
+								initialized = true
+								prevDone = cur
+								return
+							}
+							if cur && !prevDone {
+								yui.ShowToast("Completed", it.title, yui.ToneSuccess)
+							}
+							prevDone = cur
+						})
+						ui.Box().Style(
+							s.Width(s.Fill),
+							motion.ListItemTransition(),
+						).Children(func() {
+							ui.Row().
+								Group().
+								Style(
+									s.Width(s.Fill),
+									s.Padding(9, 12),
+									s.Align(s.Center),
+									s.Justify(s.SpaceBetween),
+									s.Gap(8),
+									s.BorderWidth(1),
+									motion.ColorTransition(),
+									s.Dynamic(func() s.Attr {
+										tok := a.tokSig.Get()
+										return s.Of(
+											s.Radius(tok.Radius.Control),
+											s.Background(tok.BgSurface),
+											s.BorderColor(tok.BorderSubtle),
+											s.Hover(s.BorderColor(tok.BorderStrong)),
+										)
+									}),
+								).
+								Children(func() {
+									ui.Row().
+										Style(
+											s.Align(s.Center),
+											s.Gap(10),
+											s.Grow(1),
+											s.MinWidth(0),
+										).
+										Children(func() {
+											yui.Checkbox(it.done, "").Size(yui.SizeSM)
+											ui.Box().
+												Style(
+													s.Grow(1),
+													s.MinWidth(0),
+													s.Padding(2, 0),
+													s.Cursor(s.CursorPointer),
+												).
+												OnClick(func() {
+													toggleDone(it)
+												}).
+												Children(func() {
+													ui.Text(it.title).Style(
+														s.SingleLine(true),
+														s.Width(s.Fill),
+														motion.ColorTransition(),
+														s.Dynamic(func() s.Attr {
+															tok := a.tokSig.Get()
+															if it.done.Get() {
+																return s.Of(
+																	s.FontSize(tok.Type.Body),
+																	s.TextColor(tok.TextDisabled),
+																)
+															}
+															return s.Of(
+																s.FontSize(tok.Type.Body),
+																s.TextColor(tok.TextPrimary),
+															)
+														}),
+													)
+												})
+										})
+
+									ui.Row().Style(s.Align(s.Center), s.Gap(2), s.NoShrink(true)).Children(func() {
+										yui.IconButton("Toggle star", func() *ui.SVG {
+											if it.starred.Get() {
+												return yui.IconStarFilled()
+											}
+											return yui.IconStar()
+										}).
+											Size(yui.SizeSM).
+											Active(it.starred).
+											OnClick(func() {
+												toggleStar(it)
+											})
+
+										yui.IconButton("Delete task", yui.IconTrash()).
+											Size(yui.SizeSM).
+											OnClick(func() {
+												deleteTodo(it.id)
+											})
+									})
+								})
+						})
+					})
+				})
+			})
+		})
+	}
+
+	ui.Row().Style(
+		s.Width(s.Fill),
+		s.Height(s.Fill),
+		s.Align(s.Stretch),
+	).Children(func() {
+		// Collapsible Sidebar with branded Yurui Display wordmark
+		yui.Sidebar(a.todoSideMode, a.todoList, func(sb *yui.SidebarScope) {
+			sb.Header(func() {
+				ui.Row().Style(
+					s.Width(s.Fill),
+					s.Height(48),
+					s.Align(s.Center),
+					s.Dynamic(func() s.Attr {
+						if a.todoSideMode.Get() == yui.SidebarCompact {
+							return s.Of(s.Justify(s.Center), s.Padding(0, 8))
+						}
+						return s.Of(s.Justify(s.SpaceBetween), s.Padding(0, 12, 0, 14))
+					}),
+				).Children(func() {
+					ui.Show(func() bool { return a.todoSideMode.Get() == yui.SidebarExpanded }, func() {
+						ui.Text("Yurui").Style(
+							s.SingleLine(true),
+							s.FontWeight(800),
+							s.Dynamic(func() s.Attr {
+								tok := a.tokSig.Get()
+								return s.Of(
+									s.FontSize(22),
+									s.TextColor(tok.TextPrimary),
+									s.Font(tok.DisplayFont()),
+								)
+							}),
+						)
+					})
+					yui.SidebarToggle(a.todoSideMode, yui.SidebarExpanded, yui.SidebarCompact).Size(yui.SizeSM)
+				})
+			})
+
+			sb.Section("LISTS", func() {
+				sb.Item("inbox", yui.IconLayers(), "Inbox").Badge(badgeCount("inbox")).BadgeTone(yui.ToneAccent)
+				sb.Item("today", yui.IconCalendar(), "Today").Badge(badgeCount("today")).BadgeTone(yui.ToneNeutral)
+				sb.Item("starred", yui.IconStar(), "Starred").Badge(badgeCount("starred")).BadgeTone(yui.ToneWarning)
+			})
+		}).
+			ExpandedWidth(168).
+			CompactWidth(52)
+
+		// Main Todo workspace
 		ui.Column().Style(
-			s.Width(s.Fill),
-			s.Padding(20, 24),
-			s.Gap(16),
+			s.Grow(1),
+			s.MinWidth(0),
+			s.Height(s.Fill),
+			s.Padding(16, 20, 14, 20),
+			s.Gap(12),
 		).Children(func() {
-			// Header strip inside interactive studio
+			// Header: List title + remaining badge + filter tabs
 			ui.Row().Style(
 				s.Width(s.Fill),
 				s.Justify(s.SpaceBetween),
@@ -30,87 +379,131 @@ func (a *demoApp) renderHomeHero() {
 				s.Gap(10),
 			).Children(func() {
 				ui.Row().Style(s.Align(s.Center), s.Gap(8)).Children(func() {
-					yui.Badge("Yurui v0.4.2").Tone(yui.ToneAccent).Size(yui.SizeSM)
+					ui.Text(func() string { return listTitle(a.todoList.Get()) }).Style(
+						s.SingleLine(true),
+						s.FontWeight(700),
+						s.Dynamic(func() s.Attr {
+							tok := a.tokSig.Get()
+							return s.Of(s.FontSize(18), s.TextColor(tok.TextPrimary), s.Font(tok.DisplayFont()))
+						}),
+					)
+					yui.Badge(func() string {
+						rem := remainingMemo.Get()
+						if rem == 0 {
+							return "All done"
+						}
+						return fmt.Sprintf("%d left", rem)
+					}).Tone(yui.ToneAccent).Size(yui.SizeSM).Pill()
+				})
+
+				yui.Tabs(a.todoFilter, "All", "Active", "Done").Size(yui.SizeSM)
+			})
+
+			// New task composer
+			ui.Row().Style(
+				s.Width(s.Fill),
+				s.Align(s.Center),
+				s.Gap(8),
+			).Children(func() {
+				yui.Input(a.todoInput).
+					Placeholder("What needs to be done?").
+					Grow(1).
+					OnSubmit(addTodo)
+				yui.PrimaryButton("Add").
+					Icon(yui.IconPlus()).
+					Disabled(func() bool { return strings.TrimSpace(a.todoInput.Get()) == "" }).
+					OnClick(addTodo)
+			})
+
+			// Directional tab transition container paired with Sidebar + yui.Tabs
+			yui.TabPanels(viewKeyMemo, renderFilteredList).Fill()
+
+			// Compact footer bar
+			yui.Divider()
+			ui.Row().Style(
+				s.Width(s.Fill),
+				s.Justify(s.SpaceBetween),
+				s.Align(s.Center),
+			).Children(func() {
+				ui.Text(func() string {
+					return fmt.Sprintf("%d active, %d completed", remainingMemo.Get(), doneCountMemo.Get())
+				}).Style(
+					s.SingleLine(true),
+					s.Dynamic(func() s.Attr {
+						tok := a.tokSig.Get()
+						return s.Of(s.FontSize(tok.Type.Caption), s.TextColor(tok.TextSecondary))
+					}),
+				)
+
+				yui.GhostButton("Clear completed").
+					Size(yui.SizeSM).
+					Disabled(func() bool { return doneCountMemo.Get() == 0 }).
+					OnClick(clearCompleted)
+			})
+		})
+	})
+}
+
+func (a *demoApp) renderHomeControls() {
+	a.renderStoryScroll(func() {
+		a.sectionBlock("Buttons & Actions", func() {
+			ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Align(s.Center), s.Gap(10)).Children(func() {
+				yui.PrimaryButton(func() string {
+					return fmt.Sprintf("Click Me (%d)", a.pressCount.Get())
+				}).Icon(yui.IconPlay()).OnClick(func() {
+					next := a.pressCount.Peek() + 1
+					a.pressCount.Set(next)
+					yui.ShowToast("Native Button", fmt.Sprintf("Clicked %d times in WebGL2", next), yui.ToneAccent)
+				})
+				yui.Button("Loading").Loading(a.btnLoading).OnClick(func() {
+					a.btnLoading.Set(!a.btnLoading.Peek())
+				})
+				yui.Button("Pinned").
+					Icon(yui.IconStar()).
+					Active(a.pinActive).
+					OnClick(func() {
+						a.pinActive.Set(!a.pinActive.Peek())
+					})
+				yui.GhostButton("Reset").OnClick(func() {
+					a.pressCount.Set(0)
+					a.btnLoading.Set(false)
+					a.pinActive.Set(false)
+				})
+			})
+		})
+
+		a.sectionBlock("Switches, Sliders & Progress", func() {
+			ui.Column().Style(s.Width(s.Fill), s.Gap(14)).Children(func() {
+				ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Align(s.Center), s.Gap(16)).Children(func() {
+					yui.Switch(a.heroSwitch, "Spring Motion")
+					yui.Spinner().Size(yui.SizeMD).Label("Syncing")
 					yui.Badge("WebGL2 Native").Tone(yui.ToneSuccess).Variant(yui.BadgeOutline).Size(yui.SizeSM)
 				})
-				yui.Tabs(a.heroTab, "Controls", "Tokens", "Motion").Size(yui.SizeSM)
+
+				ui.Column().Style(s.Width(s.Fill), s.Gap(8)).Children(func() {
+					ui.Row().Style(s.Width(s.Fill), s.Justify(s.SpaceBetween), s.Align(s.Center)).Children(func() {
+						ui.Text("Gain").Style(s.Dynamic(func() s.Attr {
+							tok := a.tokSig.Get()
+							return s.Of(s.FontSize(tok.Type.Caption), s.TextColor(tok.TextSecondary))
+						}))
+						ui.Text(func() string { return fmt.Sprintf("%.0f%%", a.heroSlider.Get()) }).Style(
+							s.Font("monospace"),
+							s.Dynamic(func() s.Attr {
+								tok := a.tokSig.Get()
+								return s.Of(s.FontSize(tok.Type.Caption), s.TextColor(tok.TextPrimary))
+							}),
+						)
+					})
+					yui.Slider(a.heroSlider, 0, 100).FillWidth().Label("Gain")
+					yui.Progress(ui.NewMemo(func() float64 { return a.heroSlider.Get() / 100.0 })).
+						Tone(yui.ToneAccent).
+						FillWidth()
+				})
 			})
+		})
 
-			// Interactive tabbed surface
-			yui.TabPanels(a.heroTab, func(idx int) {
-				switch idx {
-				case 1:
-					yui.Card().FillWidth().Gap(12).Children(func() {
-						yui.CardHeader("Opaque Elevation Hierarchy", "100% solid surfaces built on 4px grid")
-						ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Gap(10)).Children(func() {
-							a.heroSwatch("BgCanvas", func(t theme.Tokens) s.Color { return t.BgCanvas })
-							a.heroSwatch("BgSurface", func(t theme.Tokens) s.Color { return t.BgSurface })
-							a.heroSwatch("BgElevated", func(t theme.Tokens) s.Color { return t.BgElevated })
-							a.heroSwatch("Accent", func(t theme.Tokens) s.Color { return t.Accent })
-							a.heroSwatch("Success", func(t theme.Tokens) s.Color { return t.Success })
-						})
-					})
-				case 2:
-					yui.Card().FillWidth().Gap(14).Children(func() {
-						yui.CardHeader("Spring Physics & Reduced Motion", "Unified MyGo spring presets across every widget")
-						ui.Row().Style(s.Align(s.Center), s.Wrap(true), s.Gap(14)).Children(func() {
-							yui.Switch(a.heroSwitch, "Spring Damping")
-							yui.Spinner().Size(yui.SizeMD).Label("Spinner")
-							yui.Progress(ui.NewMemo(func() float64 { return a.heroSlider.Get() / 100.0 })).
-								Tone(yui.ToneAccent).
-								Width(180)
-						})
-					})
-				default:
-					ui.Column().Style(s.Width(s.Fill), s.Gap(14)).Children(func() {
-						ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Align(s.Center), s.Gap(10)).Children(func() {
-							yui.PrimaryButton(func() string {
-								return fmt.Sprintf("Click Me (%d)", a.pressCount.Get())
-							}).Icon(yui.IconPlay()).OnClick(func() {
-								next := a.pressCount.Peek() + 1
-								a.pressCount.Set(next)
-								yui.ShowToast("Native Button", fmt.Sprintf("Clicked %d times in WebGL2", next), yui.ToneAccent)
-							})
-							yui.Button("Loading").Loading(a.btnLoading).OnClick(func() {
-								a.btnLoading.Set(!a.btnLoading.Peek())
-							})
-							yui.GhostButton("Reset").OnClick(func() {
-								a.pressCount.Set(0)
-								a.btnLoading.Set(false)
-							})
-							yui.Switch(a.heroSwitch, "Opaque")
-						})
-
-						ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Align(s.End), s.Gap(14)).Children(func() {
-							yui.Field("Secret Token", "", false, func() {
-								yui.PasswordInput(a.heroPass).
-									Placeholder("Enter password").
-									Width(230)
-							})
-
-							ui.Column().Style(s.Grow(1), s.MinWidth(200), s.Gap(6)).Children(func() {
-								ui.Row().Style(s.Width(s.Fill), s.Justify(s.SpaceBetween)).Children(func() {
-									ui.Text("Gain").Style(s.Dynamic(func() s.Attr {
-										tok := a.tokSig.Get()
-										return s.Of(s.FontSize(tok.Type.Caption), s.TextColor(tok.TextSecondary))
-									}))
-									ui.Text(func() string { return fmt.Sprintf("%.0f%%", a.heroSlider.Get()) }).Style(
-										s.Font("monospace"),
-										s.Dynamic(func() s.Attr {
-											tok := a.tokSig.Get()
-											return s.Of(s.FontSize(tok.Type.Caption), s.TextColor(tok.TextPrimary))
-										}),
-									)
-								})
-								yui.Slider(a.heroSlider, 0, 100).FillWidth().Label("Gain")
-							})
-						})
-					})
-				}
-			})
-
-			// Bottom status strip
-			yui.Alert("Live Native Canvas", "Every button, input, spring animation, and toast below runs inside Go WebAssembly.").
+		a.sectionBlock("Status & Feedback", func() {
+			yui.Alert("Live Native Canvas", "Every button, switch, slider, spring animation, and toast runs natively in Go WebAssembly.").
 				Tone(yui.ToneAccent).
 				FillWidth().
 				Action(func() {

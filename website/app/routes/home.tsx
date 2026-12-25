@@ -1,17 +1,29 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { ArrowRight, Check, Copy, ExternalLink, Layers } from 'lucide-react';
+import { codeToHtml } from 'shiki';
+import { HeroShowcase } from '~/components/hero-showcase';
 import { SiteHeader } from '~/components/site-header';
 import { WasmCanvas } from '~/components/wasm-canvas';
+import { HERO_TODO_CODE } from '~/lib/hero-todo-code';
 import { UI_COPY, localePath, resolveLocale } from '~/lib/i18n';
 import { getChapterGroups } from '~/lib/source';
 import { useYuruiTheme, type ThemeContrast, type ThemePreset } from '~/lib/theme-context';
 
 export async function loader({ params }: { params: { lang?: string } }) {
   const locale = resolveLocale(params.lang);
+  const heroCodeHtml = await codeToHtml(HERO_TODO_CODE, {
+    lang: 'go',
+    themes: {
+      light: 'github-light',
+      dark: 'github-dark-default',
+    },
+    defaultColor: false,
+  });
   return {
     locale,
     groups: getChapterGroups(locale),
+    heroCodeHtml,
   };
 }
 
@@ -134,18 +146,17 @@ export default function HomePage({
               </div>
 
               <div className="lg:col-span-7">
-                <WasmCanvas
-                  story="home-hero"
-                  title={t.heroCanvasTitle}
+                <HeroShowcase
                   locale={locale}
-                  height={420}
+                  codeHtml={loaderData?.heroCodeHtml ?? ''}
+                  rawCode={HERO_TODO_CODE}
                 />
               </div>
             </div>
           </div>
         </section>
 
-        {/* 4 Alternating Live Feature Bands */}
+        {/* 5 Alternating Live Feature Bands */}
         {t.liveFeatures.map((feat, idx) => {
           const reversed = idx % 2 === 1;
           return (

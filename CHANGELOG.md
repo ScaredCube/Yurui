@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Website Homepage Hero Redesign
+
+- **Hero Todo List Showcase (`cmd/webdemo/`, `website/app/`)**: Replaced the cluttered Hero control strip (`home-hero`) with a rich interactive Todo List mini-app featuring a collapsible `yui.Sidebar` (`Inbox` / `Today` / `Starred` with live count badges and a prominent Outfit display-font `Yurui` brand header), `yui.Tabs` paired with `yui.TabPanels(...).Fill()` directional slide transitions, `motion.ListItemTransition()` animated task rows with star/delete actions, and frosted `yui.ShowToast` notifications on task add, complete, star, delete, and clear actions. Presented in a clean single-card `HeroShowcase` (`Todo List Demo`) with a header tab switcher between the live WASM app and its build-time Shiki-highlighted `main.go` source code (preserving the live WASM instance across tab switches).
+- **Relocated Controls Feature Band (`cmd/webdemo/`, `website/app/lib/i18n.ts`)**: Moved the basic buttons, loading/active states, switch, slider/progress, spinner, and alert/toast showcase into a new `01` **Actions & Controls** (`home-controls`) feature band on the homepage, shifting the remaining live feature bands to `02`–`05`.
+
 ## v0.4.5 (2026-12-23)
 
 ### MyGo `v1.0.0-beta.15` Upgrade, Frosted Overlays & Motion Polish

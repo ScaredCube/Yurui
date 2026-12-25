@@ -47,6 +47,61 @@
   border-radius: 10px;
 }
 
+.yurui-code-block {
+  tab-size: 4;
+  scrollbar-width: thin;
+  scrollbar-color: var(--yurui-border-strong) transparent;
+}
+
+.yurui-code-block::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.yurui-code-block::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.yurui-code-block::-webkit-scrollbar-thumb {
+  background-color: var(--yurui-border-strong);
+  border-radius: 9999px;
+}
+
+.yurui-code-block .shiki,
+.yurui-code-block .shiki span {
+  color: var(--shiki-light);
+  background-color: transparent !important;
+}
+
+html.dark .yurui-code-block .shiki,
+html.dark .yurui-code-block .shiki span {
+  color: var(--shiki-dark);
+}
+
+.yurui-code-block pre.shiki {
+  margin: 0;
+  padding: 0;
+  background-color: transparent !important;
+  overflow: visible;
+}
+
+.yurui-code-block code {
+  counter-reset: line;
+  display: grid;
+}
+
+.yurui-code-block code .line::before {
+  counter-increment: line;
+  content: counter(line);
+  display: inline-block;
+  width: 2rem;
+  margin-right: 1rem;
+  text-align: right;
+  color: var(--yurui-text-disabled);
+  user-select: none;
+  opacity: 0.7;
+}
+
 /* Align Fumadocs sticky sidebar & TOC below our 52px header using single-document scroll */
 #nd-docs-layout {
   --fd-banner-height: 52px;
