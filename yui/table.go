@@ -181,6 +181,7 @@ func colResizeHandle(
 	tokSig := theme.Signal()
 
 	handle := ui.Box().
+		DragAxis(s.Horizontal).
 		Style(
 			s.Width(colDividerWidth),
 			s.Height(h),

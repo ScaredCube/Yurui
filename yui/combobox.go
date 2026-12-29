@@ -338,58 +338,68 @@ func Combobox[V ui.ListValue[string]](selected *ui.Signal[string], options V) *C
 						}),
 					)
 				})
+				renderOption := func(opt string, item ui.Element) {
+					item.
+						OnClick(func() { commitChoice(opt) }).
+						Style(
+							s.Width(s.Fill),
+							s.Height(30),
+							s.PaddingX(8),
+							s.Align(s.Center),
+							s.Justify(s.SpaceBetween),
+							s.Cursor(s.CursorPointer),
+							motion.ColorTransition(),
+							s.Dynamic(func() s.Attr {
+								tok := tokSig.Get()
+								hoverBg := overlayHoverBg(tok)
+								return s.Of(
+									s.Radius(tok.Radius.Control),
+									s.Background(s.Transparent),
+									s.Hover(s.Background(hoverBg)),
+									s.Checked(s.Background(hoverBg)),
+								)
+							}),
+						).
+						Children(func() {
+							ui.Text(opt).Style(
+								s.SingleLine(true),
+								s.Grow(1),
+								s.MinWidth(0),
+								s.Dynamic(func() s.Attr {
+									tok := tokSig.Get()
+									isSel := selected != nil && selected.Get() == opt
+									fw := 400
+									fg := tok.TextPrimary
+									if isSel {
+										fw = 600
+										fg = tok.Accent
+									}
+									return s.Of(s.FontSize(tok.Type.Body), s.FontWeight(fw), s.TextColor(fg))
+								}),
+							)
+							ui.Show(func() bool { return selected != nil && selected.Get() == opt }, func() {
+								ui.Icon(IconCheck()).Style(
+									s.Width(13),
+									s.Height(13),
+									s.NoShrink(true),
+									s.MarginLeft(6),
+									s.Dynamic(func() s.Attr { return s.TextColor(tokSig.Get().Accent) }),
+								)
+							})
+						})
+				}
+
+				if len(ui.Untrack(getOpts)) > virtualOptionThreshold {
+					cb.Items(filtered, renderOption).
+						RowHeight(30).
+						Style(s.Width(s.Fill), s.MaxHeight(230), s.Gap(2))
+					return
+				}
+
 				Scroll().Style(s.Width(s.Fill), s.MaxHeight(230)).Children(func() {
 					ui.Column().Style(s.Width(s.Fill), s.Gap(2)).Children(func() {
 						ui.For(filtered, func(s string) string { return s }, func(opt string) {
-							item := cb.Item(opt)
-							item.
-								OnClick(func() { commitChoice(opt) }).
-								Style(
-									s.Width(s.Fill),
-									s.Height(30),
-									s.PaddingX(8),
-									s.Align(s.Center),
-									s.Justify(s.SpaceBetween),
-									s.Cursor(s.CursorPointer),
-									motion.ColorTransition(),
-									s.Dynamic(func() s.Attr {
-										tok := tokSig.Get()
-										hoverBg := overlayHoverBg(tok)
-										return s.Of(
-											s.Radius(tok.Radius.Control),
-											s.Background(s.Transparent),
-											s.Hover(s.Background(hoverBg)),
-											s.Checked(s.Background(hoverBg)),
-										)
-									}),
-								).
-								Children(func() {
-									ui.Text(opt).Style(
-										s.SingleLine(true),
-										s.Grow(1),
-										s.MinWidth(0),
-										s.Dynamic(func() s.Attr {
-											tok := tokSig.Get()
-											isSel := selected != nil && selected.Get() == opt
-											fw := 400
-											fg := tok.TextPrimary
-											if isSel {
-												fw = 600
-												fg = tok.Accent
-											}
-											return s.Of(s.FontSize(tok.Type.Body), s.FontWeight(fw), s.TextColor(fg))
-										}),
-									)
-									ui.Show(func() bool { return selected != nil && selected.Get() == opt }, func() {
-										ui.Icon(IconCheck()).Style(
-											s.Width(13),
-											s.Height(13),
-											s.NoShrink(true),
-											s.MarginLeft(6),
-											s.Dynamic(func() s.Attr { return s.TextColor(tokSig.Get().Accent) }),
-										)
-									})
-								})
+							renderOption(opt, cb.Item(opt))
 						})
 					})
 				})

@@ -336,6 +336,7 @@ func ColorPanel(color *ui.Signal[s.Color]) *ColorPanelEl {
 			Label(labelFn).
 			FocusRing(true).
 			FocusRingOffset(1).
+			DragAxis(s.Horizontal).
 			Style(
 				s.Width(s.Fill),
 				s.Height(18),
@@ -433,6 +434,7 @@ func ColorPanel(color *ui.Signal[s.Color]) *ColorPanelEl {
 				Label(func() string { return locSig.Get().Saturation }).
 				FocusRing(true).
 				FocusRingOffset(1).
+				DragAxis(s.Horizontal, s.Vertical).
 				Style(
 					s.Width(s.Fill),
 					s.Height(148),

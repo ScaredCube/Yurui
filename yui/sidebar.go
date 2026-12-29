@@ -164,6 +164,11 @@ func Sidebar(mode *ui.Signal[SidebarMode], selected *ui.Signal[string], fn func(
 
 	isExpanded := ui.NewMemo(func() bool { return sb.mode.Get() == SidebarExpanded })
 	isCollapsed := ui.NewMemo(func() bool { return sb.mode.Get() == SidebarCollapsed })
+	ui.Watch(isExpanded.Get, func(exp, _ bool) {
+		if !exp && sb.dragging.Peek() {
+			sb.dragging.Set(false)
+		}
+	})
 
 	targetWidth := ui.NewMemo(func() float32 {
 		switch sb.mode.Get() {
@@ -309,6 +314,7 @@ func Sidebar(mode *ui.Signal[SidebarMode], selected *ui.Signal[string], fn func(
 				return sb.resizeCfg.Get().sig != nil && isExpanded.Get()
 			}, func() {
 				grip := ui.Box().
+					DragAxis(s.Horizontal).
 					Style(
 						s.Position(s.Absolute),
 						s.Top(0),

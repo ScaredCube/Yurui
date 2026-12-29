@@ -82,6 +82,11 @@ func AppShell(fn func(sh *AppShellScope)) *AppShellEl {
 
 	gripHover := ui.NewSignal(false).OwnedWrite()
 	var dragFromW, dragStartX float32
+	ui.Watch(inspOpen.Get, func(open, _ bool) {
+		if !open && sh.inspDragging.Peek() {
+			sh.inspDragging.Set(false)
+		}
+	})
 
 	sh.root = ui.Column().
 		Style(
@@ -178,6 +183,7 @@ func AppShell(fn func(sh *AppShellScope)) *AppShellEl {
 								return sh.inspResize.Get().sig != nil && inspOpen.Get()
 							}, func() {
 								grip := ui.Box().
+									DragAxis(s.Horizontal).
 									Style(
 										s.Position(s.Absolute),
 										s.Top(0),

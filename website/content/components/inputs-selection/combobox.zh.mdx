@@ -31,3 +31,5 @@ yui.Combobox(backend, []string{"WebGL 2", "Direct3D 11", "Metal", "Vulkan"}).
 - `.AllowCustom(bool) / .Clearable(bool) / .SwallowOutside(bool)`（默认 `false`）
 - `.Placeholder(any) / .EmptyText(any) / .Label(any) / .Size(ControlSize) / .Width(px) / .FillWidth()`
 - `.Disabled(any) / .Invalid(any) / .OnChange(func(string))`
+
+> 当选项总数超过 50 项时，浮层会自动切换为 MyGo 原生 `ComboboxParts.Items` 虚拟化列表，同时保持前缀优先筛选与键盘导航体验一致。

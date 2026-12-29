@@ -207,8 +207,10 @@ func (t Tokens) MonoFont() string {
 // widgets (e.g. text carets, selections, scrollbars, focus rings) align cleanly.
 func (t Tokens) ToMyGoTheme() *ui.Theme {
 	scrollbar := s.RGBA(28, 25, 23, 0.28)
+	menuHighlight := t.BgHover
 	if t.IsDark {
 		scrollbar = s.RGBA(255, 255, 255, 0.28)
+		menuHighlight = t.BgPressed
 	}
 	return &ui.Theme{
 		Dark:               t.IsDark,
@@ -235,6 +237,8 @@ func (t Tokens) ToMyGoTheme() *ui.Theme {
 		FocusRingOffset:    1,
 		Inverse:            t.TextPrimary,
 		InverseText:        t.BgCanvas,
+		MenuHighlight:      menuHighlight,
+		MenuHighlightText:  t.TextPrimary,
 		Scrollbar:          scrollbar,
 		Radius:             t.Radius.Control,
 		Spacing:            t.Space.XS,

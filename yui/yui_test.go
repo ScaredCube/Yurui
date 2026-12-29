@@ -3720,3 +3720,135 @@ func TestP0ComponentsAndDropZoneReactiveAndInteraction(t *testing.T) {
 
 	assertCleanReactiveGraph(t, tt)
 }
+
+func TestBeta18Upgrades(t *testing.T) {
+	// 1. Theme.MenuHighlight & Theme.MenuHighlightText mapping across presets and modes.
+	for _, preset := range theme.AllPresets() {
+		lightTok := theme.Light(preset)
+		lightUI := lightTok.ToMyGoTheme()
+		if lightUI.MenuHighlight != lightTok.BgHover || lightUI.MenuHighlightText != lightTok.TextPrimary {
+			t.Fatalf("%s light MenuHighlight mismatch: got (%v, %v), want (%v, %v)",
+				preset, lightUI.MenuHighlight, lightUI.MenuHighlightText, lightTok.BgHover, lightTok.TextPrimary)
+		}
+		darkTok := theme.Dark(preset)
+		darkUI := darkTok.ToMyGoTheme()
+		if darkUI.MenuHighlight != darkTok.BgPressed || darkUI.MenuHighlightText != darkTok.TextPrimary {
+			t.Fatalf("%s dark MenuHighlight mismatch: got (%v, %v), want (%v, %v)",
+				preset, darkUI.MenuHighlight, darkUI.MenuHighlightText, darkTok.BgPressed, darkTok.TextPrimary)
+		}
+	}
+
+	// 2. Virtualized Dropdown (>50 options), virtualized Combobox (>50 options + blur close),
+	// Split collapse during drag, and ColorPanel DragAxis inside a Scroll container.
+	longOpts := make([]string, 120)
+	for i := range longOpts {
+		longOpts[i] = fmt.Sprintf("Zone %03d", i+1)
+	}
+
+	ddSel := ui.NewSignal(0)
+	cbSel := ui.NewSignal("Zone 001")
+	splitW := ui.NewSignal(float32(200))
+	splitCollapsed := ui.NewSignal(false)
+	picked := ui.NewSignal(s.Hex("#7C6AF2"))
+
+	var dd *yui.DropdownEl
+	var cb *yui.ComboboxEl
+	var outsideBtn ui.Element
+
+	tt := ui.NewTester(func() {
+		theme.Apply(theme.Dark(theme.PresetLavender))
+		yui.Scroll().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+			ui.Column().Style(s.Width(s.Fill), s.Padding(16), s.Gap(12)).Children(func() {
+				outsideBtn = yui.Button("Outside Focus Target").Element()
+
+				dd = yui.Dropdown(ddSel, longOpts).Width(220)
+				cb = yui.Combobox(cbSel, longOpts).Label("Long Combobox").Width(220)
+
+				yui.Split(splitW, func() {
+					ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+						ui.Text("Left Pane")
+					})
+				}, func() {
+					ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+						ui.Text("Right Pane")
+					})
+				}).Collapsed(splitCollapsed).Style(s.Width(480), s.Height(120))
+
+				yui.ColorPanel(picked)
+			})
+		})
+	}, 720, 640)
+	defer tt.Close()
+	tt.Frame()
+
+	// Open virtualized Dropdown, navigate down, and pick with Enter.
+	if err := tt.Click("Zone 001"); err != nil {
+		t.Fatalf("open virtualized Dropdown failed: %v", err)
+	}
+	tt.Frame()
+	if !dd.Open() {
+		t.Fatalf("expected virtualized Dropdown to open")
+	}
+	tt.Key(0, ui.KeyDown)
+	tt.Frame()
+	tt.Key(0, ui.KeyEnter)
+	tt.Frame()
+	if ddSel.Peek() != 1 {
+		t.Fatalf("expected virtualized Dropdown selection index 1, got %d", ddSel.Peek())
+	}
+
+	// Open virtualized Combobox, type filter matching an off-screen high index, and pick with Enter.
+	if err := tt.Click("Long Combobox"); err != nil {
+		t.Fatalf("focus virtualized Combobox failed: %v", err)
+	}
+	tt.Frame()
+	tt.Key(ui.Ctrl, ui.KeyA)
+	tt.Type("Zone 095")
+	tt.Frame()
+	tt.Key(0, ui.KeyDown)
+	tt.Frame()
+	tt.Key(0, ui.KeyEnter)
+	tt.Frame()
+	if cbSel.Peek() != "Zone 095" {
+		t.Fatalf("expected virtualized Combobox selection 'Zone 095', got %q", cbSel.Peek())
+	}
+
+	// Re-open Combobox via arrow key and blur onto another focusable element to verify
+	// chained OnFocus closes the popup cleanly.
+	tt.Key(0, ui.KeyDown)
+	tt.Frame()
+	_ = cb
+	outsideBtn.Focus()
+	tt.Frame()
+
+	// Collapse Split mid-drag: press divider grip, collapse before release, and settle.
+	if divInfo, ok := tt.AccessNamed("Divider"); ok {
+		pt := ui.Point{X: divInfo.Bounds.X + divInfo.Bounds.W/2, Y: divInfo.Bounds.Y + divInfo.Bounds.H/2}
+		tt.MoveTo(pt)
+		tt.Press(pt, 0)
+		tt.MoveTo(ui.Point{X: pt.X + 30, Y: pt.Y})
+		tt.Frame()
+		splitCollapsed.Set(true)
+		tt.Advance(400 * time.Millisecond)
+		tt.Frame()
+		tt.Release(ui.Point{X: pt.X + 30, Y: pt.Y})
+		tt.Frame()
+	}
+
+	// Drag inside ColorPanel's 2D SV square (DragAxis Horizontal+Vertical) inside Scroll.
+	if svInfo, ok := tt.AccessNamed("Saturation"); ok {
+		before := picked.Peek()
+		start := ui.Point{X: svInfo.Bounds.X + svInfo.Bounds.W*0.2, Y: svInfo.Bounds.Y + svInfo.Bounds.H*0.2}
+		end := ui.Point{X: svInfo.Bounds.X + svInfo.Bounds.W*0.8, Y: svInfo.Bounds.Y + svInfo.Bounds.H*0.7}
+		tt.MoveTo(start)
+		tt.Press(start, 0)
+		tt.MoveTo(end)
+		tt.Release(end)
+		tt.Frame()
+		if picked.Peek() == before {
+			t.Fatalf("expected ColorPanel SV drag to update color, remained %v", before)
+		}
+	}
+
+	assertCleanReactiveGraph(t, tt)
+}

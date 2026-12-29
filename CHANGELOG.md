@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### MyGo `v1.0.0-beta.18` Upgrade & Upstream Adoption
+
+- **MyGo `v1.0.0-beta.18` Dependency Sync (`go.mod`, `README.md`, `website/content/docs/installation*.mdx`)**: Upgraded `github.com/egoist/mygo` from `v1.0.0-beta.15` to `v1.0.0-beta.18` across `go.mod`, `README.md`, and bilingual installation guides, verified clean against beta.18's stricter `mygo vet ./...`.
+- **Theme `MenuHighlight` Tokens (`theme/tokens.go`)**: Wired `Theme.MenuHighlight` (`BgHover` in light mode, `BgPressed` in dark mode) and `Theme.MenuHighlightText` (`TextPrimary`) in `Tokens.ToMyGoTheme()` so MyGo's built-in drawn menus (such as input and code editor context menus) match Yurui's quiet row-hover styling instead of saturated `Accent`.
+- **Explicit `DragAxis` & Collapse-Drag Guards (`yui/colorpicker.go`, `yui/split.go`, `yui/sidebar.go`, `yui/layout.go`, `yui/table.go`)**: Declared explicit `DragAxis(...)` claims on custom `OnPointer` drag surfaces—including two-axis `DragAxis(s.Horizontal, s.Vertical)` on `ColorPanel`'s 2D saturation/brightness square and single-axis claims on `ColorPanel` sliders, `Split`, `Sidebar`, `AppShell` Inspector, and `Table` column resize handles—so touch drags inside scroll containers are not yielded to scrolling; added collapse watchers on `Split`, `Sidebar`, and `AppShell` Inspector to reset dragging state cleanly if collapsed mid-drag.
+- **Virtualized Long Option Lists (`yui/dropdown.go`, `yui/combobox.go`, `website/content/components/inputs-selection/`)**: Adopted MyGo's `SelectParts.Items` and `ComboboxParts.Items` virtualized option lists automatically when option counts exceed 50 (preserving auto-width `yui.Scroll()` layout for compact lists), added `TestBeta18Upgrades` with zero reactive diagnostics, and synced bilingual `Dropdown` / `Combobox` docs.
+
 ## v0.4.6 (2026-12-25)
 
 ### New Components (P0 Wave & DropZone)

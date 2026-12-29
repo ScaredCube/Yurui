@@ -31,3 +31,5 @@ yui.Combobox(backend, []string{"WebGL 2", "Direct3D 11", "Metal", "Vulkan"}).
 - `.AllowCustom(bool) / .Clearable(bool) / .SwallowOutside(bool)` (defaults to `false`)
 - `.Placeholder(any) / .EmptyText(any) / .Label(any) / .Size(ControlSize) / .Width(px) / .FillWidth()`
 - `.Disabled(any) / .Invalid(any) / .OnChange(func(string))`
+
+> For option lists with more than 50 items, the popup automatically switches to MyGo's virtualized `ComboboxParts.Items` list while keeping prefix-first filtering and keyboard navigation intact.

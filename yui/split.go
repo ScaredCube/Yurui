@@ -114,6 +114,11 @@ func newSplit(size *ui.Signal[float32], first, second func(), vertical, percent 
 	collapsed := ui.NewMemo(func() bool {
 		return sp.collapsedFn.Get()()
 	})
+	ui.Watch(collapsed.Get, func(c, _ bool) {
+		if c && sp.dragging.Peek() {
+			sp.dragging.Set(false)
+		}
+	})
 	effLimitsFor := func(total float32, peek bool) ui.SplitLimits {
 		var fn func(room float32) ui.SplitLimits
 		var l ui.SplitLimits
@@ -363,8 +368,13 @@ func newSplit(size *ui.Signal[float32], first, second func(), vertical, percent 
 
 		div.Children(func() {
 			var dragFrom, dragPtr float32
+			dragAxis := s.Horizontal
+			if vertical {
+				dragAxis = s.Vertical
+			}
 			ui.Show(func() bool { return !collapsed.Get() }, func() {
 				grip := ui.Box().
+					DragAxis(dragAxis).
 					Style(s.Dynamic(func() s.Attr {
 						g := sp.gap.Get()
 						gripSz := max(yuiSplitGrip, g)

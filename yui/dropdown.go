@@ -8,6 +8,10 @@ import (
 	"github.com/ScaredCube/Yurui/theme"
 )
 
+// virtualOptionThreshold matches MyGo's built-in threshold above which Select
+// and Combobox popups virtualize their option rows instead of mounting all rows.
+const virtualOptionThreshold = 50
+
 // DropdownEl is a fluent-builder select dropdown built on ui.SelectBaseOpen.
 type DropdownEl struct {
 	host          ui.Element
@@ -215,6 +219,14 @@ func Dropdown(selected *ui.Signal[int], options []string) *DropdownEl {
 					)
 				})
 
+			var optionIndices []int
+			if len(options) > virtualOptionThreshold {
+				optionIndices = make([]int, len(options))
+				for i := range optionIndices {
+					optionIndices[i] = i
+				}
+			}
+
 			sel.Popup(func(panel ui.Element) {
 				applyFrostedPanel(panel, tokSig, 14, 0.84, 0.78, func(tok theme.Tokens) float32 {
 					return tok.Radius.Container
@@ -241,61 +253,72 @@ func Dropdown(selected *ui.Signal[int], options []string) *DropdownEl {
 					}),
 				)
 
+				renderOption := func(idx int, opt string, item ui.Element) {
+					item.Label(opt).Style(
+						s.Height(28),
+						s.PaddingX(8),
+						s.Justify(s.SpaceBetween),
+						s.Align(s.Center),
+						s.Cursor(s.CursorPointer),
+						motion.ColorTransition(),
+						s.Dynamic(func() s.Attr {
+							tok := tokSig.Get()
+							return s.Of(
+								s.Gap(tok.Space.MD),
+								s.Radius(tok.Radius.Control),
+								s.Background(s.Transparent),
+								s.Focused(s.Background(overlayHoverBg(tok))),
+							)
+						}),
+					).Children(func() {
+						ui.Text(opt).Style(
+							s.SingleLine(true),
+							s.Dynamic(func() s.Attr {
+								tok := tokSig.Get()
+								fg := tok.TextPrimary
+								fw := s.Regular
+								if selected != nil && selected.Get() == idx {
+									fg = tok.Accent
+									fw = s.Semibold
+								}
+								if fn := d.optionColorFn.Get(); fn != nil {
+									if col := fn(idx); col.IsSet() {
+										fg = col
+										fw = s.Semibold
+									}
+								}
+								font := ""
+								if d.mono.Get() {
+									font = tok.MonoFont()
+								}
+								return s.Of(s.FontSize(tok.Type.Body), s.TextColor(fg), s.FontWeight(fw), s.Font(font))
+							}),
+						)
+						ui.Show(func() bool { return selected != nil && selected.Get() == idx }, func() {
+							ui.Icon(IconCheck()).Style(
+								s.Width(14),
+								s.Height(14),
+								s.NoShrink(true),
+								s.Dynamic(func() s.Attr { return s.TextColor(tokSig.Get().Accent) }),
+							)
+						})
+					})
+				}
+
+				if len(optionIndices) > 0 {
+					sel.Items(optionIndices, func(idx int, item ui.Element) {
+						renderOption(idx, options[idx], item)
+					}).
+						RowHeight(28).
+						ItemLabel(func(idx int) string { return options[idx] }).
+						Style(s.Width(s.Fill), s.MaxHeight(230), s.Gap(2))
+					return
+				}
+
 				Scroll().Style(s.Width(s.Fill), s.MaxHeight(230)).Children(func() {
 					ui.Column().Style(s.Width(s.Fill), s.Gap(2)).Children(func() {
 						for i, opt := range options {
-							idx := i
-							item := sel.Item(idx)
-							// Do NOT overwrite OnFocus on item; SelectParts tracks highlight via OnFocus.
-							item.Label(opt).Style(
-								s.Height(28),
-								s.PaddingX(8),
-								s.Justify(s.SpaceBetween),
-								s.Align(s.Center),
-								s.Cursor(s.CursorPointer),
-								motion.ColorTransition(),
-								s.Dynamic(func() s.Attr {
-									tok := tokSig.Get()
-									return s.Of(
-										s.Gap(tok.Space.MD),
-										s.Radius(tok.Radius.Control),
-										s.Background(s.Transparent),
-										s.Focused(s.Background(overlayHoverBg(tok))),
-									)
-								}),
-							).Children(func() {
-								ui.Text(opt).Style(
-									s.SingleLine(true),
-									s.Dynamic(func() s.Attr {
-										tok := tokSig.Get()
-										fg := tok.TextPrimary
-										fw := s.Regular
-										if selected != nil && selected.Get() == idx {
-											fg = tok.Accent
-											fw = s.Semibold
-										}
-										if fn := d.optionColorFn.Get(); fn != nil {
-											if col := fn(idx); col.IsSet() {
-												fg = col
-												fw = s.Semibold
-											}
-										}
-										font := ""
-										if d.mono.Get() {
-											font = tok.MonoFont()
-										}
-										return s.Of(s.FontSize(tok.Type.Body), s.TextColor(fg), s.FontWeight(fw), s.Font(font))
-									}),
-								)
-								ui.Show(func() bool { return selected != nil && selected.Get() == idx }, func() {
-									ui.Icon(IconCheck()).Style(
-										s.Width(14),
-										s.Height(14),
-										s.NoShrink(true),
-										s.Dynamic(func() s.Attr { return s.TextColor(tokSig.Get().Accent) }),
-									)
-								})
-							})
+							renderOption(i, opt, sel.Item(i))
 						}
 					})
 				})
